@@ -122,12 +122,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex justify-between items-center">
-            QA Panel - {truck.vehicleNumber}
-            <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
-              <X className="h-4 w-4" />
-            </Button>
-          </DialogTitle>
+          <DialogTitle>QA Panel - {truck.vehicleNumber}</DialogTitle>
         </DialogHeader>
 
         <Tabs defaultValue="protein" className="w-full">

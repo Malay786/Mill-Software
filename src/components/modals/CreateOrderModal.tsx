@@ -100,12 +100,7 @@ export function CreateOrderModal({ open, onOpenChange, onOrderCreated }: CreateO
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex justify-between items-center">
-            Create New Order
-            <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
-              <X className="h-4 w-4" />
-            </Button>
-          </DialogTitle>
+          <DialogTitle>Create New Order</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-6">

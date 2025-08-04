@@ -80,12 +80,7 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
       <Dialog open={open && !showGatePassModal} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle className="flex justify-between items-center">
-              Scan 9-Hour Document
-              <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
-                <X className="h-4 w-4" />
-              </Button>
-            </DialogTitle>
+            <DialogTitle>Scan 9-Hour Document</DialogTitle>
           </DialogHeader>
 
           <div className="space-y-6">

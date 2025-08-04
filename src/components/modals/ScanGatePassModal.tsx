@@ -85,12 +85,7 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
       <Dialog open={open && !showWeightBridgeModal} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle className="flex justify-between items-center">
-              Scan Gate Pass
-              <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
-                <X className="h-4 w-4" />
-              </Button>
-            </DialogTitle>
+            <DialogTitle>Scan Gate Pass</DialogTitle>
           </DialogHeader>
 
           <div className="space-y-6">

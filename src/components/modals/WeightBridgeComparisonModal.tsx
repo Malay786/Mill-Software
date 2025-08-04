@@ -120,12 +120,7 @@ export function WeightBridgeComparisonModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex justify-between items-center">
-            Weight Bridge Comparison
-            <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
-              <X className="h-4 w-4" />
-            </Button>
-          </DialogTitle>
+          <DialogTitle>Weight Bridge Comparison</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-6">

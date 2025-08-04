@@ -39,12 +39,7 @@ export function TruckOutModal({ open, onOpenChange, truck, onTruckOut }: TruckOu
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex justify-between items-center">
-            Truck Out - {truck.vehicleNumber}
-            <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
-              <X className="h-4 w-4" />
-            </Button>
-          </DialogTitle>
+          <DialogTitle>Truck Out - {truck.vehicleNumber}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-6">

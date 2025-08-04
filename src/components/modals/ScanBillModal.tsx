@@ -128,12 +128,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed }: ScanBill
       <Dialog open={open && !showNextModal} onOpenChange={handleModalClose}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="flex justify-between items-center">
-              Scan Bill Document
-              <Button variant="ghost" size="sm" onClick={handleModalClose}>
-                <X className="h-4 w-4" />
-              </Button>
-            </DialogTitle>
+            <DialogTitle>Scan Bill Document</DialogTitle>
           </DialogHeader>
 
           <div className="space-y-6">
