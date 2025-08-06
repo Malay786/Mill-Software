@@ -122,14 +122,12 @@ export default function TruckOut() {
         </Table>
       </div>
 
-      {selectedTruck && (
-        <TruckOutModal
-          open={showModal}
-          onOpenChange={setShowModal}
-          truck={selectedTruck}
-          onTruckOut={handleTruckOut}
-        />
-      )}
+      <TruckOutModal
+        open={showModal}
+        onOpenChange={setShowModal}
+        truck={selectedTruck}
+        onTruckOut={handleTruckOut}
+      />
     </div>
   );
 }

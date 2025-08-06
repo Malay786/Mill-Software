@@ -8,8 +8,9 @@ import TruckIn from "./pages/TruckIn";
 import TruckOut from "./pages/TruckOut";
 import QAPanel from "./pages/QAPanel";
 import POComparison from "./pages/POComparison";
-import DailyOrders from "./pages/DailyOrders";
 import AllOrders from "./pages/AllOrders";
+import Login from "./pages/Login";
+import Signup from "./pages/Signup";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -21,6 +22,8 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/signup" element={<Signup />} />
           <Route path="/" element={<Layout />}>
             <Route index element={<TruckIn />} />
             <Route path="truck-in" element={<TruckIn />} />
@@ -28,7 +31,6 @@ const App = () => (
             <Route path="qa-panel" element={<QAPanel />} />
             <Route path="qa-panel/:truckId" element={<QAPanel />} />
             <Route path="po-comparison" element={<POComparison />} />
-            <Route path="daily-orders" element={<DailyOrders />} />
             <Route path="all-orders" element={<AllOrders />} />
           </Route>
           <Route path="*" element={<NotFound />} />

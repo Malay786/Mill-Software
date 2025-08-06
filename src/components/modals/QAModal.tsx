@@ -48,6 +48,10 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
   const [userRole] = useState<"user" | "admin">("user"); // This would come from auth context
   const { toast } = useToast();
 
+  if (!truck) {
+    return null;
+  }
+
   // Protein Section
   const [proteinData, setProteinData] = useState<ProteinData>({
     numberOfBags: "",
@@ -97,7 +101,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
   const handleSave = () => {
     // Save QA data
     const qaData = {
-      truckId: truck.id,
+      truckId: truck?.id || 'unknown',
       protein: proteinData,
       moisture: moistureData,
       bardanaCount: bardanaCountData,
@@ -122,11 +126,11 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>QA Panel - {truck.vehicleNumber}</DialogTitle>
+          <DialogTitle>QA Panel - {truck?.vehicleNumber || 'Unknown Vehicle'}</DialogTitle>
         </DialogHeader>
 
         <Tabs defaultValue="protein" className="w-full">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-2 md:grid-cols-4">
             <TabsTrigger value="protein">Protein</TabsTrigger>
             <TabsTrigger value="moisture">Moisture</TabsTrigger>
             <TabsTrigger value="bardana-count">Bardana Count</TabsTrigger>
@@ -135,7 +139,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
 
           <TabsContent value="protein" className="space-y-4">
             <h3 className="text-lg font-semibold">Protein Section</h3>
-            <div className="grid grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
                 <Label htmlFor="proteinBags">Number of Bags</Label>
                 <Input
@@ -175,7 +179,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
 
           <TabsContent value="moisture" className="space-y-4">
             <h3 className="text-lg font-semibold">Moisture Section</h3>
-            <div className="grid grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
                 <Label htmlFor="moistureBags">Number of Bags</Label>
                 <Input
@@ -214,8 +218,8 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
           </TabsContent>
 
           <TabsContent value="bardana-count" className="space-y-4">
-            <div className="flex justify-between items-center">
-              <h3 className="text-lg font-semibold">Bardana Count Section</h3>
+            <h3 className="text-lg font-semibold">Bardana Count Section</h3>
+            <div className="flex justify-end mb-4">
               <Button size="sm" onClick={addBardanaCountRow}>
                 <Plus className="h-4 w-4 mr-2" />
                 Add Row
@@ -224,7 +228,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
             
             <div className="space-y-4">
               {bardanaCountData.map((row, index) => (
-                <div key={index} className="grid grid-cols-5 gap-4 items-end">
+                <div key={index} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
                   <div>
                     <Label>Total Bags</Label>
                     <Input
@@ -278,7 +282,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                       }}
                     />
                   </div>
-                  <div>
+                  <div className="flex justify-center">
                     {bardanaCountData.length > 1 && (
                       <Button variant="destructive" size="sm" onClick={() => removeBardanaCountRow(index)}>
                         <Trash2 className="h-4 w-4" />
@@ -291,19 +295,23 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
           </TabsContent>
 
           <TabsContent value="bardana-deductions" className="space-y-4">
-            <div className="flex justify-between items-center">
-              <h3 className="text-lg font-semibold">Bardana Deductions (₹) Section</h3>
-              {userRole === "admin" && (
+            <h3 className="text-lg font-semibold">Bardana Deductions (₹) Section</h3>
+            {userRole === "admin" && (
+              <div className="flex justify-end mb-4">
                 <Button size="sm" onClick={addBardanaDeductionRow}>
                   <Plus className="h-4 w-4 mr-2" />
                   Add Row
                 </Button>
-              )}
-            </div>
+              </div>
+            )}
             
             <div className="space-y-4">
               {bardanaDeductionData.map((row, index) => (
-                <div key={index} className={`grid gap-4 items-end ${userRole === "admin" ? "grid-cols-6" : "grid-cols-5"}`}>
+                <div key={index} className={`grid gap-4 items-end ${
+                  userRole === "admin" 
+                    ? "grid-cols-1 md:grid-cols-2 lg:grid-cols-6" 
+                    : "grid-cols-1 md:grid-cols-2 lg:grid-cols-5"
+                }`}>
                   <div>
                     <Label>Total Spoiled Bags</Label>
                     <Input
@@ -370,7 +378,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                       />
                     </div>
                   )}
-                  <div>
+                  <div className="flex justify-center">
                     {bardanaDeductionData.length > 1 && userRole === "admin" && (
                       <Button variant="destructive" size="sm" onClick={() => removeBardanaDeductionRow(index)}>
                         <Trash2 className="h-4 w-4" />
@@ -383,11 +391,11 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
           </TabsContent>
         </Tabs>
 
-        <div className="flex justify-end gap-2 pt-4 border-t">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+        <div className="flex flex-col sm:flex-row justify-end gap-2 pt-4 border-t">
+          <Button variant="outline" onClick={() => onOpenChange(false)} className="w-full sm:w-auto">
             Cancel
           </Button>
-          <Button onClick={handleSave}>
+          <Button onClick={handleSave} className="w-full sm:w-auto">
             Save QA Data
           </Button>
         </div>

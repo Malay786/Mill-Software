@@ -18,6 +18,10 @@ export function TruckOutModal({ open, onOpenChange, truck, onTruckOut }: TruckOu
   const [tearWeightError, setTearWeightError] = useState("");
   const { toast } = useToast();
 
+  if (!truck) {
+    return null;
+  }
+
   const handleOut = () => {
     if (!tearWeight) {
       setTearWeightError("Tear weight is required.");

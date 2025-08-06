@@ -8,6 +8,10 @@ import {
   ShoppingCart
 } from "lucide-react";
 
+interface SidebarProps {
+  onNavigate?: () => void;
+}
+
 const navigationSections = [
   {
     title: "SCANNING",
@@ -25,14 +29,19 @@ const navigationSections = [
   {
     title: "ORDERS & REPORT",
     items: [
-      { name: "Daily Orders", path: "/daily-orders", icon: FileText },
       { name: "All Orders", path: "/all-orders", icon: ShoppingCart },
       { name: "PO Comparison", path: "/po-comparison", icon: BarChart3 }
     ]
   }
 ];
 
-export function Sidebar() {
+export function Sidebar({ onNavigate }: SidebarProps) {
+  const handleNavigation = () => {
+    if (onNavigate) {
+      onNavigate();
+    }
+  };
+
   return (
     <div className="w-64 bg-card border-r border-border h-screen flex flex-col">
       <div className="p-6 border-b border-border">
@@ -50,6 +59,7 @@ export function Sidebar() {
                 <li key={item.path}>
                   <NavLink
                     to={item.path}
+                    onClick={handleNavigation}
                     className={({ isActive }) =>
                       cn(
                         "flex items-center px-3 py-2 text-sm font-medium rounded-md transition-colors",
