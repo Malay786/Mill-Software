@@ -1,6 +1,5 @@
-import { Button } from "@/components/ui/button";
-import { Package, LogIn, UserPlus, LogOut, User, Users } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Button } from "./ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -8,10 +7,11 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+} from "./ui/dropdown-menu";
+import { useAuth } from "../hooks/use-auth";
+import { LogOut, User, Settings, Users, Building2, Package, LogIn, UserPlus } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
-import { useAuth } from "@/hooks/use-auth";
 import { useEffect } from "react";
 
 export function Navbar() {
@@ -113,6 +113,14 @@ export function Navbar() {
                       <Link to="/user-management">
                         <Users className="mr-2 h-4 w-4" />
                         <span>User Management</span>
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
+                  {isAuthenticated && ['ADMIN', 'SUPERVISOR'].includes(user?.user?.role || '') && (
+                    <DropdownMenuItem asChild>
+                      <Link to="/supplier-management">
+                        <Building2 className="mr-2 h-4 w-4" />
+                        <span>Supplier Management</span>
                       </Link>
                     </DropdownMenuItem>
                   )}

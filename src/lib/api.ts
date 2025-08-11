@@ -64,6 +64,28 @@ export interface User {
   updated_at: string;
 }
 
+// Supplier Types
+export interface Supplier {
+  supplier_id: string;
+  name: string;
+  license_no: string;
+  gst_no: string;
+  mandi_samiti_name: string;
+  address: string;
+  phone: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateSupplierRequest {
+  name: string;
+  license_no: string;
+  gst_no: string;
+  mandi_samiti_name: string;
+  address: string;
+  phone: string;
+}
+
 // API Service Class
 class ApiService {
   private baseURL: string;
@@ -79,6 +101,7 @@ class ApiService {
     options: RequestInit = {}
   ): Promise<ApiResponse<T>> {
     const url = `${this.baseURL}${endpoint}`;
+    console.log('🌐 API request:', url);
     
     const headers: HeadersInit = {
       'Content-Type': 'application/json',
@@ -96,6 +119,7 @@ class ApiService {
       });
 
       const data = await response.json();
+      console.log('🌐 API response:', { status: response.status, data });
 
       // 🔥 TOKEN REFRESH LOGIC
       // If token is expired (401 error), try to refresh it
@@ -118,7 +142,20 @@ class ApiService {
               if (!retryResponse.ok && retryResponse.status !== 201) {
                 throw new Error(retryData.error?.message || 'API request failed');
               }
-              return retryData;
+              
+              // Check if the retry response is already wrapped
+              if (retryData && typeof retryData === 'object' && 'success' in retryData && 'data' in retryData) {
+                console.log('🌐 Retry response already wrapped, returning as is');
+                return retryData;
+              } else {
+                // Wrap the retry response
+                console.log('🌐 Wrapping retry response');
+                return {
+                  success: true,
+                  data: retryData,
+                  message: retryResponse.status === 201 ? 'Created successfully' : 'Request successful'
+                };
+              }
             }
           } catch (refreshError) {
             console.error('Token refresh failed:', refreshError);
@@ -161,11 +198,25 @@ class ApiService {
       }
 
       // Wrap the response in the expected format
-      return {
-        success: true,
-        data: data,
-        message: response.status === 201 ? 'Created successfully' : 'Request successful'
-      };
+      let wrappedResponse;
+      
+      // Check if the backend already returned a wrapped response
+      if (data && typeof data === 'object' && 'success' in data && 'data' in data) {
+        // Backend already wrapped the response, return it as is
+        console.log('🌐 Backend already wrapped response, returning as is');
+        wrappedResponse = data;
+      } else {
+        // Backend returned raw data, wrap it
+        console.log('🌐 Backend returned raw data, wrapping it');
+        wrappedResponse = {
+          success: true,
+          data: data,
+          message: response.status === 201 ? 'Created successfully' : 'Request successful'
+        };
+      }
+      
+      console.log('🌐 Returning wrapped response:', wrappedResponse);
+      return wrappedResponse;
     } catch (error) {
       console.error('API Error:', error);
       throw error;
@@ -279,6 +330,49 @@ class ApiService {
   // Generic request method for authenticated endpoints
   async apiRequest<T>(endpoint: string, options: RequestInit = {}): Promise<ApiResponse<T>> {
     return this.request<T>(endpoint, options);
+  }
+
+  // Supplier Management Methods
+  async getSuppliers(page = 1, search = ''): Promise<ApiResponse<{count: number, results: Supplier[]}>> {
+    console.log('🔍 getSuppliers called:', { page, search });
+    const response = await this.request<{count: number, results: Supplier[]}>(`/suppliers/?page=${page}&search=${search}`);
+    console.log('🔍 getSuppliers response:', response);
+    return response;
+  }
+
+  async createSupplier(data: CreateSupplierRequest): Promise<ApiResponse<Supplier>> {
+    console.log('🔍 createSupplier called:', data);
+    const response = await this.request<Supplier>('/suppliers/', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+    console.log('🔍 createSupplier response:', response);
+    return response;
+  }
+
+  async getSupplier(supplierId: string): Promise<ApiResponse<Supplier>> {
+    return this.request<Supplier>(`/suppliers/${supplierId}/`);
+  }
+
+  async updateSupplier(supplierId: string, data: Partial<CreateSupplierRequest>): Promise<ApiResponse<Supplier>> {
+    return this.request<Supplier>(`/suppliers/${supplierId}/`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteSupplier(supplierId: string): Promise<ApiResponse<void>> {
+    return this.request<void>(`/suppliers/${supplierId}/`, {
+      method: 'DELETE',
+    });
+  }
+
+  async searchSuppliers(query: string): Promise<ApiResponse<Supplier[]>> {
+    return this.request<Supplier[]>(`/suppliers/search/?q=${query}`);
+  }
+
+  async getSuppliersDropdown(): Promise<ApiResponse<{supplier_id: string, name: string}[]>> {
+    return this.request<{supplier_id: string, name: string}[]>('/suppliers/dropdown/');
   }
 }
 
