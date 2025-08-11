@@ -19,29 +19,43 @@ export default function Login() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    if (!email || !password) {
+      toast({
+        title: "Error",
+        description: "Please fill in all fields",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setIsLoading(true);
 
-    // Simulate API call
-    setTimeout(() => {
-      // For demo purposes, accept any email/password
-      if (email && password) {
-        login(email);
-        
+    try {
+      const success = await login({ email, password });
+      
+      if (success) {
         toast({
           title: "Login Successful",
           description: "Welcome back to Order Placement System!",
         });
-        
         navigate("/");
       } else {
         toast({
           title: "Login Failed",
-          description: "Please enter valid email and password.",
+          description: "Invalid email or password. Please try again.",
           variant: "destructive",
         });
       }
+    } catch (error) {
+      toast({
+        title: "Login Failed",
+        description: "Network error. Please check your connection and try again.",
+        variant: "destructive",
+      });
+    } finally {
       setIsLoading(false);
-    }, 1000);
+    }
   };
 
   return (
