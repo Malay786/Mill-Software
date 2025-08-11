@@ -9,6 +9,7 @@ import TruckOut from "./pages/TruckOut";
 import QAPanel from "./pages/QAPanel";
 import POComparison from "./pages/POComparison";
 import AllOrders from "./pages/AllOrders";
+import UserManagement from "./pages/UserManagement";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import NotFound from "./pages/NotFound";
@@ -32,6 +33,7 @@ const App = () => (
             <Route path="qa-panel/:truckId" element={<QAPanel />} />
             <Route path="po-comparison" element={<POComparison />} />
             <Route path="all-orders" element={<AllOrders />} />
+            <Route path="user-management" element={<UserManagement />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>

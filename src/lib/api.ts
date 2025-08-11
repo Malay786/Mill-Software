@@ -31,6 +31,27 @@ export interface RefreshTokenResponse {
   access: string;
 }
 
+// User Registration Types
+export interface CreateUserRequest {
+  name: string;
+  email: string;
+  phone: string;
+  role: 'ADMIN' | 'WEIGHT_OPERATOR' | 'DATA_ENTRY' | 'ACCOUNTANT' | 'SUPERVISOR' | 'SUPPLIER';
+  password: string;
+  password_confirm: string;
+}
+
+export interface CreateUserResponse {
+  user_id: string;
+  name: string;
+  email: string;
+  phone: string;
+  role: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 // User Types
 export interface User {
   user_id: string;
@@ -94,7 +115,7 @@ class ApiService {
               });
               const retryData = await retryResponse.json();
               
-              if (!retryResponse.ok) {
+              if (!retryResponse.ok && retryResponse.status !== 201) {
                 throw new Error(retryData.error?.message || 'API request failed');
               }
               return retryData;
@@ -108,11 +129,43 @@ class ApiService {
         }
       }
 
-      if (!response.ok) {
-        throw new Error(data.error?.message || 'API request failed');
+      if (!response.ok && response.status !== 201) {
+        // Handle validation errors with detailed messages
+        if (response.status === 400 && data) {
+          let errorMessage = 'Validation failed';
+          
+          // Handle different error response formats
+          if (data.error && data.error.details) {
+            // Format: { error: { details: { field: [messages] } } }
+            const details = data.error.details;
+            const messages = Object.entries(details)
+              .map(([field, messages]) => `${field}: ${Array.isArray(messages) ? messages.join(', ') : messages}`)
+              .join('; ');
+            errorMessage = messages;
+          } else if (data.detail) {
+            // Format: { detail: "error message" }
+            errorMessage = data.detail;
+          } else if (typeof data === 'object') {
+            // Format: { field: ["error message"] }
+            const messages = Object.entries(data)
+              .map(([field, messages]) => `${field}: ${Array.isArray(messages) ? messages.join(', ') : messages}`)
+              .join('; ');
+            errorMessage = messages;
+          }
+          
+          throw new Error(errorMessage);
+        }
+        
+        // Handle other errors
+        throw new Error(data.error?.message || data.detail || 'API request failed');
       }
 
-      return data;
+      // Wrap the response in the expected format
+      return {
+        success: true,
+        data: data,
+        message: response.status === 201 ? 'Created successfully' : 'Request successful'
+      };
     } catch (error) {
       console.error('API Error:', error);
       throw error;
@@ -149,6 +202,27 @@ class ApiService {
       };
     } catch (error) {
       console.error('Login error:', error);
+      throw error;
+    }
+  }
+
+  // User Registration Method
+  async createUser(userData: CreateUserRequest): Promise<ApiResponse<CreateUserResponse>> {
+    try {
+      console.log('Creating user with data:', userData);
+      
+      // Use the authenticated request method
+      const response = await this.request<CreateUserResponse>('/users/', {
+        method: 'POST',
+        body: JSON.stringify(userData),
+      });
+
+      console.log('User created successfully:', response);
+      
+      // The request method already returns ApiResponse<T>, so we can return it directly
+      return response;
+    } catch (error) {
+      console.error('Create user error:', error);
       throw error;
     }
   }
@@ -200,6 +274,11 @@ class ApiService {
     // we'll skip this call and just return null
     // The user will still be logged in with the token
     return null;
+  }
+
+  // Generic request method for authenticated endpoints
+  async apiRequest<T>(endpoint: string, options: RequestInit = {}): Promise<ApiResponse<T>> {
+    return this.request<T>(endpoint, options);
   }
 }
 

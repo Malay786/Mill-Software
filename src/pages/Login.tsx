@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,7 +15,24 @@ export default function Login() {
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { login } = useAuth();
+  const { login, user, isAuthenticated, loading } = useAuth();
+
+  // Redirect if already logged in
+  useEffect(() => {
+    if (isAuthenticated && user && !loading) {
+      console.log('User already logged in, redirecting to home');
+      navigate("/");
+    }
+  }, [isAuthenticated, user, loading, navigate]);
+
+  // Show loading while checking auth state
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,15 +47,18 @@ export default function Login() {
     }
 
     setIsLoading(true);
+    console.log('Login form submitted for:', email);
 
     try {
       const success = await login({ email, password });
+      console.log('Login result:', success);
       
       if (success) {
         toast({
           title: "Login Successful",
           description: "Welcome back to Order Placement System!",
         });
+        console.log('Login successful, navigating to home');
         navigate("/");
       } else {
         toast({
@@ -48,6 +68,7 @@ export default function Login() {
         });
       }
     } catch (error) {
+      console.error('Login error:', error);
       toast({
         title: "Login Failed",
         description: "Network error. Please check your connection and try again.",
@@ -78,6 +99,7 @@ export default function Login() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
+                disabled={isLoading}
               />
             </div>
             
@@ -91,6 +113,7 @@ export default function Login() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
+                  disabled={isLoading}
                 />
                 <Button
                   type="button"
@@ -98,6 +121,7 @@ export default function Login() {
                   size="sm"
                   className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
                   onClick={() => setShowPassword(!showPassword)}
+                  disabled={isLoading}
                 >
                   {showPassword ? (
                     <EyeOff className="h-4 w-4" />
@@ -114,6 +138,7 @@ export default function Login() {
                   type="checkbox"
                   id="remember"
                   className="rounded border-gray-300"
+                  disabled={isLoading}
                 />
                 <Label htmlFor="remember" className="text-sm">
                   Remember me
