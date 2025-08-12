@@ -1,5 +1,7 @@
-import { Button } from "./ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
+import React from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -7,89 +9,95 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "./ui/dropdown-menu";
-import { useAuth } from "../hooks/use-auth";
-import { LogOut, User, Settings, Users, Building2, Package, LogIn, UserPlus } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
-import { useToast } from "@/hooks/use-toast";
-import { useEffect } from "react";
+} from '@/components/ui/dropdown-menu';
+import { useToast } from '@/hooks/use-toast-redux';
+import { useAppDispatch, useAppSelector } from '@/store/hooks';
+import { logout } from '@/store/slices/authSlice';
+import { Package, LogIn, UserPlus, Users, LogOut, User } from 'lucide-react';
 
-export function Navbar() {
-  const { user, logout, isAuthenticated, loading } = useAuth();
+export default function Navbar() {
   const navigate = useNavigate();
-  const { toast } = useToast();
+  const dispatch = useAppDispatch();
+  const { show } = useToast();
+  const { user, isAuthenticated } = useAppSelector((state) => state.auth);
 
-  // Debug logging
-  useEffect(() => {
-    console.log('Navbar render - user:', user, 'isAuthenticated:', isAuthenticated, 'loading:', loading);
-  }, [user, isAuthenticated, loading]);
+  console.log('🔍 Navbar - User state:', { user, isAuthenticated, role: user?.role });
+  console.log('🔍 Navbar - Is Admin?', user?.role === 'ADMIN');
+  console.log('🔍 Navbar - Can see User Management?', user?.role === 'ADMIN');
+  console.log('🔍 Navbar - Can see Supplier Management?', ['ADMIN', 'SUPERVISOR'].includes(user?.role || ''));
+  console.log('🔍 Navbar - localStorage access_token:', !!localStorage.getItem('access_token'));
+  console.log('🔍 Navbar - localStorage user:', localStorage.getItem('user'));
 
   const handleLogout = () => {
-    console.log('Navbar: Logout button clicked');
-    logout();
-    toast({
-      title: "Logged Out",
-      description: "You have been successfully logged out.",
+    dispatch(logout());
+    show({
+      title: 'Logged Out',
+      description: 'You have been successfully logged out.',
+      variant: 'success',
     });
-    navigate("/login");
+    
+    // Small delay to show the toast
+    setTimeout(() => {
+      navigate('/login');
+    }, 500);
   };
 
-  const getInitials = (email: string) => {
-    return email.split('@')[0].substring(0, 2).toUpperCase();
+  const getInitials = (name: string) => {
+    return name
+      .split(' ')
+      .map(word => word[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 2);
   };
-
-  // Show loading state
-  if (loading) {
-    return (
-      <nav className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="flex h-16 items-center px-4 md:px-6 pl-16 md:pl-4 min-w-0">
-          <div className="flex items-center space-x-2 min-w-0 flex-1">
-            <Package className="h-6 w-6 text-primary flex-shrink-0" />
-            <span className="font-bold text-lg md:text-xl truncate">
-              <span className="md:hidden">OPS</span>
-              <span className="hidden md:inline">Order Placement System</span>
-            </span>
-          </div>
-          <div className="ml-auto">
-            <div className="animate-pulse bg-gray-200 h-8 w-8 rounded-full"></div>
-          </div>
-        </div>
-      </nav>
-    );
-  }
 
   return (
     <nav className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="flex h-16 items-center px-4 md:px-6 pl-16 md:pl-4 min-w-0">
-        <div className="flex items-center space-x-2 min-w-0 flex-1">
-          <Package className="h-6 w-6 text-primary flex-shrink-0" />
-          <span className="font-bold text-lg md:text-xl truncate">
-            <span className="md:hidden">OPS</span>
-            <span className="hidden md:inline">Order Placement System</span>
-          </span>
+      <div className="flex h-16 items-center px-4">
+        <div className="flex items-center space-x-4">
+          <Link to="/" className="flex items-center space-x-2">
+            <Package className="h-6 w-6" />
+            <span className="font-bold text-xl">Mill Software</span>
+          </Link>
         </div>
-        
-        <div className="ml-auto flex items-center space-x-2 flex-shrink-0">
-          {isAuthenticated && user ? (
+
+        <div className="flex-1" />
+
+        <div className="flex items-center space-x-4">
+          {isAuthenticated ? (
             <>
-              {/* Simple Logout Button - Always Visible */}
-              <Button 
-                variant="outline" 
-                size="sm" 
-                onClick={handleLogout}
-                className="text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700"
-              >
-                <LogOut className="h-4 w-4 mr-2" />
-                <span className="hidden sm:inline">Logout</span>
-              </Button>
-              
-              {/* User Avatar Dropdown */}
+              {/* Navigation Links */}
+              <div className="hidden md:flex items-center space-x-4">
+                <Link to="/">
+                  <Button variant="ghost" size="sm">
+                    Dashboard
+                  </Button>
+                </Link>
+                
+                {/* Temporarily show to all users */}
+                <Link to="/user-management">
+                  <Button variant="ghost" size="sm">
+                    <Users className="h-4 w-4 mr-2" />
+                    Users
+                  </Button>
+                </Link>
+                
+                <Link to="/supplier-management">
+                  <Button variant="ghost" size="sm">
+                    <Package className="h-4 w-4 mr-2" />
+                    Suppliers
+                  </Button>
+                </Link>
+              </div>
+
+              {/* User Menu */}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" className="relative h-8 w-8 rounded-full">
                     <Avatar className="h-8 w-8">
-                      <AvatarFallback className="bg-primary text-primary-foreground">
-                        {getInitials(user.email)}
+                      <AvatarImage src="/avatars/01.png" alt={user?.name || 'User'} />
+                      <AvatarFallback>
+                        {user?.name ? getInitials(user.name) : <User className="h-4 w-4" />}
                       </AvatarFallback>
                     </Avatar>
                   </Button>
@@ -97,39 +105,12 @@ export function Navbar() {
                 <DropdownMenuContent className="w-56" align="end" forceMount>
                   <DropdownMenuLabel className="font-normal">
                     <div className="flex flex-col space-y-1">
-                      <p className="text-sm font-medium leading-none truncate">{user.email}</p>
-                      <p className="text-xs leading-none text-muted-foreground">
-                        Order Placement System
-                      </p>
+                      <p className="text-sm font-medium leading-none">{user?.name || 'User'}</p>
+                      <p className="text-xs leading-none text-muted-foreground">{user?.email}</p>
                     </div>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem>
-                    <User className="mr-2 h-4 w-4" />
-                    <span>Profile</span>
-                  </DropdownMenuItem>
-                  {isAuthenticated && user?.user?.role === 'ADMIN' && (
-                    <DropdownMenuItem asChild>
-                      <Link to="/user-management">
-                        <Users className="mr-2 h-4 w-4" />
-                        <span>User Management</span>
-                      </Link>
-                    </DropdownMenuItem>
-                  )}
-                  {isAuthenticated && ['ADMIN', 'SUPERVISOR'].includes(user?.user?.role || '') && (
-                    <DropdownMenuItem asChild>
-                      <Link to="/supplier-management">
-                        <Building2 className="mr-2 h-4 w-4" />
-                        <span>Supplier Management</span>
-                      </Link>
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem>
-                    <Package className="mr-2 h-4 w-4" />
-                    <span>Settings</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={handleLogout} className="text-red-600 focus:text-red-600">
+                  <DropdownMenuItem onClick={handleLogout}>
                     <LogOut className="mr-2 h-4 w-4" />
                     <span>Log out</span>
                   </DropdownMenuItem>
@@ -137,20 +118,20 @@ export function Navbar() {
               </DropdownMenu>
             </>
           ) : (
-            <>
-              <Button variant="ghost" size="sm" asChild>
-                <Link to="/login">
+            <div className="flex items-center space-x-2">
+              <Link to="/login">
+                <Button variant="ghost" size="sm">
                   <LogIn className="h-4 w-4 mr-2" />
-                  <span className="hidden sm:inline">Login</span>
-                </Link>
-              </Button>
-              <Button variant="outline" size="sm" asChild>
-                <Link to="/signup">
+                  Login
+                </Button>
+              </Link>
+              <Link to="/signup">
+                <Button variant="ghost" size="sm">
                   <UserPlus className="h-4 w-4 mr-2" />
-                  <span className="hidden sm:inline">Sign Up</span>
-                </Link>
-              </Button>
-            </>
+                  Sign Up
+                </Button>
+              </Link>
+            </div>
           )}
         </div>
       </div>

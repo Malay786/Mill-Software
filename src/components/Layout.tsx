@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Menu, X } from "lucide-react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { Navbar } from "@/components/Navbar";
+import Navbar from "@/components/Navbar";
 
 export function Layout() {
   const isMobile = useIsMobile();

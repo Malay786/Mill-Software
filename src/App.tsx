@@ -3,6 +3,10 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { Provider } from 'react-redux';
+import { store } from './store';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { ReduxToast } from './components/ReduxToast';
 import { Layout } from "./components/Layout";
 import TruckIn from "./pages/TruckIn";
 import TruckOut from "./pages/TruckOut";
@@ -18,30 +22,35 @@ import NotFound from "./pages/NotFound";
 const queryClient = new QueryClient();
 
 const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Toaster />
-      <Sonner />
-      <BrowserRouter>
-        <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route path="/signup" element={<Signup />} />
-          <Route path="/" element={<Layout />}>
-            <Route index element={<TruckIn />} />
-            <Route path="truck-in" element={<TruckIn />} />
-            <Route path="truck-out" element={<TruckOut />} />
-            <Route path="qa-panel" element={<QAPanel />} />
-            <Route path="qa-panel/:truckId" element={<QAPanel />} />
-            <Route path="po-comparison" element={<POComparison />} />
-            <Route path="all-orders" element={<AllOrders />} />
-            <Route path="user-management" element={<UserManagement />} />
-            <Route path="supplier-management" element={<SupplierManagement />} />
-          </Route>
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </BrowserRouter>
-    </TooltipProvider>
-  </QueryClientProvider>
+  <ErrorBoundary>
+    <Provider store={store}>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <Toaster />
+          <Sonner />
+          <ReduxToast />
+          <BrowserRouter>
+            <Routes>
+              <Route path="/login" element={<Login />} />
+              <Route path="/signup" element={<Signup />} />
+              <Route path="/" element={<Layout />}>
+                <Route index element={<TruckIn />} />
+                <Route path="truck-in" element={<TruckIn />} />
+                <Route path="truck-out" element={<TruckOut />} />
+                <Route path="qa-panel" element={<QAPanel />} />
+                <Route path="qa-panel/:truckId" element={<QAPanel />} />
+                <Route path="po-comparison" element={<POComparison />} />
+                <Route path="all-orders" element={<AllOrders />} />
+                <Route path="user-management" element={<UserManagement />} />
+                <Route path="supplier-management" element={<SupplierManagement />} />
+              </Route>
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </BrowserRouter>
+        </TooltipProvider>
+      </QueryClientProvider>
+    </Provider>
+  </ErrorBoundary>
 );
 
 export default App;

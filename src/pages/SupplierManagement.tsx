@@ -1,260 +1,101 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { useAuth } from '../hooks/use-auth';
-import { apiService, Supplier, CreateSupplierRequest } from '../lib/api';
-import { useToast } from '../hooks/use-toast';
-import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
-import { Label } from '../components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
-import { Plus, Search, Edit, Trash2, Eye, Users } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useToast } from '@/hooks/use-toast-redux';
+import { useAppDispatch, useAppSelector } from '@/store/hooks';
+import { 
+  setSelectedSupplier, 
+  setNewlyCreatedSupplierId,
+  setCreateModalOpen,
+  setUpdateModalOpen,
+  setDeleteModalOpen,
+  clearNewlyCreatedSupplierId 
+} from '@/store/slices/supplierSlice';
+import { 
+  useGetSuppliersQuery,
+  useCreateSupplierMutation,
+  useUpdateSupplierMutation,
+  useDeleteSupplierMutation,
+  CreateSupplierRequest
+} from '@/store/api/apiSlice';
+import { LoadingSpinner } from '@/components/LoadingSpinner';
 
 export default function SupplierManagement() {
-  // State declarations
-  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
-  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
-  const [selectedSupplier, setSelectedSupplier] = useState<Supplier | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [isCreating, setIsCreating] = useState(false);
-  const [isUpdating, setIsUpdating] = useState(false);
-  const [newlyCreatedSupplierId, setNewlyCreatedSupplierId] = useState<string | null>(null);
+  const dispatch = useAppDispatch();
+  const { show } = useToast();
+  const { user: currentUser } = useAppSelector((state) => state.auth);
+  const { 
+    selectedSupplier, 
+    newlyCreatedSupplierId,
+    isCreateModalOpen,
+    isUpdateModalOpen,
+    isDeleteModalOpen 
+  } = useAppSelector((state) => state.suppliers);
+
+  // Check if current user can manage suppliers (ADMIN or SUPERVISOR)
+  const canManageSuppliers = ['ADMIN', 'SUPERVISOR'].includes(currentUser?.role || '');
   
-  const [formData, setFormData] = useState({
+  console.log('🏭 SupplierManagement - Current user:', currentUser);
+  console.log('🏭 SupplierManagement - Current user role:', currentUser?.role);
+  console.log('🏭 SupplierManagement - Can manage suppliers?', canManageSuppliers);
+
+  // Temporarily allow all users to access Supplier Management
+  // TODO: Re-enable role-based access when needed
+  // if (!canManageSuppliers) {
+  //   return (
+  //     <div className="p-4">
+  //       <Card>
+  //         <CardContent className="pt-6">
+  //           <p className="text-red-500">Access denied. Only administrators and supervisors can manage suppliers.</p>
+  //         </CardContent>
+  //       </Card>
+  //     </div>
+  //   );
+  // }
+
+  // Local state for form data
+  const [currentPage, setCurrentPage] = useState(1);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [formData, setFormData] = useState<CreateSupplierRequest>({
     name: '',
     license_no: '',
     gst_no: '',
     mandi_samiti_name: '',
     address: '',
-    phone: ''
+    phone: '',
   });
 
-  // Hooks
-  const { toast } = useToast();
-  const { user: currentUser, loading: authLoading } = useAuth();
+  // RTK Query hooks
+  const { data: suppliersData, isLoading, error } = useGetSuppliersQuery({ 
+    page: currentPage, 
+    search: searchQuery 
+  });
+  const [createSupplier, { isLoading: isCreating }] = useCreateSupplierMutation();
+  const [updateSupplier, { isLoading: isUpdating }] = useUpdateSupplierMutation();
+  const [deleteSupplier, { isLoading: isDeleting }] = useDeleteSupplierMutation();
 
-  // Computed values
-  const canManageSuppliers = currentUser?.user?.role ? ['ADMIN', 'SUPERVISOR'].includes(currentUser.user.role) : false;
-  const safeSuppliers = Array.isArray(suppliers) ? suppliers : [];
+  const suppliers = suppliersData?.data?.results || [];
+  const totalCount = suppliersData?.data?.count || 0;
+  const totalPages = Math.ceil(totalCount / 20);
 
-  // API function - simplified without useCallback
-  const fetchSuppliers = async () => {
-    if (!canManageSuppliers) {
-      console.log('User does not have permission to manage suppliers');
-      return;
-    }
-    
-    console.log('Fetching suppliers...');
-    setIsLoading(true);
-    try {
-      const response = await apiService.getSuppliers(currentPage, searchQuery);
-      console.log('API response:', response);
-      
-      if (response.success && response.data) {
-        const results = response.data.results || [];
-        const count = response.data.count || 0;
-        console.log('Setting suppliers:', results.length, 'suppliers');
-        console.log('Full response.data:', response.data);
-        console.log('response.data.results:', response.data.results);
-        console.log('response.data.count:', response.data.count);
-        setSuppliers(results);
-        setTotalPages(Math.ceil(count / 20));
-      } else {
-        console.log('API response not successful');
-        console.log('Full response:', response);
-        setSuppliers([]);
-        setTotalPages(1);
-      }
-    } catch (error: any) {
-      console.error('Error fetching suppliers:', error);
-      setSuppliers([]);
-      setTotalPages(1);
-      toast({
-        title: "Error",
-        description: "Failed to fetch suppliers: " + error.message,
-        variant: "destructive",
-      });
-    } finally {
-      setIsLoading(false);
-    }
+  // Handle search
+  const handleSearch = (query: string) => {
+    setSearchQuery(query);
+    setCurrentPage(1);
   };
 
-  // Effects - simplified
-  useEffect(() => {
-    console.log('useEffect triggered - canManageSuppliers:', canManageSuppliers, 'authLoading:', authLoading);
-    if (canManageSuppliers && !authLoading) {
-      fetchSuppliers();
-    }
-  }, [canManageSuppliers, authLoading, currentPage, searchQuery]);
-
-  // Event handlers
-  const handleCreateSupplier = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    console.log('Creating supplier with data:', formData);
-    if (!validateSupplierForm()) {
-      return;
-    }
-
-    setIsCreating(true);
-    try {
-      const response = await apiService.createSupplier(formData);
-      console.log('Create response:', response);
-      
-      if (response.success) {
-        console.log('Supplier created successfully');
-        
-        // Store the newly created supplier ID for highlighting
-        if (response.data && response.data.supplier_id) {
-          setNewlyCreatedSupplierId(response.data.supplier_id);
-          setTimeout(() => setNewlyCreatedSupplierId(null), 3000);
-        }
-        
-        toast({
-          title: "Supplier Created Successfully!",
-          description: `Supplier "${formData.name}" has been added to the system.`,
-        });
-        setIsCreateDialogOpen(false);
-        resetForm();
-        
-        // Force refresh the suppliers list
-        console.log('Refreshing suppliers list...');
-        await fetchSuppliers();
-        
-        // Scroll to table
-        setTimeout(() => {
-          const tableElement = document.querySelector('[data-suppliers-table]');
-          if (tableElement) {
-            tableElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }
-        }, 100);
-      }
-    } catch (error: any) {
-      console.error('Error creating supplier:', error);
-      toast({
-        title: "Error Creating Supplier",
-        description: error.message,
-        variant: "destructive",
-      });
-    } finally {
-      setIsCreating(false);
-    }
+  // Handle form input changes
+  const handleInputChange = (field: keyof CreateSupplierRequest, value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-  const handleUpdateSupplier = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedSupplier) return;
-    
-    if (!validateSupplierForm()) return;
-
-    setIsUpdating(true);
-    try {
-      const response = await apiService.updateSupplier(selectedSupplier.supplier_id, formData);
-      if (response.success) {
-        toast({
-          title: "Supplier Updated",
-          description: `Supplier ${formData.name} has been updated successfully.`,
-        });
-        setIsEditDialogOpen(false);
-        setSelectedSupplier(null);
-        resetForm();
-        fetchSuppliers();
-      }
-    } catch (error: any) {
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
-      });
-    } finally {
-      setIsUpdating(false);
-    }
-  };
-
-  const handleDeleteSupplier = async (supplierId: string) => {
-    if (!confirm('Are you sure you want to delete this supplier?')) return;
-    
-    try {
-      const response = await apiService.deleteSupplier(supplierId);
-      if (response.success) {
-        toast({
-          title: "Supplier Deleted",
-          description: "Supplier has been deleted successfully.",
-        });
-        fetchSuppliers();
-      }
-    } catch (error: any) {
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
-      });
-    }
-  };
-
-  const validateSupplierForm = () => {
-    if (!formData.name.trim()) {
-      toast({
-        title: "Error",
-        description: "Supplier name is required",
-        variant: "destructive",
-      });
-      return false;
-    }
-    
-    if (!formData.license_no.trim()) {
-      toast({
-        title: "Error",
-        description: "License number is required",
-        variant: "destructive",
-      });
-      return false;
-    }
-    
-    if (!formData.gst_no.trim()) {
-      toast({
-        title: "Error",
-        description: "GST number is required",
-        variant: "destructive",
-      });
-      return false;
-    }
-
-    if (!formData.mandi_samiti_name.trim()) {
-      toast({
-        title: "Error",
-        description: "Mandi Samiti name is required",
-        variant: "destructive",
-      });
-      return false;
-    }
-
-    if (!formData.address.trim()) {
-      toast({
-        title: "Error",
-        description: "Address is required",
-        variant: "destructive",
-      });
-      return false;
-    }
-
-    if (!formData.phone.trim()) {
-      toast({
-        title: "Error",
-        description: "Phone number is required",
-        variant: "destructive",
-      });
-      return false;
-    }
-    
-    return true;
-  };
-
+  // Reset form
   const resetForm = () => {
     setFormData({
       name: '',
@@ -262,374 +103,444 @@ export default function SupplierManagement() {
       gst_no: '',
       mandi_samiti_name: '',
       address: '',
-      phone: ''
+      phone: '',
     });
   };
 
-  const openEditDialog = (supplier: Supplier) => {
-    setSelectedSupplier(supplier);
+  // Create supplier
+  const handleCreateSupplier = async () => {
+    try {
+      const result = await createSupplier(formData).unwrap();
+      
+      if (result.success) {
+        show({
+          title: 'Success',
+          description: 'Supplier created successfully!',
+          variant: 'success',
+        });
+        
+        dispatch(setNewlyCreatedSupplierId(result.data?.supplier_id || null));
+        dispatch(setCreateModalOpen(false));
+        resetForm();
+        
+        // Clear highlight after 3 seconds
+        setTimeout(() => {
+          dispatch(clearNewlyCreatedSupplierId());
+        }, 3000);
+      }
+    } catch (error: any) {
+      show({
+        title: 'Error',
+        description: error?.data?.message || 'Failed to create supplier',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  // Update supplier
+  const handleUpdateSupplier = async () => {
+    if (!selectedSupplier) return;
+    
+    try {
+      const result = await updateSupplier({ 
+        id: selectedSupplier.supplier_id, 
+        data: formData 
+      }).unwrap();
+      
+      if (result.success) {
+        show({
+          title: 'Success',
+          description: 'Supplier updated successfully!',
+          variant: 'success',
+        });
+        
+        dispatch(setSelectedSupplier(null));
+        dispatch(setUpdateModalOpen(false));
+        resetForm();
+      }
+    } catch (error: any) {
+      show({
+        title: 'Error',
+        description: error?.data?.message || 'Failed to update supplier',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  // Delete supplier
+  const handleDeleteSupplier = async () => {
+    if (!selectedSupplier) return;
+    
+    try {
+      const result = await deleteSupplier(selectedSupplier.supplier_id).unwrap();
+      
+      if (result.success) {
+        show({
+          title: 'Success',
+          description: 'Supplier deleted successfully!',
+          variant: 'success',
+        });
+        
+        dispatch(setSelectedSupplier(null));
+        dispatch(setDeleteModalOpen(false));
+      }
+    } catch (error: any) {
+      show({
+        title: 'Error',
+        description: error?.data?.message || 'Failed to delete supplier',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  // Open edit modal
+  const openEditModal = (supplier: any) => {
+    dispatch(setSelectedSupplier(supplier));
     setFormData({
       name: supplier.name,
       license_no: supplier.license_no,
       gst_no: supplier.gst_no,
       mandi_samiti_name: supplier.mandi_samiti_name,
       address: supplier.address,
-      phone: supplier.phone
+      phone: supplier.phone,
     });
-    setIsEditDialogOpen(true);
+    dispatch(setUpdateModalOpen(true));
   };
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
+  // Open delete modal
+  const openDeleteModal = (supplier: any) => {
+    dispatch(setSelectedSupplier(supplier));
+    dispatch(setDeleteModalOpen(true));
   };
 
-  // Loading state
-  if (authLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-      </div>
-    );
+  if (isLoading) {
+    return <LoadingSpinner />;
   }
 
-  // Access denied
-  if (!canManageSuppliers) {
+  if (error) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4">
-        <Card className="w-full max-w-md">
-          <CardHeader>
-            <CardTitle className="text-center text-red-600">Access Denied</CardTitle>
-            <CardDescription className="text-center">
-              Only administrators and supervisors can access supplier management.
-            </CardDescription>
-          </CardHeader>
+      <div className="p-4">
+        <Card>
+          <CardContent className="pt-6">
+            <p className="text-red-500">Error loading suppliers: {error.toString()}</p>
+          </CardContent>
         </Card>
       </div>
     );
   }
 
-  // Main render
+  // Access control - only ADMIN and SUPERVISOR can manage suppliers
+  // if (!canManageSuppliers) {
+  //   return (
+  //     <div className="p-4">
+  //       <Card>
+  //         <CardContent className="pt-6">
+  //           <p className="text-red-500">Access denied. Only administrators and supervisors can manage suppliers.</p>
+  //         </CardContent>
+  //       </Card>
+  //     </div>
+  //   );
+  // }
+
   return (
-    <div className="container mx-auto p-6">
-      {/* Header */}
-      <div className="flex justify-between items-center mb-6">
-        <div>
-          <h1 className="text-3xl font-bold">Supplier Management</h1>
-          <p className="text-muted-foreground">Manage suppliers and their information</p>
-        </div>
-        
-        <div className="flex space-x-2">
-          <Button 
-            variant="outline" 
-            onClick={fetchSuppliers}
-            disabled={isLoading}
-          >
-            {isLoading ? 'Loading...' : 'Refresh'}
-          </Button>
-          
-          <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
-            <DialogTrigger asChild>
-              <Button>
-                <Plus className="h-4 w-4 mr-2" />
-                Add Supplier
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-2xl">
-              <DialogHeader>
-                <DialogTitle>Add New Supplier</DialogTitle>
-                <DialogDescription>
-                  Enter supplier information. All fields are required.
-                </DialogDescription>
-              </DialogHeader>
-              
-              <form onSubmit={handleCreateSupplier} className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="name">Supplier Name</Label>
-                    <Input
-                      id="name"
-                      name="name"
-                      value={formData.name}
-                      onChange={handleChange}
-                      required
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="license_no">License Number</Label>
-                    <Input
-                      id="license_no"
-                      name="license_no"
-                      value={formData.license_no}
-                      onChange={handleChange}
-                      required
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="gst_no">GST Number</Label>
-                    <Input
-                      id="gst_no"
-                      name="gst_no"
-                      value={formData.gst_no}
-                      onChange={handleChange}
-                      required
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="mandi_samiti_name">Mandi Samiti Name</Label>
-                    <Input
-                      id="mandi_samiti_name"
-                      name="mandi_samiti_name"
-                      value={formData.mandi_samiti_name}
-                      onChange={handleChange}
-                      required
-                    />
-                  </div>
-                  <div className="col-span-2">
-                    <Label htmlFor="address">Address</Label>
-                    <textarea
-                      id="address"
-                      name="address"
-                      value={formData.address}
-                      onChange={handleChange}
-                      className="w-full p-2 border rounded-md"
-                      rows={3}
-                      required
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="phone">Phone Number</Label>
-                    <Input
-                      id="phone"
-                      name="phone"
-                      value={formData.phone}
-                      onChange={handleChange}
-                      required
-                    />
-                  </div>
-                </div>
-                
-                <div className="flex justify-end space-x-2">
-                  <Button type="button" variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
-                    Cancel
-                  </Button>
-                  <Button type="submit" disabled={isCreating}>
-                    {isCreating ? 'Creating...' : 'Create Supplier'}
-                  </Button>
-                </div>
-              </form>
-            </DialogContent>
-          </Dialog>
-        </div>
+    <div className="p-4 space-y-6">
+      <div className="flex justify-between items-center">
+        <h1 className="text-3xl font-bold">Supplier Management</h1>
+        <Button onClick={() => dispatch(setCreateModalOpen(true))}>
+          Add New Supplier
+        </Button>
       </div>
 
       {/* Search Bar */}
-      <div className="mb-6">
-        <div className="relative">
-          <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search suppliers by name, license, or GST..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10"
-          />
-        </div>
-      </div>
+      <Card>
+        <CardContent className="pt-6">
+          <div className="flex gap-4">
+            <div className="flex-1">
+              <Label htmlFor="search">Search Suppliers</Label>
+              <Input
+                id="search"
+                placeholder="Search by name, license, or GST number..."
+                value={searchQuery}
+                onChange={(e) => handleSearch(e.target.value)}
+              />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Suppliers Table */}
       <Card>
         <CardHeader>
-          <CardTitle>Suppliers</CardTitle>
+          <CardTitle>Suppliers ({totalCount})</CardTitle>
+          <CardDescription>
+            Manage your suppliers and their information
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          {isLoading ? (
-            <div className="flex justify-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-            </div>
-          ) : (
-            <Table data-suppliers-table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>License No</TableHead>
-                  <TableHead>GST No</TableHead>
-                  <TableHead>Mandi Samiti</TableHead>
-                  <TableHead>Address</TableHead>
-                  <TableHead>Phone</TableHead>
-                  <TableHead>Created</TableHead>
-                  <TableHead>Actions</TableHead>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>License No</TableHead>
+                <TableHead>GST No</TableHead>
+                <TableHead>Mandi Samiti</TableHead>
+                <TableHead>Address</TableHead>
+                <TableHead>Phone</TableHead>
+                <TableHead>Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {suppliers.map((supplier) => (
+                <TableRow 
+                  key={supplier.supplier_id}
+                  className={newlyCreatedSupplierId === supplier.supplier_id ? 'bg-green-50 border-green-200' : ''}
+                >
+                  <TableCell className="font-medium">{supplier.name}</TableCell>
+                  <TableCell>{supplier.license_no}</TableCell>
+                  <TableCell>{supplier.gst_no}</TableCell>
+                  <TableCell>{supplier.mandi_samiti_name}</TableCell>
+                  <TableCell className="max-w-xs truncate" title={supplier.address}>
+                    {supplier.address}
+                  </TableCell>
+                  <TableCell>{supplier.phone}</TableCell>
+                  <TableCell>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => openEditModal(supplier)}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => openDeleteModal(supplier)}
+                      >
+                        Delete
+                      </Button>
+                    </div>
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {safeSuppliers.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
-                      No suppliers found. Click "Add Supplier" to create your first supplier.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  safeSuppliers.map((supplier) => (
-                    <TableRow 
-                      key={supplier.supplier_id}
-                      className={newlyCreatedSupplierId === supplier.supplier_id ? 'bg-green-50 border-green-200' : ''}
-                    >
-                      <TableCell className="font-medium">
-                        <div className="flex items-center gap-2">
-                          {supplier.name}
-                          {newlyCreatedSupplierId === supplier.supplier_id && (
-                            <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                              New
-                            </span>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>{supplier.license_no}</TableCell>
-                      <TableCell>{supplier.gst_no}</TableCell>
-                      <TableCell>{supplier.mandi_samiti_name}</TableCell>
-                      <TableCell className="max-w-xs truncate" title={supplier.address}>
-                        {supplier.address}
-                      </TableCell>
-                      <TableCell>{supplier.phone}</TableCell>
-                      <TableCell>{new Date(supplier.created_at).toLocaleDateString()}</TableCell>
-                      <TableCell>
-                        <div className="flex space-x-2">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => openEditDialog(supplier)}
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleDeleteSupplier(supplier.supplier_id)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
+              ))}
+            </TableBody>
+          </Table>
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex justify-center gap-2 mt-4">
+              <Button
+                variant="outline"
+                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                disabled={currentPage === 1}
+              >
+                Previous
+              </Button>
+              <span className="flex items-center px-4">
+                Page {currentPage} of {totalPages}
+              </span>
+              <Button
+                variant="outline"
+                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                disabled={currentPage === totalPages}
+              >
+                Next
+              </Button>
+            </div>
           )}
         </CardContent>
       </Card>
 
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex justify-center mt-6">
-          <div className="flex space-x-2">
-            <Button
-              variant="outline"
-              onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-              disabled={currentPage === 1}
-            >
-              Previous
-            </Button>
-            <span className="flex items-center px-4">
-              Page {currentPage} of {totalPages}
-            </span>
-            <Button
-              variant="outline"
-              onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
-              disabled={currentPage === totalPages}
-            >
-              Next
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {/* Edit Dialog */}
-      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+      {/* Create Supplier Modal */}
+      <Dialog open={isCreateModalOpen} onOpenChange={(open) => dispatch(setCreateModalOpen(open))}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Edit Supplier</DialogTitle>
+            <DialogTitle>Add New Supplier</DialogTitle>
             <DialogDescription>
-              Update supplier information.
+              Enter the supplier information below
             </DialogDescription>
           </DialogHeader>
-          
-          <form onSubmit={handleUpdateSupplier} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label htmlFor="edit-name">Supplier Name</Label>
-                <Input
-                  id="edit-name"
-                  name="name"
-                  value={formData.name}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-              <div>
-                <Label htmlFor="edit-license_no">License Number</Label>
-                <Input
-                  id="edit-license_no"
-                  name="license_no"
-                  value={formData.license_no}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-              <div>
-                <Label htmlFor="edit-gst_no">GST Number</Label>
-                <Input
-                  id="edit-gst_no"
-                  name="gst_no"
-                  value={formData.gst_no}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-              <div>
-                <Label htmlFor="edit-mandi_samiti_name">Mandi Samiti Name</Label>
-                <Input
-                  id="edit-mandi_samiti_name"
-                  name="mandi_samiti_name"
-                  value={formData.mandi_samiti_name}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-              <div className="col-span-2">
-                <Label htmlFor="edit-address">Address</Label>
-                <textarea
-                  id="edit-address"
-                  name="address"
-                  value={formData.address}
-                  onChange={handleChange}
-                  className="w-full p-2 border rounded-md"
-                  rows={3}
-                  required
-                />
-              </div>
-              <div>
-                <Label htmlFor="edit-phone">Phone Number</Label>
-                <Input
-                  id="edit-phone"
-                  name="phone"
-                  value={formData.phone}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <Label htmlFor="name">Name *</Label>
+              <Input
+                id="name"
+                value={formData.name}
+                onChange={(e) => handleInputChange('name', e.target.value)}
+                placeholder="Supplier name"
+              />
             </div>
-            
-            <div className="flex justify-end space-x-2">
-              <Button type="button" variant="outline" onClick={() => setIsEditDialogOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isUpdating}>
-                {isUpdating ? 'Updating...' : 'Update Supplier'}
-              </Button>
+            <div>
+              <Label htmlFor="license_no">License Number *</Label>
+              <Input
+                id="license_no"
+                value={formData.license_no}
+                onChange={(e) => handleInputChange('license_no', e.target.value)}
+                placeholder="License number"
+              />
             </div>
-          </form>
+            <div>
+              <Label htmlFor="gst_no">GST Number *</Label>
+              <Input
+                id="gst_no"
+                value={formData.gst_no}
+                onChange={(e) => handleInputChange('gst_no', e.target.value)}
+                placeholder="GST number"
+              />
+            </div>
+            <div>
+              <Label htmlFor="mandi_samiti_name">Mandi Samiti Name *</Label>
+              <Input
+                id="mandi_samiti_name"
+                value={formData.mandi_samiti_name}
+                onChange={(e) => handleInputChange('mandi_samiti_name', e.target.value)}
+                placeholder="Mandi samiti name"
+              />
+            </div>
+            <div className="col-span-2">
+              <Label htmlFor="address">Address *</Label>
+              <Textarea
+                id="address"
+                value={formData.address}
+                onChange={(e) => handleInputChange('address', e.target.value)}
+                placeholder="Complete address"
+                rows={3}
+              />
+            </div>
+            <div>
+              <Label htmlFor="phone">Phone Number *</Label>
+              <Input
+                id="phone"
+                value={formData.phone}
+                onChange={(e) => handleInputChange('phone', e.target.value)}
+                placeholder="Phone number"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 mt-4">
+            <Button
+              variant="outline"
+              onClick={() => {
+                dispatch(setCreateModalOpen(false));
+                resetForm();
+              }}
+            >
+              Cancel
+            </Button>
+            <Button onClick={handleCreateSupplier} disabled={isCreating}>
+              {isCreating ? 'Creating...' : 'Create Supplier'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Update Supplier Modal */}
+      <Dialog open={isUpdateModalOpen} onOpenChange={(open) => dispatch(setUpdateModalOpen(open))}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Update Supplier</DialogTitle>
+            <DialogDescription>
+              Update the supplier information below
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <Label htmlFor="update-name">Name *</Label>
+              <Input
+                id="update-name"
+                value={formData.name}
+                onChange={(e) => handleInputChange('name', e.target.value)}
+                placeholder="Supplier name"
+              />
+            </div>
+            <div>
+              <Label htmlFor="update-license_no">License Number *</Label>
+              <Input
+                id="update-license_no"
+                value={formData.license_no}
+                onChange={(e) => handleInputChange('license_no', e.target.value)}
+                placeholder="License number"
+              />
+            </div>
+            <div>
+              <Label htmlFor="update-gst_no">GST Number *</Label>
+              <Input
+                id="update-gst_no"
+                value={formData.gst_no}
+                onChange={(e) => handleInputChange('gst_no', e.target.value)}
+                placeholder="GST number"
+              />
+            </div>
+            <div>
+              <Label htmlFor="update-mandi_samiti_name">Mandi Samiti Name *</Label>
+              <Input
+                id="update-mandi_samiti_name"
+                value={formData.mandi_samiti_name}
+                onChange={(e) => handleInputChange('mandi_samiti_name', e.target.value)}
+                placeholder="Mandi samiti name"
+              />
+            </div>
+            <div className="col-span-2">
+              <Label htmlFor="update-address">Address *</Label>
+              <Textarea
+                id="update-address"
+                value={formData.address}
+                onChange={(e) => handleInputChange('address', e.target.value)}
+                placeholder="Complete address"
+                rows={3}
+              />
+            </div>
+            <div>
+              <Label htmlFor="update-phone">Phone Number *</Label>
+              <Input
+                id="update-phone"
+                value={formData.phone}
+                onChange={(e) => handleInputChange('phone', e.target.value)}
+                placeholder="Phone number"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 mt-4">
+            <Button
+              variant="outline"
+              onClick={() => {
+                dispatch(setUpdateModalOpen(false));
+                resetForm();
+              }}
+            >
+              Cancel
+            </Button>
+            <Button onClick={handleUpdateSupplier} disabled={isUpdating}>
+              {isUpdating ? 'Updating...' : 'Update Supplier'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Modal */}
+      <Dialog open={isDeleteModalOpen} onOpenChange={(open) => dispatch(setDeleteModalOpen(open))}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete Supplier</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete "{selectedSupplier?.name}"? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="outline"
+              onClick={() => dispatch(setDeleteModalOpen(false))}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleDeleteSupplier}
+              disabled={isDeleting}
+            >
+              {isDeleting ? 'Deleting...' : 'Delete'}
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

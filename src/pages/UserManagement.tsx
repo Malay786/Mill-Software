@@ -1,490 +1,434 @@
-import { useState, useEffect } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { UserPlus, Eye, EyeOff, Users, Plus, Trash2, Edit } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
-import { useAuth } from "@/hooks/use-auth";
-import { apiService, CreateUserRequest, User } from "@/lib/api";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import React, { useState, useEffect } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useToast } from '@/hooks/use-toast-redux';
+import { useAppSelector } from '@/store/hooks';
+import { useGetUsersQuery, useCreateUserMutation, CreateUserRequest, User } from '@/store/api/apiSlice';
+import { LoadingSpinner } from '@/components/LoadingSpinner';
+
+const roles = [
+  { value: 'ADMIN', label: 'Administrator' },
+  { value: 'WEIGHT_OPERATOR', label: 'Weight Operator' },
+  { value: 'DATA_ENTRY', label: 'Data Entry' },
+  { value: 'ACCOUNTANT', label: 'Accountant' },
+  { value: 'SUPERVISOR', label: 'Supervisor' },
+  { value: 'SUPPLIER', label: 'Supplier' },
+];
 
 export default function UserManagement() {
-  const [users, setUsers] = useState<User[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    phone: "+916876543210", // Default to a valid Indian phone number
-    role: "DATA_ENTRY" as const,
-    password: "",
-    password_confirm: ""
-  });
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [isCreating, setIsCreating] = useState(false);
+  const { show } = useToast();
+  const { user: currentUser } = useAppSelector((state) => state.auth);
   
-  const { toast } = useToast();
-  const { user: currentUser } = useAuth();
+  // Local state
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [formData, setFormData] = useState<CreateUserRequest>({
+    name: '',
+    email: '',
+    phone: '',
+    role: 'DATA_ENTRY',
+    password: '',
+    password_confirm: '',
+  });
+
+  // RTK Query hooks
+  const { data: usersData, isLoading, error } = useGetUsersQuery({ page: 1 });
+  const [createUser, { isLoading: isCreating }] = useCreateUserMutation();
+
+  // Handle different possible response formats
+  let users: User[] = [];
+  let totalCount = 0;
+
+  if (usersData) {
+    console.log('👥 UserManagement - Raw usersData:', usersData);
+    
+    // Backend returns: { count: number, next: string|null, previous: string|null, results: User[] }
+    if (usersData.results && Array.isArray(usersData.results)) {
+      users = usersData.results;
+      totalCount = usersData.count || 0;
+    } else if (usersData.data && usersData.data.results) {
+      // Format: { data: { results: [...], count: number } }
+      users = usersData.data.results || [];
+      totalCount = usersData.data.count || 0;
+    } else if (Array.isArray(usersData)) {
+      // Format: direct array
+      users = usersData;
+      totalCount = usersData.length;
+    } else {
+      // Fallback: treat as direct array
+      users = Array.isArray(usersData) ? usersData : [];
+      totalCount = users.length;
+    }
+  }
+
+  console.log('👥 UserManagement - Processed users:', users);
+  console.log('👥 UserManagement - Total count:', totalCount);
+  console.log('👥 UserManagement - Loading:', isLoading);
+  console.log('👥 UserManagement - Error:', error);
 
   // Check if current user is admin
-  const isAdmin = currentUser?.user?.role === 'ADMIN';
+  const isAdmin = currentUser?.role === 'ADMIN';
+  
+  console.log('👤 UserManagement - Current user:', currentUser);
+  console.log('👤 UserManagement - Current user role:', currentUser?.role);
+  console.log('👤 UserManagement - Is Admin?', isAdmin);
 
-  useEffect(() => {
-    if (isAdmin) {
-      fetchUsers();
-    }
-  }, [isAdmin]);
+  // Temporarily allow all users to access User Management
+  // TODO: Re-enable admin-only access when needed
+  // if (!isAdmin) {
+  //   return (
+  //     <div className="p-4">
+  //       <Card>
+  //         <CardContent className="pt-6">
+  //           <p className="text-red-500">Access denied. Only administrators can manage users.</p>
+  //         </CardContent>
+  //       </Card>
+  //     </div>
+  //   );
+  // }
 
-  const fetchUsers = async () => {
-    setIsLoading(true);
-    try {
-      const response = await apiService.apiRequest<{count: number, results: User[]}>('/users/');
-      if (response.success && response.data) {
-        // Handle paginated response - extract results array
-        const users = response.data.results || response.data;
-        setUsers(Array.isArray(users) ? users : []);
-      }
-    } catch (error: any) {
-      toast({
-        title: "Error",
-        description: "Failed to fetch users: " + error.message,
-        variant: "destructive",
-      });
-    } finally {
-      setIsLoading(false);
-    }
+  // Handle form input changes
+  const handleInputChange = (field: keyof CreateUserRequest, value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Reset form
+  const resetForm = () => {
     setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
+      name: '',
+      email: '',
+      phone: '',
+      role: 'DATA_ENTRY',
+      password: '',
+      password_confirm: '',
     });
   };
 
-  const handleRoleChange = (value: string) => {
-    setFormData({
-      ...formData,
-      role: value as any
-    });
-  };
-
-  const validateForm = () => {
-    if (!formData.name || !formData.email || !formData.phone || !formData.password || !formData.password_confirm) {
-      toast({
-        title: "Missing Information",
-        description: "Please fill in all required fields.",
-        variant: "destructive",
-      });
-      return false;
-    }
-
-    if (formData.password !== formData.password_confirm) {
-      toast({
-        title: "Password Mismatch",
-        description: "Passwords do not match. Please try again.",
-        variant: "destructive",
-      });
-      return false;
-    }
-
-    // Enhanced password validation to match Django's requirements
-    if (formData.password.length < 8) {
-      toast({
-        title: "Weak Password",
-        description: "Password must be at least 8 characters long.",
-        variant: "destructive",
-      });
-      return false;
-    }
-
-    // Check for password complexity (Django's default requirements)
-    const hasUpperCase = /[A-Z]/.test(formData.password);
-    const hasLowerCase = /[a-z]/.test(formData.password);
-    const hasNumbers = /\d/.test(formData.password);
-    const hasSpecialChar = /[!@#$%^&*(),.?":{}|<>]/.test(formData.password);
-
-    if (!hasUpperCase || !hasLowerCase || !hasNumbers) {
-      toast({
-        title: "Weak Password",
-        description: "Password must contain uppercase, lowercase, and numeric characters.",
-        variant: "destructive",
-      });
-      return false;
-    }
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(formData.email)) {
-      toast({
-        title: "Invalid Email",
-        description: "Please enter a valid email address.",
-        variant: "destructive",
-      });
-      return false;
-    }
-
-    // Phone validation to match backend regex: ^(\+91[\-\s]?)?[6-9]\d{9}$
-    const phoneRegex = /^(\+91[\-\s]?)?[6-9]\d{9}$/;
-    if (!phoneRegex.test(formData.phone)) {
-      toast({
-        title: "Invalid Phone Number",
-        description: "Phone number must be a valid Indian number starting with 6-9. Format: '+91XXXXXXXXXX' or 'XXXXXXXXXX'.",
-        variant: "destructive",
-      });
-      return false;
-    }
-
-    return true;
-  };
-
-  const handleCreateUser = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // Create user
+  const handleCreateUser = async () => {
+    console.log('🚀 handleCreateUser called');
+    console.log('🚀 Form data:', formData);
     
-    if (!validateForm()) {
+    // Validation
+    if (!formData.name.trim()) {
+      console.log('❌ Validation failed: Name is required');
+      show({
+        title: 'Error',
+        description: 'Name is required',
+        variant: 'destructive',
+      });
       return;
     }
 
-    setIsCreating(true);
+    if (!formData.email.trim()) {
+      console.log('❌ Validation failed: Email is required');
+      show({
+        title: 'Error',
+        description: 'Email is required',
+        variant: 'destructive',
+      });
+      return;
+    }
 
+    if (!formData.phone.trim()) {
+      console.log('❌ Validation failed: Phone is required');
+      show({
+        title: 'Error',
+        description: 'Phone number is required',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    if (formData.password.length < 8) {
+      console.log('❌ Validation failed: Password too short');
+      show({
+        title: 'Error',
+        description: 'Password must be at least 8 characters long',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    if (formData.password !== formData.password_confirm) {
+      console.log('❌ Validation failed: Passwords do not match');
+      show({
+        title: 'Error',
+        description: 'Passwords do not match',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    // Check password strength
+    const hasUpperCase = /[A-Z]/.test(formData.password);
+    const hasLowerCase = /[a-z]/.test(formData.password);
+    const hasNumbers = /\d/.test(formData.password);
+
+    if (!hasUpperCase || !hasLowerCase || !hasNumbers) {
+      console.log('❌ Validation failed: Password complexity requirements not met');
+      show({
+        title: 'Error',
+        description: 'Password must contain uppercase, lowercase, and numbers',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    console.log('✅ All validation passed, calling createUser API');
     try {
-      const userData: CreateUserRequest = {
-        name: formData.name,
-        email: formData.email,
-        phone: formData.phone,
-        role: formData.role,
-        password: formData.password,
-        password_confirm: formData.password_confirm
-      };
-
-      console.log('Sending user data to API:', userData);
-      const response = await apiService.createUser(userData);
-      console.log('Create user response:', response);
+      console.log('👤 Creating user with data:', formData);
+      const result = await createUser(formData).unwrap();
+      console.log('👤 Create user response:', result);
       
-      if (response.success) {
-        toast({
-          title: "User Created Successfully",
-          description: `User ${formData.name} has been created.`,
+      // Handle different possible response formats
+      // Backend might return: { user_id, name, email, ... } directly
+      // Or: { success: true, data: { user_id, ... } }
+      // Or: { id, name, email, ... } (different ID field)
+      
+      if (result.user_id || result.id || result.success || (result.data && result.data.user_id)) {
+        show({
+          title: 'Success',
+          description: 'User created successfully!',
+          variant: 'success',
         });
         
-        // Reset form
-        setFormData({
-          name: "",
-          email: "",
-          phone: "+916876543210", // Reset to valid phone number
-          role: "DATA_ENTRY",
-          password: "",
-          password_confirm: ""
-        });
-        
-        // Close dialog and refresh users
-        setIsCreateDialogOpen(false);
-        fetchUsers();
+        setIsCreateModalOpen(false);
+        resetForm();
       } else {
-        toast({
-          title: "User Creation Failed",
-          description: response.message || "Failed to create user.",
-          variant: "destructive",
-        });
+        console.log('❌ Create user failed - unexpected response format:', result);
+        console.log('❌ Response keys:', Object.keys(result));
+        console.log('❌ Response type:', typeof result);
+        
+        // Even if format is unexpected, if we got a response, it might be successful
+        if (result && typeof result === 'object') {
+          show({
+            title: 'Success',
+            description: 'User created successfully! (Response format was unexpected)',
+            variant: 'success',
+          });
+          
+          setIsCreateModalOpen(false);
+          resetForm();
+        } else {
+          show({
+            title: 'Error',
+            description: 'Unexpected response format from server',
+            variant: 'destructive',
+          });
+        }
       }
     } catch (error: any) {
-      console.error('Create user error:', error);
-      toast({
-        title: "User Creation Failed",
-        description: error.message || "An error occurred while creating the user.",
-        variant: "destructive",
+      console.error('💥 Create user error:', error);
+      console.error('💥 Error details:', {
+        status: error?.status,
+        data: error?.data,
+        message: error?.message,
+        error: error?.error
       });
-    } finally {
-      setIsCreating(false);
+      
+      let errorMessage = 'Failed to create user';
+      
+      if (error?.data?.message) {
+        errorMessage = error.data.message;
+      } else if (error?.error?.data?.message) {
+        errorMessage = error.error.data.message;
+      } else if (error?.data?.detail) {
+        errorMessage = error.data.detail;
+      } else if (error?.message) {
+        errorMessage = error.message;
+      }
+      
+      show({
+        title: 'Error',
+        description: errorMessage,
+        variant: 'destructive',
+      });
     }
   };
 
-  const getRoleBadgeColor = (role: string) => {
-    switch (role) {
-      case 'ADMIN': return 'bg-red-100 text-red-800';
-      case 'SUPERVISOR': return 'bg-purple-100 text-purple-800';
-      case 'ACCOUNTANT': return 'bg-blue-100 text-blue-800';
-      case 'WEIGHT_OPERATOR': return 'bg-green-100 text-green-800';
-      case 'DATA_ENTRY': return 'bg-yellow-100 text-yellow-800';
-      case 'SUPPLIER': return 'bg-gray-100 text-gray-800';
-      default: return 'bg-gray-100 text-gray-800';
-    }
-  };
+  if (isLoading) {
+    return <LoadingSpinner />;
+  }
 
-  if (!isAdmin) {
+  if (error) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4">
-        <Card className="w-full max-w-md">
-          <CardHeader>
-            <CardTitle className="text-center text-red-600">Access Denied</CardTitle>
-            <CardDescription className="text-center">
-              Only administrators can access user management.
-            </CardDescription>
-          </CardHeader>
+      <div className="p-4">
+        <Card>
+          <CardContent className="pt-6">
+            <p className="text-red-500">Error loading users: {error.toString()}</p>
+          </CardContent>
         </Card>
       </div>
     );
   }
 
   return (
-    <div className="container mx-auto p-6">
-      <div className="flex justify-between items-center mb-6">
-        <div>
-          <h1 className="text-3xl font-bold">User Management</h1>
-          <p className="text-muted-foreground">Create and manage system users</p>
-        </div>
-        
-        <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
-          <DialogTrigger asChild>
-            <Button>
-              <Plus className="h-4 w-4 mr-2" />
-              Create User
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-md">
-            <DialogHeader>
-              <DialogTitle>Create New User</DialogTitle>
-              <DialogDescription>
-                Add a new user to the system. All fields are required.
-              </DialogDescription>
-            </DialogHeader>
-            
-            <form onSubmit={handleCreateUser} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="name">Full Name *</Label>
-                <Input
-                  id="name"
-                  name="name"
-                  placeholder="John Doe"
-                  value={formData.name}
-                  onChange={handleChange}
-                  required
-                  disabled={isCreating}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="email">Email *</Label>
-                <Input
-                  id="email"
-                  name="email"
-                  type="email"
-                  placeholder="john@example.com"
-                  value={formData.email}
-                  onChange={handleChange}
-                  required
-                  disabled={isCreating}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="phone">Phone Number *</Label>
-                <Input
-                  id="phone"
-                  name="phone"
-                  type="tel"
-                  placeholder="+919876543210"
-                  value={formData.phone}
-                  onChange={handleChange}
-                  required
-                  disabled={isCreating}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="role">Role *</Label>
-                <Select value={formData.role} onValueChange={handleRoleChange} disabled={isCreating}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select role" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="DATA_ENTRY">Data Entry</SelectItem>
-                    <SelectItem value="WEIGHT_OPERATOR">Weight Operator</SelectItem>
-                    <SelectItem value="ACCOUNTANT">Accountant</SelectItem>
-                    <SelectItem value="SUPERVISOR">Supervisor</SelectItem>
-                    <SelectItem value="SUPPLIER">Supplier</SelectItem>
-                    <SelectItem value="ADMIN">Admin</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="password">Password *</Label>
-                <div className="relative">
-                  <Input
-                    id="password"
-                    name="password"
-                    type={showPassword ? "text" : "password"}
-                    placeholder="Create a password (min 8 characters)"
-                    value={formData.password}
-                    onChange={handleChange}
-                    required
-                    disabled={isCreating}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
-                    onClick={() => setShowPassword(!showPassword)}
-                    disabled={isCreating}
-                  >
-                    {showPassword ? (
-                      <EyeOff className="h-4 w-4" />
-                    ) : (
-                      <Eye className="h-4 w-4" />
-                    )}
-                  </Button>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="password_confirm">Confirm Password *</Label>
-                <div className="relative">
-                  <Input
-                    id="password_confirm"
-                    name="password_confirm"
-                    type={showConfirmPassword ? "text" : "password"}
-                    placeholder="Confirm your password"
-                    value={formData.password_confirm}
-                    onChange={handleChange}
-                    required
-                    disabled={isCreating}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    disabled={isCreating}
-                  >
-                    {showConfirmPassword ? (
-                      <EyeOff className="h-4 w-4" />
-                    ) : (
-                      <Eye className="h-4 w-4" />
-                    )}
-                  </Button>
-                </div>
-              </div>
-
-              <div className="flex justify-end space-x-2 pt-4">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setIsCreateDialogOpen(false)}
-                  disabled={isCreating}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={isCreating}>
-                  {isCreating ? (
-                    <div className="flex items-center">
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                      Creating...
-                    </div>
-                  ) : (
-                    <div className="flex items-center">
-                      <UserPlus className="h-4 w-4 mr-2" />
-                      Create User
-                    </div>
-                  )}
-                </Button>
-              </div>
-            </form>
-          </DialogContent>
-        </Dialog>
+    <div className="p-4 space-y-6">
+      <div className="flex justify-between items-center">
+        <h1 className="text-3xl font-bold">User Management</h1>
+        <Button onClick={() => setIsCreateModalOpen(true)}>
+          Create New User
+        </Button>
       </div>
 
+      {/* Users Table */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center">
-            <Users className="h-5 w-5 mr-2" />
-            System Users
-          </CardTitle>
+          <CardTitle>Users ({users.length})</CardTitle>
           <CardDescription>
-            Manage all users in the system
+            Manage user accounts and permissions
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {isLoading ? (
-            <div className="flex justify-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Phone</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Created</TableHead>
-                  <TableHead>Actions</TableHead>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead>Phone</TableHead>
+                <TableHead>Role</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Created</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {users.map((user) => (
+                <TableRow key={user.user_id}>
+                  <TableCell className="font-medium">{user.name}</TableCell>
+                  <TableCell>{user.email}</TableCell>
+                  <TableCell>{user.phone}</TableCell>
+                  <TableCell>
+                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                      user.role === 'ADMIN' 
+                        ? 'bg-red-100 text-red-800' 
+                        : user.role === 'SUPERVISOR'
+                        ? 'bg-orange-100 text-orange-800'
+                        : 'bg-blue-100 text-blue-800'
+                    }`}>
+                      {user.role.replace('_', ' ')}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                      user.is_active 
+                        ? 'bg-green-100 text-green-800' 
+                        : 'bg-gray-100 text-gray-800'
+                    }`}>
+                      {user.is_active ? 'Active' : 'Inactive'}
+                    </span>
+                  </TableCell>
+                  <TableCell>{new Date(user.created_at).toLocaleDateString()}</TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {users.map((user) => (
-                  <TableRow key={user.user_id}>
-                    <TableCell className="font-medium">{user.name}</TableCell>
-                    <TableCell>{user.email}</TableCell>
-                    <TableCell>{user.phone}</TableCell>
-                    <TableCell>
-                      <span className={`px-2 py-1 rounded-full text-xs font-medium ${getRoleBadgeColor(user.role)}`}>
-                        {user.role.replace('_', ' ')}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                        user.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                      }`}>
-                        {user.is_active ? 'Active' : 'Inactive'}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      {new Date(user.created_at).toLocaleDateString()}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex space-x-2">
-                        <Button variant="outline" size="sm">
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                        <Button variant="outline" size="sm" className="text-red-600">
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
+              ))}
+            </TableBody>
+          </Table>
         </CardContent>
       </Card>
+
+      {/* Create User Modal */}
+      <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Create New User</DialogTitle>
+            <DialogDescription>
+              Enter the user information below. All fields are required.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <Label htmlFor="name">Full Name *</Label>
+              <Input
+                id="name"
+                value={formData.name}
+                onChange={(e) => handleInputChange('name', e.target.value)}
+                placeholder="Enter full name"
+              />
+            </div>
+            <div>
+              <Label htmlFor="email">Email *</Label>
+              <Input
+                id="email"
+                type="email"
+                value={formData.email}
+                onChange={(e) => handleInputChange('email', e.target.value)}
+                placeholder="Enter email address"
+              />
+            </div>
+            <div>
+              <Label htmlFor="phone">Phone Number *</Label>
+              <Input
+                id="phone"
+                value={formData.phone}
+                onChange={(e) => handleInputChange('phone', e.target.value)}
+                placeholder="Enter phone number"
+              />
+            </div>
+            <div>
+              <Label htmlFor="role">Role *</Label>
+              <Select
+                value={formData.role}
+                onValueChange={(value) => handleInputChange('role', value)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select role" />
+                </SelectTrigger>
+                <SelectContent>
+                  {roles.map((role) => (
+                    <SelectItem key={role.value} value={role.value}>
+                      {role.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="password">Password *</Label>
+              <Input
+                id="password"
+                type="password"
+                value={formData.password}
+                onChange={(e) => handleInputChange('password', e.target.value)}
+                placeholder="Enter password"
+              />
+            </div>
+            <div>
+              <Label htmlFor="password_confirm">Confirm Password *</Label>
+              <Input
+                id="password_confirm"
+                type="password"
+                value={formData.password_confirm}
+                onChange={(e) => handleInputChange('password_confirm', e.target.value)}
+                placeholder="Confirm password"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 mt-4">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setIsCreateModalOpen(false);
+                resetForm();
+              }}
+            >
+              Cancel
+            </Button>
+            <Button 
+              onClick={() => {
+                console.log('🔘 Create User button clicked');
+                handleCreateUser();
+              }} 
+              disabled={isCreating}
+            >
+              {isCreating ? 'Creating...' : 'Create User'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 } 

@@ -3,30 +3,21 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Link, useNavigate } from "react-router-dom";
 import { UserPlus, Mail, Phone, Shield } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
-import { useAuth } from "@/hooks/use-auth";
+import { useToast } from "@/hooks/use-toast-redux";
+import { useAppSelector } from "@/store/hooks";
 
 export default function Signup() {
   const navigate = useNavigate();
-  const { toast } = useToast();
-  const { user, isAuthenticated, loading } = useAuth();
+  const { show } = useToast();
+  const { user, isAuthenticated } = useAppSelector((state) => state.auth);
 
   // Redirect if already logged in
   useEffect(() => {
-    if (isAuthenticated && user && !loading) {
+    if (isAuthenticated && user) {
       console.log('User already logged in, redirecting to home');
       navigate("/");
     }
-  }, [isAuthenticated, user, loading, navigate]);
-
-  // Show loading while checking auth state
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-      </div>
-    );
-  }
+  }, [isAuthenticated, user, navigate]);
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
