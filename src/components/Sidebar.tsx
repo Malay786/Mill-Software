@@ -5,7 +5,8 @@ import {
   ClipboardCheck, 
   FileText, 
   BarChart3,
-  ShoppingCart
+  ShoppingCart,
+  Package
 } from "lucide-react";
 
 interface SidebarProps {
@@ -31,6 +32,12 @@ const navigationSections = [
     items: [
       { name: "All Orders", path: "/all-orders", icon: ShoppingCart },
       { name: "PO Comparison", path: "/po-comparison", icon: BarChart3 }
+    ]
+  },
+  {
+    title: "MANAGEMENT",
+    items: [
+      { name: "Products", path: "/product-management", icon: Package }
     ]
   }
 ];

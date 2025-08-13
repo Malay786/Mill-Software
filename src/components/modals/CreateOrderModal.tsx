@@ -9,7 +9,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { X, Plus, Trash2, CalendarIcon } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
-import { useToast } from "@/hooks/use-toast";
+import { useToast } from "@/hooks/use-toast-redux";
+import { useCreatePurchaseOrderMutation, useGetSuppliersDropdownQuery, useGetProductsDropdownQuery } from "@/store/api/apiSlice";
 
 interface CreateOrderModalProps {
   open: boolean;
@@ -25,12 +26,22 @@ interface ProductData {
 }
 
 export function CreateOrderModal({ open, onOpenChange, onOrderCreated }: CreateOrderModalProps) {
-  const [supplierName, setSupplierName] = useState("");
-  const [expectedDeliveryDate, setExpectedDeliveryDate] = useState<Date>();
+  const [selectedSupplier, setSelectedSupplier] = useState("");
+  const [poNumber, setPoNumber] = useState("");
+  const [poDate, setPoDate] = useState<Date>(new Date());
+  const [deliveryDate, setDeliveryDate] = useState<Date>();
   const [products, setProducts] = useState<ProductData[]>([
     { productName: "", quantity: "", pricePerTonne: "", qualityGrade: "" }
   ]);
-  const { toast } = useToast();
+  const { show } = useToast();
+
+  // RTK Query hooks
+  const [createPurchaseOrder, { isLoading: isCreating }] = useCreatePurchaseOrderMutation();
+  const { data: suppliersData } = useGetSuppliersDropdownQuery();
+  const { data: productsData } = useGetProductsDropdownQuery();
+
+  const suppliers = suppliersData?.data || [];
+  const availableProducts = productsData?.data || [];
 
   const addProduct = () => {
     setProducts([...products, { productName: "", quantity: "", pricePerTonne: "", qualityGrade: "" }]);
@@ -62,9 +73,9 @@ export function CreateOrderModal({ open, onOpenChange, onOrderCreated }: CreateO
     return { totalQuantity, totalValue };
   };
 
-  const handleCreateOrder = () => {
-    if (!supplierName || !expectedDeliveryDate || products.some(p => !p.productName || !p.quantity || !p.pricePerTonne)) {
-      toast({
+  const handleCreateOrder = async () => {
+    if (!selectedSupplier || !poNumber || !deliveryDate || products.some(p => !p.productName || !p.quantity || !p.pricePerTonne)) {
+      show({
         title: "Validation Error",
         description: "Please fill in all required fields.",
         variant: "destructive"
@@ -72,28 +83,82 @@ export function CreateOrderModal({ open, onOpenChange, onOrderCreated }: CreateO
       return;
     }
 
-    const { totalQuantity, totalValue } = calculateTotals();
-    
-    const newOrder = {
-      id: `ORD-${Date.now()}`,
-      supplierName,
-      expectedDeliveryDate: expectedDeliveryDate.toISOString(),
-      numberOfProducts: products.length,
-      totalQuantity,
-      totalValue,
-      status: "Pending",
-      timestamp: new Date().toISOString(),
-      products
-    };
+    try {
+      // Prepare order items for the purchase order
+      const orderItems = products
+        .filter(product => product.productName && product.quantity && product.pricePerTonne)
+        .map(product => ({
+          product: product.productName, // This should be a product ID
+          quantity: parseFloat(product.quantity),
+          rate: parseFloat(product.pricePerTonne)
+        }));
 
-    onOrderCreated(newOrder);
-    
-    // Reset form
-    setSupplierName("");
-    setExpectedDeliveryDate(undefined);
-    setProducts([{ productName: "", quantity: "", pricePerTonne: "", qualityGrade: "" }]);
-    
-    onOpenChange(false);
+      if (orderItems.length === 0) {
+        show({
+          title: "Validation Error",
+          description: "Please add at least one product.",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      const purchaseOrderData = {
+        po_no: poNumber,
+        supplier: selectedSupplier,
+        po_date: poDate.toISOString().split('T')[0], // Format as YYYY-MM-DD
+        delivery_date: deliveryDate.toISOString().split('T')[0], // Format as YYYY-MM-DD
+        order_items: orderItems
+      };
+
+      console.log('📋 CreateOrderModal - Creating purchase order:', purchaseOrderData);
+      console.log('📋 CreateOrderModal - Selected supplier:', selectedSupplier);
+      console.log('📋 CreateOrderModal - Available suppliers:', suppliers);
+      console.log('📋 CreateOrderModal - Available products:', availableProducts);
+      
+      await createPurchaseOrder(purchaseOrderData).unwrap();
+
+      show({
+        title: "Success",
+        description: "Purchase order created successfully.",
+        variant: "success"
+      });
+
+      onOrderCreated({} as any); // Trigger refresh
+      
+      // Reset form
+      setSelectedSupplier("");
+      setPoNumber("");
+      setPoDate(new Date());
+      setDeliveryDate(undefined);
+      setProducts([{ productName: "", quantity: "", pricePerTonne: "", qualityGrade: "" }]);
+      
+      onOpenChange(false);
+    } catch (error: any) {
+      console.error('📋 CreateOrderModal - Create order error:', error);
+      console.error('📋 CreateOrderModal - Error type:', typeof error);
+      console.error('📋 CreateOrderModal - Error keys:', Object.keys(error || {}));
+      console.error('📋 CreateOrderModal - Error data:', error?.data);
+      console.error('📋 CreateOrderModal - Error status:', error?.status);
+      
+      // Handle the specific error format from the backend
+      let errorMessage = "Failed to create purchase order.";
+      
+      if (error?.data) {
+        if (error.data.error && error.data.error.message) {
+          errorMessage = error.data.error.message;
+        } else if (error.data.message) {
+          errorMessage = error.data.message;
+        }
+      } else if (error?.message) {
+        errorMessage = error.message;
+      }
+      
+      show({
+        title: "Error",
+        description: errorMessage,
+        variant: "destructive"
+      });
+    }
   };
 
   return (
@@ -106,39 +171,78 @@ export function CreateOrderModal({ open, onOpenChange, onOrderCreated }: CreateO
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <Label htmlFor="supplierName">Supplier Name</Label>
-              <Select value={supplierName} onValueChange={setSupplierName}>
+              <Label htmlFor="supplierName">Supplier</Label>
+              <Select value={selectedSupplier} onValueChange={setSelectedSupplier}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Select or add supplier" />
+                  <SelectValue placeholder="Select supplier" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Sample Supplier">Sample Supplier</SelectItem>
-                  <SelectItem value="ABC Corp">ABC Corp</SelectItem>
-                  <SelectItem value="XYZ Industries">XYZ Industries</SelectItem>
+                  {suppliers.map((supplier) => (
+                    <SelectItem key={supplier.supplier_id} value={supplier.supplier_id}>
+                      {supplier.name}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
 
             <div>
-              <Label>Expected Delivery Date</Label>
+              <Label htmlFor="poNumber">PO Number</Label>
+              <Input
+                id="poNumber"
+                value={poNumber}
+                onChange={(e) => setPoNumber(e.target.value)}
+                placeholder="e.g., PO001"
+              />
+            </div>
+
+            <div>
+              <Label>PO Date</Label>
               <Popover>
                 <PopoverTrigger asChild>
                   <Button
                     variant="outline"
                     className={cn(
                       "w-full justify-start text-left font-normal",
-                      !expectedDeliveryDate && "text-muted-foreground"
+                      !poDate && "text-muted-foreground"
                     )}
                   >
                     <CalendarIcon className="mr-2 h-4 w-4" />
-                    {expectedDeliveryDate ? format(expectedDeliveryDate, "PPP") : <span>Pick a date</span>}
+                    {poDate ? format(poDate, "PPP") : <span>Pick a date</span>}
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0" align="start">
                   <Calendar
                     mode="single"
-                    selected={expectedDeliveryDate}
-                    onSelect={setExpectedDeliveryDate}
+                    selected={poDate}
+                    onSelect={setPoDate}
+                    initialFocus
+                    className="p-3 pointer-events-auto"
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+
+            <div>
+              <Label>Delivery Date</Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className={cn(
+                      "w-full justify-start text-left font-normal",
+                      !deliveryDate && "text-muted-foreground"
+                    )}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {deliveryDate ? format(deliveryDate, "PPP") : <span>Pick a date</span>}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={deliveryDate}
+                    onSelect={setDeliveryDate}
                     initialFocus
                     className="p-3 pointer-events-auto"
                   />
@@ -169,10 +273,11 @@ export function CreateOrderModal({ open, onOpenChange, onOrderCreated }: CreateO
                         <SelectValue placeholder="Select product" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="Wheat">Wheat</SelectItem>
-                        <SelectItem value="Rice">Rice</SelectItem>
-                        <SelectItem value="Barley">Barley</SelectItem>
-                        <SelectItem value="Corn">Corn</SelectItem>
+                        {availableProducts.map((productItem) => (
+                          <SelectItem key={productItem.product_id} value={productItem.product_id}>
+                            {productItem.name} (HSN: {productItem.hsn_code})
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
@@ -250,8 +355,8 @@ export function CreateOrderModal({ open, onOpenChange, onOrderCreated }: CreateO
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button onClick={handleCreateOrder}>
-              Create Order
+            <Button onClick={handleCreateOrder} disabled={isCreating}>
+              {isCreating ? 'Creating...' : 'Create Order'}
             </Button>
           </div>
         </div>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -13,20 +13,39 @@ import {
 import { useToast } from '@/hooks/use-toast-redux';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { logout } from '@/store/slices/authSlice';
-import { Package, LogIn, UserPlus, Users, LogOut, User } from 'lucide-react';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { Package, LogIn, UserPlus, Users, LogOut, User, Menu } from 'lucide-react';
 
 export default function Navbar() {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const { show } = useToast();
   const { user, isAuthenticated } = useAppSelector((state) => state.auth);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const mobileMenuRef = useRef<HTMLDivElement>(null);
+  const isMobile = useIsMobile();
+
+  // Close mobile menu when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (mobileMenuRef.current && !mobileMenuRef.current.contains(event.target as Node)) {
+        setIsMobileMenuOpen(false);
+      }
+    };
+
+    if (isMobileMenuOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isMobileMenuOpen]);
 
   console.log('🔍 Navbar - User state:', { user, isAuthenticated, role: user?.role });
   console.log('🔍 Navbar - Is Admin?', user?.role === 'ADMIN');
   console.log('🔍 Navbar - Can see User Management?', user?.role === 'ADMIN');
   console.log('🔍 Navbar - Can see Supplier Management?', ['ADMIN', 'SUPERVISOR'].includes(user?.role || ''));
-  console.log('🔍 Navbar - localStorage access_token:', !!localStorage.getItem('access_token'));
-  console.log('🔍 Navbar - localStorage user:', localStorage.getItem('user'));
 
   const handleLogout = () => {
     dispatch(logout());
@@ -66,7 +85,60 @@ export default function Navbar() {
         <div className="flex items-center space-x-4">
           {isAuthenticated ? (
             <>
-              {/* Navigation Links */}
+              {/* Mobile Menu Button */}
+              <Button
+                variant="ghost"
+                size="sm"
+                className="md:hidden"
+                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              >
+                <Menu className={`h-4 w-4 transition-transform ${isMobileMenuOpen ? 'rotate-90' : ''}`} />
+              </Button>
+
+              {/* Mobile Menu */}
+              {isMobileMenuOpen && (
+                <>
+                  {/* Backdrop */}
+                  <div 
+                    className="fixed inset-0 bg-black/20 md:hidden z-40"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                  />
+                  
+                  {/* Menu */}
+                  <div ref={mobileMenuRef} className="absolute top-16 left-0 right-0 bg-background border-b border-border md:hidden z-50 shadow-lg">
+                    <div className="flex flex-col space-y-1 p-4">
+                      <Link to="/" onClick={() => setIsMobileMenuOpen(false)}>
+                        <Button variant="ghost" size="sm" className="w-full justify-start">
+                          Dashboard
+                        </Button>
+                      </Link>
+                      
+                      <Link to="/user-management" onClick={() => setIsMobileMenuOpen(false)}>
+                        <Button variant="ghost" size="sm" className="w-full justify-start">
+                          <Users className="h-4 w-4 mr-2" />
+                          Users
+                        </Button>
+                      </Link>
+                      
+                      <Link to="/supplier-management" onClick={() => setIsMobileMenuOpen(false)}>
+                        <Button variant="ghost" size="sm" className="w-full justify-start">
+                          <Package className="h-4 w-4 mr-2" />
+                          Suppliers
+                        </Button>
+                      </Link>
+                      
+                      <Link to="/product-management" onClick={() => setIsMobileMenuOpen(false)}>
+                        <Button variant="ghost" size="sm" className="w-full justify-start">
+                          <Package className="h-4 w-4 mr-2" />
+                          Products
+                        </Button>
+                      </Link>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* Desktop Navigation Links */}
               <div className="hidden md:flex items-center space-x-4">
                 <Link to="/">
                   <Button variant="ghost" size="sm">
@@ -86,6 +158,13 @@ export default function Navbar() {
                   <Button variant="ghost" size="sm">
                     <Package className="h-4 w-4 mr-2" />
                     Suppliers
+                  </Button>
+                </Link>
+                
+                <Link to="/product-management">
+                  <Button variant="ghost" size="sm">
+                    <Package className="h-4 w-4 mr-2" />
+                    Products
                   </Button>
                 </Link>
               </div>

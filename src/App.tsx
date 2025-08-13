@@ -15,6 +15,7 @@ import POComparison from "./pages/POComparison";
 import AllOrders from "./pages/AllOrders";
 import UserManagement from "./pages/UserManagement";
 import SupplierManagement from './pages/SupplierManagement';
+import ProductManagement from './pages/ProductManagement';
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import NotFound from "./pages/NotFound";
@@ -43,6 +44,7 @@ const App = () => (
                 <Route path="all-orders" element={<AllOrders />} />
                 <Route path="user-management" element={<UserManagement />} />
                 <Route path="supplier-management" element={<SupplierManagement />} />
+                <Route path="product-management" element={<ProductManagement />} />
               </Route>
               <Route path="*" element={<NotFound />} />
             </Routes>
