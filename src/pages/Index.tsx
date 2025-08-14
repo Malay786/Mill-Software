@@ -41,13 +41,13 @@ export default function Index() {
     const orders = JSON.parse(localStorage.getItem('orders') || '[]');
     
     const today = new Date().toDateString();
-    const todayTrucks = outTrucks.filter((truck: any) => 
+    const todayTrucks = outTrucks.filter((truck: { entryTime: string }) => 
       new Date(truck.entryTime).toDateString() === today
     );
 
     setStats({
       totalTrucks: processedTrucks.length,
-      pendingQA: processedTrucks.filter((truck: any) => truck.state === 'Pending QA').length,
+      pendingQA: processedTrucks.filter((truck: { state: string }) => truck.state === 'Pending QA').length,
       completedToday: todayTrucks.length,
       totalOrders: orders.length,
       averageProcessingTime: 45, // Mock data

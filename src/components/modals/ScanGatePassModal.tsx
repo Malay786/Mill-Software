@@ -12,7 +12,7 @@ interface ScanGatePassModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onComplete: () => void;
-  onTruckProcessed: (truck: any) => void;
+  onTruckProcessed: (truck: { id?: string; vehicleNumber?: string }) => void;
 }
 
 interface GatePassData {

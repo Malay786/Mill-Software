@@ -164,23 +164,23 @@ export default function ProductManagement() {
       
       setIsCreateModalOpen(false);
       resetForm();
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('📦 ProductManagement - Create product error:', error);
       console.error('📦 ProductManagement - Error type:', typeof error);
       console.error('📦 ProductManagement - Error keys:', Object.keys(error || {}));
-      console.error('📦 ProductManagement - Error data:', error?.data);
-      console.error('📦 ProductManagement - Error status:', error?.status);
-      console.error('📦 ProductManagement - Error message:', error?.message);
+      console.error('📦 ProductManagement - Error data:', (error as any)?.data);
+      console.error('📦 ProductManagement - Error status:', (error as any)?.status);
+      console.error('📦 ProductManagement - Error message:', (error as any)?.message);
       
       // Handle standard error format: { success: false, error: { message: "...", details: {...} } }
       let errorMessage = 'Failed to create product';
       
-      if (error?.data?.error?.message) {
-        errorMessage = error.data.error.message;
-      } else if (error?.data?.message) {
-        errorMessage = error.data.message;
-      } else if (error?.message) {
-        errorMessage = error.message;
+      if ((error as any)?.data?.error?.message) {
+        errorMessage = (error as any).data.error.message;
+      } else if ((error as any)?.data?.message) {
+        errorMessage = (error as any).data.message;
+      } else if ((error as any)?.message) {
+        errorMessage = (error as any).message;
       }
       
       show({

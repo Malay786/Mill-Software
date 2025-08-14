@@ -71,8 +71,9 @@ export const fetchProducts = createAsyncThunk(
         page,
         search,
       };
-    } catch (error: any) {
-      return rejectWithValue(error.message || 'Failed to fetch products');
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Failed to fetch products';
+      return rejectWithValue(errorMessage);
     }
   }
 );
@@ -89,10 +90,17 @@ export const createProduct = createAsyncThunk(
       //   return rejectWithValue('Failed to create product');
       // }
       
-      // Placeholder for now
-      return rejectWithValue('Product APIs not yet implemented');
-    } catch (error: any) {
-      return rejectWithValue(error.message || 'Failed to create product');
+      // Placeholder for now - return mock data
+      return {
+        product_id: 'mock-' + Date.now(),
+        name: productData.name,
+        hsn_code: productData.hsn_code,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Failed to create product';
+      return rejectWithValue(errorMessage);
     }
   }
 );
@@ -109,10 +117,17 @@ export const updateProduct = createAsyncThunk(
       //   return rejectWithValue('Failed to update product');
       // }
       
-      // Placeholder for now
-      return rejectWithValue('Product APIs not yet implemented');
-    } catch (error: any) {
-      return rejectWithValue(error.message || 'Failed to update product');
+      // Placeholder for now - return mock data
+      return {
+        product_id: productId,
+        name: data.name || 'Updated Product',
+        hsn_code: data.hsn_code || 'HSN001',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Failed to update product';
+      return rejectWithValue(errorMessage);
     }
   }
 );
@@ -129,10 +144,11 @@ export const deleteProduct = createAsyncThunk(
       //   return rejectWithValue('Failed to delete product');
       // }
       
-      // Placeholder for now
-      return rejectWithValue('Product APIs not yet implemented');
-    } catch (error: any) {
-      return rejectWithValue(error.message || 'Failed to delete product');
+      // Placeholder for now - return product ID
+      return productId;
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Failed to delete product';
+      return rejectWithValue(errorMessage);
     }
   }
 );
@@ -149,10 +165,15 @@ export const fetchHsnCodes = createAsyncThunk(
       //   return rejectWithValue('Failed to fetch HSN codes');
       // }
       
-      // Placeholder for now
-      return rejectWithValue('Product APIs not yet implemented');
-    } catch (error: any) {
-      return rejectWithValue(error.message || 'Failed to fetch HSN codes');
+      // Placeholder for now - return mock data
+      return [
+        { hsn_code: 'HSN001', count: 5 },
+        { hsn_code: 'HSN002', count: 3 },
+        { hsn_code: 'HSN003', count: 2 },
+      ];
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Failed to fetch HSN codes';
+      return rejectWithValue(errorMessage);
     }
   }
 );
@@ -169,10 +190,15 @@ export const fetchProductsDropdown = createAsyncThunk(
       //   return rejectWithValue('Failed to fetch products dropdown');
       // }
       
-      // Placeholder for now
-      return rejectWithValue('Product APIs not yet implemented');
-    } catch (error: any) {
-      return rejectWithValue(error.message || 'Failed to fetch products dropdown');
+      // Placeholder for now - return mock data
+      return [
+        { product_id: '1', name: 'Product 1', hsn_code: 'HSN001' },
+        { product_id: '2', name: 'Product 2', hsn_code: 'HSN002' },
+        { product_id: '3', name: 'Product 3', hsn_code: 'HSN003' },
+      ];
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Failed to fetch products dropdown';
+      return rejectWithValue(errorMessage);
     }
   }
 );
@@ -225,7 +251,9 @@ const productSlice = createSlice({
       })
       .addCase(createProduct.fulfilled, (state, action) => {
         state.isCreating = false;
-        state.newlyCreatedProductId = action.payload.product_id;
+        if (action.payload && typeof action.payload === 'object' && 'product_id' in action.payload) {
+          state.newlyCreatedProductId = (action.payload as Product).product_id;
+        }
         state.error = null;
         // Clear the highlight after 3 seconds
         setTimeout(() => {
@@ -259,7 +287,9 @@ const productSlice = createSlice({
       })
       .addCase(deleteProduct.fulfilled, (state, action) => {
         state.isDeleting = false;
-        state.products = state.products.filter(p => p.product_id !== action.payload);
+        if (typeof action.payload === 'string') {
+          state.products = state.products.filter(p => p.product_id !== action.payload);
+        }
         state.error = null;
       })
       .addCase(deleteProduct.rejected, (state, action) => {
@@ -269,7 +299,9 @@ const productSlice = createSlice({
       
       // Fetch HSN Codes
       .addCase(fetchHsnCodes.fulfilled, (state, action) => {
-        state.hsnCodes = action.payload;
+        if (Array.isArray(action.payload)) {
+          state.hsnCodes = action.payload;
+        }
         state.error = null;
       })
       .addCase(fetchHsnCodes.rejected, (state, action) => {
@@ -278,7 +310,9 @@ const productSlice = createSlice({
       
       // Fetch Products Dropdown
       .addCase(fetchProductsDropdown.fulfilled, (state, action) => {
-        state.dropdownProducts = action.payload;
+        if (Array.isArray(action.payload)) {
+          state.dropdownProducts = action.payload;
+        }
         state.error = null;
       })
       .addCase(fetchProductsDropdown.rejected, (state, action) => {

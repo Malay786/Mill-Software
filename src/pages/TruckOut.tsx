@@ -37,7 +37,7 @@ export default function TruckOut() {
       const allTrucks = JSON.parse(processedTrucks);
       const completedOutTrucks = JSON.parse(outTrucks);
       const pendingTrucks = allTrucks.filter((truck: TruckData) => 
-        !completedOutTrucks.some((outTruck: any) => outTruck.id === truck.id)
+        !completedOutTrucks.some((outTruck: { id: string }) => outTruck.id === truck.id)
       );
       setTrucks(pendingTrucks);
     }

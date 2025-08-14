@@ -15,7 +15,7 @@ import { useCreatePurchaseOrderMutation, useGetSuppliersDropdownQuery, useGetPro
 interface CreateOrderModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onOrderCreated: (order: any) => void;
+  onOrderCreated: (order: { po_id: string; po_no: string; supplier: string }) => void;
 }
 
 interface ProductData {
@@ -123,7 +123,7 @@ export function CreateOrderModal({ open, onOpenChange, onOrderCreated }: CreateO
         variant: "success"
       });
 
-      onOrderCreated({} as any); // Trigger refresh
+      onOrderCreated({ po_id: '', po_no: poNumber, supplier: selectedSupplier }); // Trigger refresh
       
       // Reset form
       setSelectedSupplier("");
@@ -133,7 +133,7 @@ export function CreateOrderModal({ open, onOpenChange, onOrderCreated }: CreateO
       setProducts([{ productName: "", quantity: "", pricePerTonne: "", qualityGrade: "" }]);
       
       onOpenChange(false);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('📋 CreateOrderModal - Create order error:', error);
       console.error('📋 CreateOrderModal - Error type:', typeof error);
       console.error('📋 CreateOrderModal - Error keys:', Object.keys(error || {}));

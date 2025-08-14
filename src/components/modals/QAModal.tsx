@@ -12,7 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 interface QAModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  truck: any;
+  truck: { id?: string; vehicleNumber?: string } | null;
 }
 
 interface ProteinData {
@@ -48,10 +48,6 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
   const [userRole] = useState<"user" | "admin">("user"); // This would come from auth context
   const { toast } = useToast();
 
-  if (!truck) {
-    return null;
-  }
-
   // Protein Section
   const [proteinData, setProteinData] = useState<ProteinData>({
     numberOfBags: "",
@@ -77,6 +73,10 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
   const [bardanaDeductionData, setBardanaDeductionData] = useState<BardanaDeductionData[]>([
     { totalSpoiledBags: "", bagType: "", input: "", remark: "", deduction: "" }
   ]);
+
+  if (!truck) {
+    return null;
+  }
 
   const addBardanaCountRow = () => {
     setBardanaCountData([...bardanaCountData, { totalBags: "", typeOfBag: "", input: "", remark: "" }]);

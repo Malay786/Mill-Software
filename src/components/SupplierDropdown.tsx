@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { apiService } from '../lib/api';
+import React from 'react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { useGetSuppliersDropdownQuery } from '@/store/api/apiSlice';
 
 interface SupplierDropdownProps {
   value?: string;
@@ -15,26 +15,8 @@ export function SupplierDropdown({
   placeholder = "Select supplier", 
   disabled = false 
 }: SupplierDropdownProps) {
-  const [suppliers, setSuppliers] = useState<{supplier_id: string, name: string}[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-
-  useEffect(() => {
-    fetchSuppliers();
-  }, []);
-
-  const fetchSuppliers = async () => {
-    setIsLoading(true);
-    try {
-      const response = await apiService.getSuppliersDropdown();
-      if (response.success && response.data) {
-        setSuppliers(response.data);
-      }
-    } catch (error) {
-      console.error('Failed to fetch suppliers:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const { data, isLoading } = useGetSuppliersDropdownQuery();
+  const suppliers = data?.data ?? [];
 
   return (
     <Select value={value} onValueChange={onValueChange} disabled={disabled || isLoading}>

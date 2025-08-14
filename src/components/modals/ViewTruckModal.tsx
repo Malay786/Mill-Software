@@ -6,7 +6,7 @@ import { X } from "lucide-react";
 interface ViewTruckModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  truck: any;
+  truck: { id?: string; vehicleNumber?: string } | null;
 }
 
 export function ViewTruckModal({ open, onOpenChange, truck }: ViewTruckModalProps) {

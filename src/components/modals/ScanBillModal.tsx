@@ -12,7 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 interface ScanBillModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onTruckProcessed: (truck: any) => void;
+  onTruckProcessed: (truck: { id?: string; vehicleNumber?: string }) => void;
 }
 
 interface BillData {

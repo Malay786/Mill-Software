@@ -9,7 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 interface TruckOutModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  truck: any;
+  truck: { id?: string; vehicleNumber?: string } | null;
   onTruckOut: (truckId: string, tearWeight: number) => void;
 }
 

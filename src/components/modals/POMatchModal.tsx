@@ -7,7 +7,7 @@ import { X } from "lucide-react";
 interface POMatchModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  truck: any;
+  truck: { id?: string; vehicleNumber?: string } | null;
 }
 
 interface POData {

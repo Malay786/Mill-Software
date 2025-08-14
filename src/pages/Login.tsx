@@ -102,7 +102,7 @@ export default function Login() {
           name: userName,
           email: data.email,
           phone: '',
-          role: userRole as any,
+          role: userRole as 'ADMIN' | 'WEIGHT_OPERATOR' | 'DATA_ENTRY' | 'ACCOUNTANT' | 'SUPERVISOR' | 'SUPPLIER',
           is_active: true,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),

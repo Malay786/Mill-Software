@@ -11,7 +11,7 @@ interface ScanAnugyaPatraModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onComplete: () => void;
-  onTruckProcessed: (truck: any) => void;
+  onTruckProcessed: (truck: { id?: string; vehicleNumber?: string }) => void;
 }
 
 export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckProcessed }: ScanAnugyaPatraModalProps) {

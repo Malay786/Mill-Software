@@ -20,7 +20,7 @@ export const ReduxToast: React.FC = () => {
       toast({
         title: toastState.title,
         description: toastState.description,
-        variant: variant as any,
+        variant: variant as 'default' | 'destructive',
       });
 
       // Hide the toast in Redux after showing it

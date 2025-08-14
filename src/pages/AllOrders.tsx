@@ -41,7 +41,17 @@ export default function AllOrders() {
   });
 
   // Process order items data
-  let orderItems: any[] = [];
+  let orderItems: Array<{
+    order_item_id: string;
+    po_no: string;
+    supplier_name: string;
+    po_date: string;
+    product_name: string;
+    quantity: string;
+    total_value: string;
+    po_status: string;
+    created_at: string;
+  }> = [];
   let totalCount = 0;
   let stats = null;
 
@@ -59,7 +69,7 @@ export default function AllOrders() {
   console.log('📋 AllOrders - Total count:', totalCount);
   console.log('📋 AllOrders - Stats:', stats);
 
-  const handleOrderCreated = (newOrder: OrderData) => {
+  const handleOrderCreated = (newOrder: { po_id: string; po_no: string; supplier: string }) => {
     show({
       title: "Order Created",
       description: "New order has been created successfully.",
