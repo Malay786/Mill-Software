@@ -80,6 +80,23 @@ export default function SupplierManagement() {
   const [updateSupplier, { isLoading: isUpdating }] = useUpdateSupplierMutation();
   const [deleteSupplier, { isLoading: isDeleting }] = useDeleteSupplierMutation();
 
+  console.log('🏭 SupplierManagement - RTK Query Hook Results:');
+  console.log('🏭 SupplierManagement - suppliersData:', suppliersData);
+  console.log('🏭 SupplierManagement - suppliersData type:', typeof suppliersData);
+  console.log('🏭 SupplierManagement - suppliersData keys:', suppliersData ? Object.keys(suppliersData) : 'null');
+  console.log('🏭 SupplierManagement - isLoading:', isLoading);
+  console.log('🏭 SupplierManagement - error:', error);
+  console.log('🏭 SupplierManagement - error details:', error ? JSON.stringify(error, null, 2) : 'No error');
+
+  if (suppliersData) {
+    console.log('🏭 SupplierManagement - Raw suppliersData:', suppliersData);
+    console.log('🏭 SupplierManagement - suppliersData.data:', suppliersData.data);
+    console.log('🏭 SupplierManagement - suppliersData.data type:', typeof suppliersData.data);
+    console.log('🏭 SupplierManagement - suppliersData.data keys:', suppliersData.data ? Object.keys(suppliersData.data) : 'null');
+  } else {
+    console.log('🏭 SupplierManagement - No suppliersData available');
+  }
+
   const suppliers = suppliersData?.data?.results || [];
   const totalCount = suppliersData?.data?.count || 0;
   const totalPages = Math.ceil(totalCount / 20);
@@ -109,8 +126,14 @@ export default function SupplierManagement() {
 
   // Create supplier
   const handleCreateSupplier = async () => {
+    console.log('🏭 SupplierManagement - Starting create supplier with data:', formData);
+    
     try {
+      console.log('🏭 SupplierManagement - Calling createSupplier mutation...');
       const result = await createSupplier(formData).unwrap();
+      console.log('🏭 SupplierManagement - Create supplier result:', result);
+      console.log('🏭 SupplierManagement - Result type:', typeof result);
+      console.log('🏭 SupplierManagement - Result keys:', Object.keys(result || {}));
       
       if (result.success) {
         show({
@@ -129,9 +152,27 @@ export default function SupplierManagement() {
         }, 3000);
       }
     } catch (error: any) {
+      console.error('🏭 SupplierManagement - Create supplier error:', error);
+      console.error('🏭 SupplierManagement - Error type:', typeof error);
+      console.error('🏭 SupplierManagement - Error keys:', Object.keys(error || {}));
+      console.error('🏭 SupplierManagement - Error data:', error?.data);
+      console.error('🏭 SupplierManagement - Error status:', error?.status);
+      console.error('🏭 SupplierManagement - Error message:', error?.message);
+      
+      // Handle standard error format: { success: false, error: { message: "...", details: {...} } }
+      let errorMessage = 'Failed to create supplier';
+      
+      if (error?.data?.error?.message) {
+        errorMessage = error.data.error.message;
+      } else if (error?.data?.message) {
+        errorMessage = error.data.message;
+      } else if (error?.message) {
+        errorMessage = error.message;
+      }
+      
       show({
         title: 'Error',
-        description: error?.data?.message || 'Failed to create supplier',
+        description: errorMessage,
         variant: 'destructive',
       });
     }

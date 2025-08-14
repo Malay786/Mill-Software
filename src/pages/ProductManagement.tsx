@@ -126,6 +126,29 @@ export default function ProductManagement() {
     console.log('📦 ProductManagement - Current user role:', currentUser?.role);
     console.log('📦 ProductManagement - Can manage products:', canManageProducts);
     
+    // Validation
+    if (!formData.name.trim()) {
+      console.log('❌ Validation failed: Name is required');
+      show({
+        title: 'Error',
+        description: 'Product name is required',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    if (!formData.hsn_code.trim()) {
+      console.log('❌ Validation failed: HSN code is required');
+      show({
+        title: 'Error',
+        description: 'HSN code is required',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    console.log('✅ All validation passed, calling createProduct API');
+    
     try {
       console.log('📦 ProductManagement - Calling createProduct mutation...');
       const result = await createProduct(formData).unwrap();
@@ -149,9 +172,20 @@ export default function ProductManagement() {
       console.error('📦 ProductManagement - Error status:', error?.status);
       console.error('📦 ProductManagement - Error message:', error?.message);
       
+      // Handle standard error format: { success: false, error: { message: "...", details: {...} } }
+      let errorMessage = 'Failed to create product';
+      
+      if (error?.data?.error?.message) {
+        errorMessage = error.data.error.message;
+      } else if (error?.data?.message) {
+        errorMessage = error.data.message;
+      } else if (error?.message) {
+        errorMessage = error.message;
+      }
+      
       show({
         title: 'Error',
-        description: error.data?.message || error.message || 'Failed to create product',
+        description: errorMessage,
         variant: 'destructive',
       });
     }
@@ -180,9 +214,21 @@ export default function ProductManagement() {
       resetForm();
     } catch (error: any) {
       console.error('📦 ProductManagement - Update product error:', error);
+      
+      // Handle standard error format: { success: false, error: { message: "...", details: {...} } }
+      let errorMessage = 'Failed to update product';
+      
+      if (error?.data?.error?.message) {
+        errorMessage = error.data.error.message;
+      } else if (error?.data?.message) {
+        errorMessage = error.data.message;
+      } else if (error?.message) {
+        errorMessage = error.message;
+      }
+      
       show({
         title: 'Error',
-        description: error.data?.message || 'Failed to update product',
+        description: errorMessage,
         variant: 'destructive',
       });
     }
@@ -205,9 +251,21 @@ export default function ProductManagement() {
       setSelectedProduct(null);
     } catch (error: any) {
       console.error('📦 ProductManagement - Delete product error:', error);
+      
+      // Handle standard error format: { success: false, error: { message: "...", details: {...} } }
+      let errorMessage = 'Failed to delete product';
+      
+      if (error?.data?.error?.message) {
+        errorMessage = error.data.error.message;
+      } else if (error?.data?.message) {
+        errorMessage = error.data.message;
+      } else if (error?.message) {
+        errorMessage = error.message;
+      }
+      
       show({
         title: 'Error',
-        description: error.data?.message || 'Failed to delete product',
+        description: errorMessage,
         variant: 'destructive',
       });
     }

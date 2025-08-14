@@ -39,30 +39,36 @@ export default function UserManagement() {
   const { data: usersData, isLoading, error } = useGetUsersQuery({ page: 1 });
   const [createUser, { isLoading: isCreating }] = useCreateUserMutation();
 
-  // Handle different possible response formats
+  console.log('👥 UserManagement - RTK Query Hook Results:');
+  console.log('👥 UserManagement - usersData:', usersData);
+  console.log('👥 UserManagement - usersData type:', typeof usersData);
+  console.log('👥 UserManagement - usersData keys:', usersData ? Object.keys(usersData) : 'null');
+  console.log('👥 UserManagement - isLoading:', isLoading);
+  console.log('👥 UserManagement - error:', error);
+  console.log('👥 UserManagement - error details:', error ? JSON.stringify(error, null, 2) : 'No error');
+
+  // Handle direct response format from backend
   let users: User[] = [];
   let totalCount = 0;
 
   if (usersData) {
     console.log('👥 UserManagement - Raw usersData:', usersData);
+    console.log('👥 UserManagement - usersData type:', typeof usersData);
+    console.log('👥 UserManagement - usersData keys:', Object.keys(usersData || {}));
     
     // Backend returns: { count: number, next: string|null, previous: string|null, results: User[] }
     if (usersData.results && Array.isArray(usersData.results)) {
+      console.log('👥 UserManagement - Using direct results format');
       users = usersData.results;
       totalCount = usersData.count || 0;
-    } else if (usersData.data && usersData.data.results) {
-      // Format: { data: { results: [...], count: number } }
-      users = usersData.data.results || [];
-      totalCount = usersData.data.count || 0;
-    } else if (Array.isArray(usersData)) {
-      // Format: direct array
-      users = usersData;
-      totalCount = usersData.length;
     } else {
-      // Fallback: treat as direct array
-      users = Array.isArray(usersData) ? usersData : [];
-      totalCount = users.length;
+      console.log('👥 UserManagement - Unknown format, treating as empty');
+      console.log('👥 UserManagement - usersData structure:', JSON.stringify(usersData, null, 2));
+      users = [];
+      totalCount = 0;
     }
+  } else {
+    console.log('👥 UserManagement - No usersData available');
   }
 
   console.log('👥 UserManagement - Processed users:', users);
@@ -185,12 +191,14 @@ export default function UserManagement() {
       const result = await createUser(formData).unwrap();
       console.log('👤 Create user response:', result);
       
-      // Handle different possible response formats
-      // Backend might return: { user_id, name, email, ... } directly
-      // Or: { success: true, data: { user_id, ... } }
-      // Or: { id, name, email, ... } (different ID field)
+      // Handle direct response format from backend
+      console.log('👤 Create user result:', result);
+      console.log('👤 Result type:', typeof result);
+      console.log('👤 Result keys:', Object.keys(result || {}));
       
-      if (result.user_id || result.id || result.success || (result.data && result.data.user_id)) {
+      // Backend returns: { user_id: string, name: string, email: string, ... }
+      if (result && (result.user_id || (result as any).id)) {
+        console.log('✅ User created successfully');
         show({
           title: 'Success',
           description: 'User created successfully!',
@@ -204,23 +212,11 @@ export default function UserManagement() {
         console.log('❌ Response keys:', Object.keys(result));
         console.log('❌ Response type:', typeof result);
         
-        // Even if format is unexpected, if we got a response, it might be successful
-        if (result && typeof result === 'object') {
-          show({
-            title: 'Success',
-            description: 'User created successfully! (Response format was unexpected)',
-            variant: 'success',
-          });
-          
-          setIsCreateModalOpen(false);
-          resetForm();
-        } else {
-          show({
-            title: 'Error',
-            description: 'Unexpected response format from server',
-            variant: 'destructive',
-          });
-        }
+        show({
+          title: 'Error',
+          description: 'Unexpected response format from server',
+          variant: 'destructive',
+        });
       }
     } catch (error: any) {
       console.error('💥 Create user error:', error);
@@ -233,12 +229,11 @@ export default function UserManagement() {
       
       let errorMessage = 'Failed to create user';
       
-      if (error?.data?.message) {
+      // Handle standard error format: { success: false, error: { message: "...", details: {...} } }
+      if (error?.data?.error?.message) {
+        errorMessage = error.data.error.message;
+      } else if (error?.data?.message) {
         errorMessage = error.data.message;
-      } else if (error?.error?.data?.message) {
-        errorMessage = error.error.data.message;
-      } else if (error?.data?.detail) {
-        errorMessage = error.data.detail;
       } else if (error?.message) {
         errorMessage = error.message;
       }

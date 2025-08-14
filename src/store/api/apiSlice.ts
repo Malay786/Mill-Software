@@ -357,6 +357,8 @@ export const apiSlice = createApi({
           console.log('👥 API Slice - Fetching users...');
           const { data } = await queryFulfilled;
           console.log('👥 API Slice - Get users response:', data);
+          console.log('👥 API Slice - Response type:', typeof data);
+          console.log('👥 API Slice - Response keys:', Object.keys(data || {}));
         } catch (error) {
           console.error('👥 API Slice - Get users error:', error);
         }
@@ -364,7 +366,7 @@ export const apiSlice = createApi({
       providesTags: ['User'],
     }),
 
-    createUser: builder.mutation<any, CreateUserRequest>({
+    createUser: builder.mutation<CreateUserResponse, CreateUserRequest>({
       query: (userData) => ({
         url: '/users/',
         method: 'POST',
@@ -419,7 +421,7 @@ export const apiSlice = createApi({
       ],
     }),
 
-    deleteSupplier: builder.mutation<ApiResponse<void>, string>({
+    deleteSupplier: builder.mutation<void, string>({
       query: (supplierId) => ({
         url: `/suppliers/${supplierId}/`,
         method: 'DELETE',
@@ -510,7 +512,7 @@ export const apiSlice = createApi({
       ],
     }),
 
-    deleteProduct: builder.mutation<ApiResponse<void>, string>({
+    deleteProduct: builder.mutation<void, string>({
       query: (productId) => ({
         url: `/products/${productId}/`,
         method: 'DELETE',
@@ -601,7 +603,7 @@ export const apiSlice = createApi({
       ],
     }),
 
-    deleteOrderItem: builder.mutation<ApiResponse<void>, string>({
+    deleteOrderItem: builder.mutation<void, string>({
       query: (orderItemId) => ({
         url: `/order-items/${orderItemId}/`,
         method: 'DELETE',
@@ -676,7 +678,7 @@ export const apiSlice = createApi({
       ],
     }),
 
-    deletePurchaseOrder: builder.mutation<ApiResponse<void>, string>({
+    deletePurchaseOrder: builder.mutation<void, string>({
       query: (poId) => ({
         url: `/purchase-orders/${poId}/`,
         method: 'DELETE',
