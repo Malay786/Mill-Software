@@ -14,7 +14,7 @@ import {
   useDeleteProductMutation,
   CreateProductRequest, 
   Product 
-} from '@/store/api/apiSlice';
+} from '@/store/api';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 
 export default function ProductManagement() {
@@ -46,51 +46,36 @@ export default function ProductManagement() {
   let products: Product[] = [];
   let totalCount = 0;
 
-  console.log('📦 ProductManagement - Raw productsData:', productsData);
-  console.log('📦 ProductManagement - productsData type:', typeof productsData);
-  console.log('📦 ProductManagement - productsData keys:', productsData ? Object.keys(productsData) : 'null');
-
   if (productsData) {
-    console.log('📦 ProductManagement - productsData.data:', productsData.data);
-    console.log('📦 ProductManagement - productsData.data type:', typeof productsData.data);
-    console.log('📦 ProductManagement - productsData.data keys:', productsData.data ? Object.keys(productsData.data) : 'null');
+    
     
     // Backend returns: { success: true, data: { count: number, results: Product[] } }
     if (productsData.data && productsData.data.results) {
-      console.log('📦 ProductManagement - Using data.results format');
-      console.log('📦 ProductManagement - productsData.data.results:', productsData.data.results);
-      console.log('📦 ProductManagement - productsData.data.count:', productsData.data.count);
+      
       products = productsData.data.results || [];
       totalCount = productsData.data.count || 0;
     } else if (productsData.results && Array.isArray(productsData.results)) {
-      console.log('📦 ProductManagement - Using results format');
+      
       products = productsData.results;
       totalCount = productsData.count || 0;
     } else if (Array.isArray(productsData)) {
-      console.log('📦 ProductManagement - Using direct array format');
+      
       products = productsData;
       totalCount = productsData.length;
     } else {
-      console.log('📦 ProductManagement - Unknown format, treating as empty');
+      
       products = [];
       totalCount = 0;
     }
   } else {
-    console.log('📦 ProductManagement - No productsData available');
+    
   }
 
-  console.log('📦 ProductManagement - Processed products:', products);
-  console.log('📦 ProductManagement - Total count:', totalCount);
-  console.log('📦 ProductManagement - Loading:', isLoading);
-  console.log('📦 ProductManagement - Error:', error);
-  console.log('📦 ProductManagement - Error details:', error ? JSON.stringify(error, null, 2) : 'No error');
+
 
   // Check if current user can manage products (ADMIN or SUPERVISOR)
   const canManageProducts = ['ADMIN', 'SUPERVISOR'].includes(currentUser?.role || '');
   
-  console.log('👤 ProductManagement - Current user:', currentUser);
-  console.log('👤 ProductManagement - Current user role:', currentUser?.role);
-  console.log('👤 ProductManagement - Can manage products?', canManageProducts);
 
   // Temporarily allow all users to access Product Management
   // TODO: Re-enable role-based access when needed
@@ -122,13 +107,12 @@ export default function ProductManagement() {
 
   // Handle create product
   const handleCreateProduct = async () => {
-    console.log('📦 ProductManagement - Starting create product with data:', formData);
-    console.log('📦 ProductManagement - Current user role:', currentUser?.role);
-    console.log('📦 ProductManagement - Can manage products:', canManageProducts);
+    console.log('🚀 handleCreateProduct - Function started');
+    console.log('📝 Form data:', formData);
     
     // Validation
     if (!formData.name.trim()) {
-      console.log('❌ Validation failed: Name is required');
+      console.log('❌ Validation failed: Name is empty');
       show({
         title: 'Error',
         description: 'Product name is required',
@@ -138,7 +122,7 @@ export default function ProductManagement() {
     }
 
     if (!formData.hsn_code.trim()) {
-      console.log('❌ Validation failed: HSN code is required');
+      console.log('❌ Validation failed: HSN code is empty');
       show({
         title: 'Error',
         description: 'HSN code is required',
@@ -146,15 +130,14 @@ export default function ProductManagement() {
       });
       return;
     }
-
-    console.log('✅ All validation passed, calling createProduct API');
+    
+    console.log('✅ Validation passed - proceeding with API call');
     
     try {
-      console.log('📦 ProductManagement - Calling createProduct mutation...');
+      console.log('📡 Calling createProduct API...');
       const result = await createProduct(formData).unwrap();
-      console.log('📦 ProductManagement - Create product result:', result);
-      console.log('📦 ProductManagement - Result type:', typeof result);
-      console.log('📦 ProductManagement - Result keys:', Object.keys(result || {}));
+      console.log('🎉 API call successful!');
+      console.log('📦 Result:', result);
       
       show({
         title: 'Success',
@@ -162,20 +145,26 @@ export default function ProductManagement() {
         variant: 'success',
       });
       
+      console.log('🔒 Closing modal and resetting form...');
       setIsCreateModalOpen(false);
       resetForm();
+      console.log('✅ handleCreateProduct - Function completed successfully');
     } catch (error: unknown) {
-      console.error('📦 ProductManagement - Create product error:', error);
-      console.error('📦 ProductManagement - Error type:', typeof error);
-      console.error('📦 ProductManagement - Error keys:', Object.keys(error || {}));
-      console.error('📦 ProductManagement - Error data:', (error as any)?.data);
-      console.error('📦 ProductManagement - Error status:', (error as any)?.status);
-      console.error('📦 ProductManagement - Error message:', (error as any)?.message);
+      console.error('💥 handleCreateProduct - Error occurred:', error);
       
       // Handle standard error format: { success: false, error: { message: "...", details: {...} } }
       let errorMessage = 'Failed to create product';
-      
-      if ((error as any)?.data?.error?.message) {
+
+      console.log('💥 Error object:', error);
+      console.log('💥 Error data:', (error as any)?.data);
+      console.log('💥 Error details:', (error as any)?.data?.error?.details);
+
+      // Check for field-specific errors first (like "name already exists")
+      if ((error as any)?.data?.error?.details?.name?.[0]) {
+        errorMessage = (error as any).data.error.details.name[0];
+      } else if ((error as any)?.data?.error?.details?.hsn_code?.[0]) {
+        errorMessage = (error as any).data.error.details.hsn_code[0];
+      } else if ((error as any)?.data?.error?.message) {
         errorMessage = (error as any).data.error.message;
       } else if ((error as any)?.data?.message) {
         errorMessage = (error as any).data.message;
@@ -183,6 +172,7 @@ export default function ProductManagement() {
         errorMessage = (error as any).message;
       }
       
+      console.log('📢 Showing error toast:', errorMessage);
       show({
         title: 'Error',
         description: errorMessage,
@@ -190,6 +180,7 @@ export default function ProductManagement() {
       });
     }
   };
+  console.log('👤 ProductManagement - out of handle create product');
 
   // Handle update product
   const handleUpdateProduct = async () => {

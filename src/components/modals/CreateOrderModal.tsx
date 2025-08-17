@@ -10,7 +10,7 @@ import { X, Plus, Trash2, CalendarIcon } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast-redux";
-import { useCreatePurchaseOrderMutation, useGetSuppliersDropdownQuery, useGetProductsDropdownQuery } from "@/store/api/apiSlice";
+import { useCreatePurchaseOrderMutation, useGetSuppliersDropdownQuery, useGetProductsDropdownQuery } from "@/store/api";
 
 interface CreateOrderModalProps {
   open: boolean;

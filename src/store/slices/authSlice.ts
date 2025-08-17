@@ -1,5 +1,5 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
-import { User } from '../api/apiSlice';
+import { User } from '@/store/api/types';
 
 export interface AuthState {
   user: User | null;

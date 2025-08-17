@@ -14,7 +14,7 @@ import {
 import { CreateOrderModal } from "@/components/modals/CreateOrderModal";
 import { Plus, Search, Filter } from "lucide-react";
 import { useToast } from "@/hooks/use-toast-redux";
-import { useGetOrderItemsQuery } from "@/store/api/apiSlice";
+import { useGetOrderItemsQuery } from "@/store/api";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 
 interface OrderData {

@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useToast } from '@/hooks/use-toast-redux';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { setUser, logout } from '@/store/slices/authSlice';
-import { useLoginMutation } from '@/store/api/apiSlice';
+import { useLoginMutation } from '@/store/api';
 
 const loginSchema = z.object({
   email: z.string().email('Please enter a valid email address'),

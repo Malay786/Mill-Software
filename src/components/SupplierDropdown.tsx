@@ -1,6 +1,6 @@
 import React from 'react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
-import { useGetSuppliersDropdownQuery } from '@/store/api/apiSlice';
+import { useGetSuppliersDropdownQuery } from '@/store/api';
 
 interface SupplierDropdownProps {
   value?: string;

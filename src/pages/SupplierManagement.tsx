@@ -23,7 +23,7 @@ import {
   useUpdateSupplierMutation,
   useDeleteSupplierMutation,
   CreateSupplierRequest
-} from '@/store/api/apiSlice';
+} from '@/store/api';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 
 export default function SupplierManagement() {

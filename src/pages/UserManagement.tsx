@@ -8,7 +8,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast-redux';
 import { useAppSelector } from '@/store/hooks';
-import { useGetUsersQuery, useCreateUserMutation, CreateUserRequest, User } from '@/store/api/apiSlice';
+import { useGetUsersQuery, useCreateUserMutation } from '@/store/api';
+import { CreateUserRequest, User } from '@/store/api/types';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 
 const roles = [
@@ -39,49 +40,23 @@ export default function UserManagement() {
   const { data: usersData, isLoading, error } = useGetUsersQuery({ page: 1 });
   const [createUser, { isLoading: isCreating }] = useCreateUserMutation();
 
-  console.log('👥 UserManagement - RTK Query Hook Results:');
-  console.log('👥 UserManagement - usersData:', usersData);
-  console.log('👥 UserManagement - usersData type:', typeof usersData);
-  console.log('👥 UserManagement - usersData keys:', usersData ? Object.keys(usersData) : 'null');
-  console.log('👥 UserManagement - isLoading:', isLoading);
-  console.log('👥 UserManagement - error:', error);
-  console.log('👥 UserManagement - error details:', error ? JSON.stringify(error, null, 2) : 'No error');
-
   // Handle direct response format from backend
   let users: User[] = [];
   let totalCount = 0;
 
   if (usersData) {
-    console.log('👥 UserManagement - Raw usersData:', usersData);
-    console.log('👥 UserManagement - usersData type:', typeof usersData);
-    console.log('👥 UserManagement - usersData keys:', Object.keys(usersData || {}));
-    
     // Backend returns: { count: number, next: string|null, previous: string|null, results: User[] }
     if (usersData.results && Array.isArray(usersData.results)) {
-      console.log('👥 UserManagement - Using direct results format');
       users = usersData.results;
       totalCount = usersData.count || 0;
     } else {
-      console.log('👥 UserManagement - Unknown format, treating as empty');
-      console.log('👥 UserManagement - usersData structure:', JSON.stringify(usersData, null, 2));
       users = [];
       totalCount = 0;
     }
-  } else {
-    console.log('👥 UserManagement - No usersData available');
   }
-
-  console.log('👥 UserManagement - Processed users:', users);
-  console.log('👥 UserManagement - Total count:', totalCount);
-  console.log('👥 UserManagement - Loading:', isLoading);
-  console.log('👥 UserManagement - Error:', error);
 
   // Check if current user is admin
   const isAdmin = currentUser?.role === 'ADMIN';
-  
-  console.log('👤 UserManagement - Current user:', currentUser);
-  console.log('👤 UserManagement - Current user role:', currentUser?.role);
-  console.log('👤 UserManagement - Is Admin?', isAdmin);
 
   // Temporarily allow all users to access User Management
   // TODO: Re-enable admin-only access when needed
@@ -116,12 +91,9 @@ export default function UserManagement() {
 
   // Create user
   const handleCreateUser = async () => {
-    console.log('🚀 handleCreateUser called');
-    console.log('🚀 Form data:', formData);
     
     // Validation
     if (!formData.name.trim()) {
-      console.log('❌ Validation failed: Name is required');
       show({
         title: 'Error',
         description: 'Name is required',
@@ -131,7 +103,6 @@ export default function UserManagement() {
     }
 
     if (!formData.email.trim()) {
-      console.log('❌ Validation failed: Email is required');
       show({
         title: 'Error',
         description: 'Email is required',
@@ -141,7 +112,6 @@ export default function UserManagement() {
     }
 
     if (!formData.phone.trim()) {
-      console.log('❌ Validation failed: Phone is required');
       show({
         title: 'Error',
         description: 'Phone number is required',
@@ -151,7 +121,6 @@ export default function UserManagement() {
     }
 
     if (formData.password.length < 8) {
-      console.log('❌ Validation failed: Password too short');
       show({
         title: 'Error',
         description: 'Password must be at least 8 characters long',
@@ -161,7 +130,6 @@ export default function UserManagement() {
     }
 
     if (formData.password !== formData.password_confirm) {
-      console.log('❌ Validation failed: Passwords do not match');
       show({
         title: 'Error',
         description: 'Passwords do not match',
@@ -176,7 +144,6 @@ export default function UserManagement() {
     const hasNumbers = /\d/.test(formData.password);
 
     if (!hasUpperCase || !hasLowerCase || !hasNumbers) {
-      console.log('❌ Validation failed: Password complexity requirements not met');
       show({
         title: 'Error',
         description: 'Password must contain uppercase, lowercase, and numbers',
@@ -185,57 +152,71 @@ export default function UserManagement() {
       return;
     }
 
-    console.log('✅ All validation passed, calling createUser API');
     try {
-      console.log('👤 Creating user with data:', formData);
+      // .unwrap() extracts the actual data from the RTK query response
       const result = await createUser(formData).unwrap();
-      console.log('👤 Create user response:', result);
+      console.log('Create user result: ', result);
+      console.log('Result type:', typeof result);
+      console.log('Result keys:', Object.keys(result || {}));
+      console.log('Result.success:', result?.success);
+      console.log('Result.message:', result?.message);
+      console.log('Result.data:', result?.data);
       
-      // Handle direct response format from backend
-      console.log('👤 Create user result:', result);
-      console.log('👤 Result type:', typeof result);
-      console.log('👤 Result keys:', Object.keys(result || {}));
-      
-      // Backend returns: { user_id: string, name: string, email: string, ... }
-      if (result && (result.user_id || (result as any).id)) {
-        console.log('✅ User created successfully');
+      // Backend returns: { success: boolean, message: string, data: { user_id: string, name: string, ... } }
+      if (result && result.success && result.data && (result.data as any).user_id) {
+        console.log('✅ Success condition met - showing success toast');
         show({
           title: 'Success',
-          description: 'User created successfully!',
+          description: result.message || 'User created successfully!',
           variant: 'success',
         });
         
         setIsCreateModalOpen(false);
         resetForm();
       } else {
-        console.log('❌ Create user failed - unexpected response format:', result);
-        console.log('❌ Response keys:', Object.keys(result));
-        console.log('❌ Response type:', typeof result);
+        console.log('❌ Success condition failed - showing error toast');
+        console.log('Result:', result);
+        console.log('Result.success:', result?.success);
+        console.log('Result.message:', result?.message);
+        console.log('Result.data:', result?.data);
+        
+        // Handle case where backend returns error
+        let errorMessage = 'Failed to create user';
+        
+        if (result && !result.success && result.message) {
+          errorMessage = result.message;
+        }
         
         show({
           title: 'Error',
-          description: 'Unexpected response format from server',
+          description: errorMessage,
           variant: 'destructive',
         });
       }
     } catch (error: any) {
-      console.error('💥 Create user error:', error);
-      console.error('💥 Error details:', {
-        status: error?.status,
-        data: error?.data,
-        message: error?.message,
-        error: error?.error
-      });
+      console.log('Backend error response:', error);
       
       let errorMessage = 'Failed to create user';
       
-      // Handle standard error format: { success: false, error: { message: "...", details: {...} } }
+      // Handle different error response formats from backend
       if (error?.data?.error?.message) {
         errorMessage = error.data.error.message;
       } else if (error?.data?.message) {
         errorMessage = error.data.message;
+      } else if (error?.data?.error) {
+        errorMessage = error.data.error;
       } else if (error?.message) {
         errorMessage = error.message;
+      } else if (error?.status === 400) {
+        errorMessage = 'Bad request - please check your input data';
+      } else if (error?.status === 401) {
+        errorMessage = 'Unauthorized - please login again';
+      } else if (error?.status === 403) {
+        errorMessage = 'Forbidden - you do not have permission';
+      } else if (error?.status === 409) {
+        errorMessage = 'User already exists with this email';
+      } else if (error?.status >= 500) {
+        errorMessage = 'Server error - please try again later';
       }
       
       show({
@@ -413,10 +394,7 @@ export default function UserManagement() {
               Cancel
             </Button>
             <Button 
-              onClick={() => {
-                console.log('🔘 Create User button clicked');
-                handleCreateUser();
-              }} 
+              onClick={handleCreateUser}
               disabled={isCreating}
             >
               {isCreating ? 'Creating...' : 'Create User'}
