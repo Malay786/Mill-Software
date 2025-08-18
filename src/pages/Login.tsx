@@ -85,6 +85,9 @@ export default function Login() {
           const tokenPayload = JSON.parse(atob(result.access.split('.')[1]));
           console.log('🔍 JWT Token payload:', tokenPayload);
           console.log('🔍 Available token fields:', Object.keys(tokenPayload));
+          console.log('🔍 Token payload role:', tokenPayload.role);
+          console.log('🔍 Token payload name:', tokenPayload.name);
+          console.log('🔍 Token payload email:', tokenPayload.email);
           
           // Extract user info from token payload
           userRole = tokenPayload.role || tokenPayload.user_role || tokenPayload.user_type || 'USER';

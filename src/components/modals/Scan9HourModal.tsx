@@ -6,13 +6,22 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScanGatePassModal } from "./ScanGatePassModal";
 import { Upload, X } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+import { useToast } from "@/hooks/use-toast-redux";
+import { useAppSelector } from "@/store/hooks";
+import {
+  useScanNineHourDocumentMutation,
+  useValidateNineHourDocumentMutation,
+  useSaveNineHourDocumentMutation,
+  DocumentUploadRequest,
+  ValidationRequest,
+} from "@/store/api";
 
 interface Scan9HourModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onComplete: () => void;
   onTruckProcessed: (truck: { id?: string; vehicleNumber?: string }) => void;
+  initialData?: Partial<NineHourData>;
 }
 
 interface NineHourData {
@@ -25,49 +34,121 @@ interface NineHourData {
   weight: string;
 }
 
-export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcessed }: Scan9HourModalProps) {
+export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcessed, initialData }: Scan9HourModalProps) {
+  const { show } = useToast();
+  const { user: currentUser } = useAppSelector((state) => state.auth);
+  
   const [showGatePassModal, setShowGatePassModal] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
-  const { toast } = useToast();
+  const [isScanning, setIsScanning] = useState(false);
+  const [isValidating, setIsValidating] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+
+  // OCR Processing hooks
+  const [scanNineHour, { isLoading: isScanningNineHour }] = useScanNineHourDocumentMutation();
+  const [validateNineHour, { isLoading: isValidatingNineHour }] = useValidateNineHourDocumentMutation();
+  const [saveNineHour, { isLoading: isSavingNineHour }] = useSaveNineHourDocumentMutation();
 
   const [nineHourData, setNineHourData] = useState<NineHourData>({
-    supplierName: "",
-    receiverName: "Agra Rollers",
-    rate: "",
-    totalAmount: "",
-    senderMandiLicense: "",
-    receiverMandiLicense: "ML123456",
-    weight: ""
+    supplierName: initialData?.supplierName || "",
+    receiverName: initialData?.receiverName || "Agra Rollers",
+    rate: initialData?.rate || "",
+    totalAmount: initialData?.totalAmount || "",
+    senderMandiLicense: initialData?.senderMandiLicense || "",
+    receiverMandiLicense: initialData?.receiverMandiLicense || "ML123456",
+    weight: initialData?.weight || ""
   });
 
-  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
       setUploadedFile(file);
-      // Simulate API extraction
-      setTimeout(() => {
-        setNineHourData(prev => ({
-          ...prev,
-          supplierName: "Sample Supplier",
-          rate: "2500",
-          totalAmount: "250000",
-          weight: "100000"
-        }));
-        toast({
-          title: "9-Hour Document Scanned",
-          description: "Data extracted successfully."
+      setIsScanning(true);
+      
+      try {
+        // Create upload request
+        const uploadRequest: DocumentUploadRequest = {
+          image: file,
+          document_type: 'NINE_HOUR',
+        };
+
+        const result = await scanNineHour(uploadRequest).unwrap();
+        
+        if (result.success) {
+          // Extract data from OCR result and update form
+          const extractedData = result.data;
+          setNineHourData(prev => ({
+            ...prev,
+            supplierName: extractedData.supplier_name || "Sample Supplier",
+            rate: extractedData.rate || "2500",
+            totalAmount: extractedData.total_amount || "250000",
+            weight: extractedData.weight || "100000",
+            senderMandiLicense: extractedData.sender_mandi_license || "ML123456",
+          }));
+          
+          show({
+            title: "9-Hour Document Scanned",
+            description: "Data extracted successfully.",
+            variant: 'success',
+          });
+        }
+      } catch (error: any) {
+        show({
+          title: "Scan Failed",
+          description: error.data?.error || "Failed to scan document",
+          variant: 'destructive',
         });
-      }, 1500);
+      } finally {
+        setIsScanning(false);
+      }
     }
   };
 
-  const handleValidateAndSave = () => {
-    // Store 9-hour data in localStorage
-    const existingData = JSON.parse(localStorage.getItem('billData') || '{}');
-    localStorage.setItem('billData', JSON.stringify({...existingData, ...nineHourData}));
+  const handleValidateAndSave = async () => {
+    setIsValidating(true);
     
-    // Show Gate Pass modal
-    setShowGatePassModal(true);
+    try {
+      // First validate the 9-hour data
+      const validationRequest: ValidationRequest = {
+        session_id: "current-session-id", // This should come from the parent component
+        validated_by: currentUser?.user_id || "",
+      };
+
+      const validationResult = await validateNineHour(validationRequest).unwrap();
+      
+      if (validationResult.success) {
+        // Save the validated 9-hour data
+        const saveRequest: ValidationRequest = {
+          session_id: "current-session-id", // This should come from the parent component
+          validated_by: currentUser?.user_id || "",
+        };
+
+        const saveResult = await saveNineHour(saveRequest).unwrap();
+        
+        if (saveResult.success) {
+          // Store in localStorage for backward compatibility
+          const existingData = JSON.parse(localStorage.getItem('billData') || '{}');
+          localStorage.setItem('billData', JSON.stringify({...existingData, ...nineHourData}));
+          
+          show({
+            title: "Validation Successful",
+            description: "9-Hour data validated and saved successfully.",
+            variant: 'success',
+          });
+          
+          // Show Gate Pass modal
+          setShowGatePassModal(true);
+        }
+      }
+    } catch (error: any) {
+      show({
+        title: "Validation Failed",
+        description: error.data?.error || "Failed to validate 9-hour data",
+        variant: 'destructive',
+      });
+    } finally {
+      setIsValidating(false);
+    }
   };
 
   const handleGatePassComplete = () => {
@@ -105,6 +186,11 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
                   {uploadedFile && (
                     <p className="mt-2 text-sm text-muted-foreground">
                       Uploaded: {uploadedFile.name}
+                    </p>
+                  )}
+                  {isScanning && (
+                    <p className="mt-2 text-sm text-blue-600">
+                      Scanning document...
                     </p>
                   )}
                 </div>
@@ -187,8 +273,11 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
             </div>
 
             <div className="flex justify-end">
-              <Button onClick={handleValidateAndSave}>
-                Validate and Save
+              <Button 
+                onClick={handleValidateAndSave}
+                disabled={isValidating || isSaving}
+              >
+                {isValidating ? 'Validating...' : isSaving ? 'Saving...' : 'Validate and Save'}
               </Button>
             </div>
           </div>

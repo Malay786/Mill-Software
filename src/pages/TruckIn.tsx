@@ -13,7 +13,16 @@ import { Badge } from "@/components/ui/badge";
 import { ScanBillModal } from "@/components/modals/ScanBillModal";
 import { ViewTruckModal } from "@/components/modals/ViewTruckModal";
 import { useNavigate } from "react-router-dom";
-import { useToast } from "@/hooks/use-toast";
+import { useToast } from "@/hooks/use-toast-redux";
+import { useAppSelector } from "@/store/hooks";
+import {
+  useCreateOCRSessionMutation,
+  useGetOCRSessionsQuery,
+  useGetSessionSummaryQuery,
+  OCRSession,
+  ProcessingStatus,
+} from "@/store/api";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
 
 interface TruckData {
   id: string;
@@ -31,12 +40,20 @@ interface TruckData {
 }
 
 export default function TruckIn() {
+  const { show } = useToast();
+  const { user: currentUser } = useAppSelector((state) => state.auth);
+  
   const [showScanModal, setShowScanModal] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
   const [selectedTruck, setSelectedTruck] = useState<TruckData | null>(null);
   const [trucks, setTrucks] = useState<TruckData[]>([]);
   const navigate = useNavigate();
-  const { toast } = useToast();
+
+  // OCR Processing hooks
+  const { data: sessionsData, isLoading: sessionsLoading } = useGetOCRSessionsQuery(undefined);
+
+  // Derived data
+  const sessions = sessionsData?.data || [];
 
   useEffect(() => {
     // Load trucks from localStorage or API
@@ -59,15 +76,44 @@ export default function TruckIn() {
     navigate('/po-comparison', { state: { selectedTruck: truck } });
   };
 
+  // Check permissions
+  const canProcessOCR = ['ADMIN', 'WEIGHT_OPERATOR', 'DATA_ENTRY'].includes(currentUser?.role || '');
+  
+  // Debug logging
+  console.log('🔍 TruckIn - Current user:', currentUser);
+  console.log('🔍 TruckIn - User role:', currentUser?.role);
+  console.log('🔍 TruckIn - Can process OCR:', canProcessOCR);
+
   const handleTruckProcessed = (newTruck: TruckData) => {
     const updatedTrucks = [...trucks, newTruck];
     setTrucks(updatedTrucks);
     localStorage.setItem('processedTrucks', JSON.stringify(updatedTrucks));
-    toast({
+    show({
       title: "Success",
       description: "Truck In completed successfully.",
+      variant: 'success',
     });
   };
+
+  const handleStartScanning = () => {
+    setShowScanModal(true);
+  };
+
+  if (sessionsLoading) {
+    return <LoadingSpinner />;
+  }
+
+  if (!canProcessOCR) {
+    return (
+      <div className="p-4">
+        <Card>
+          <CardContent className="pt-6">
+            <p className="text-red-500">Access denied. Only administrators, weight operators, and data entry users can process OCR documents.</p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="p-4 md:p-6 min-w-0">
@@ -79,9 +125,12 @@ export default function TruckIn() {
             <p className="text-muted-foreground mt-1 break-words">
               Manage incoming trucks, scan documents, and process weighing.
             </p>
+            <p className="text-sm text-muted-foreground mt-2">
+              Current User: {currentUser?.name} ({currentUser?.role})
+            </p>
           </div>
           <Button 
-            onClick={() => setShowScanModal(true)} 
+            onClick={handleStartScanning} 
             className="bg-primary hover:bg-primary/90 w-full"
           >
             Scan Bill
@@ -170,8 +219,14 @@ export default function TruckIn() {
             <p className="text-muted-foreground mt-1">
               Manage incoming trucks, scan documents, and process weighing.
             </p>
+            <p className="text-sm text-muted-foreground mt-2">
+              Current User: {currentUser?.name} ({currentUser?.role})
+            </p>
           </div>
-          <Button onClick={() => setShowScanModal(true)} className="bg-primary hover:bg-primary/90 flex-shrink-0">
+          <Button 
+            onClick={handleStartScanning} 
+            className="bg-primary hover:bg-primary/90 flex-shrink-0"
+          >
             Scan Bill
           </Button>
         </div>
@@ -233,6 +288,33 @@ export default function TruckIn() {
           </div>
         </div>
       </div>
+
+      {/* Recent OCR Sessions */}
+      {sessions.length > 0 && (
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle>Recent OCR Sessions</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              {sessions.slice(0, 5).map((session: OCRSession) => (
+                <div
+                  key={session.session_id}
+                  className="flex justify-between items-center p-3 border rounded-lg"
+                >
+                  <div>
+                    <p className="font-medium">{session.vehicle_number || 'No Vehicle'}</p>
+                    <p className="text-sm text-muted-foreground">{session.status}</p>
+                  </div>
+                  <div className="text-sm text-muted-foreground">
+                    {new Date(session.created_at).toLocaleDateString()}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <ScanBillModal
         open={showScanModal}

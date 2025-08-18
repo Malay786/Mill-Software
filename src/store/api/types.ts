@@ -208,3 +208,126 @@ export interface OrderingParams {
 export interface FilterParams {
   filters?: Record<string, unknown>;
 } 
+
+// ==================== OCR PROCESSING TYPES ====================
+
+// Document Types
+export type DocumentType = 'BILL' | 'NINE_HOUR' | 'GATE_PASS' | 'ANUYOG_PATRA';
+
+// Processing Status
+export type ProcessingStatus = 
+  | 'UPLOADED' 
+  | 'PROCESSING' 
+  | 'COMPLETED' 
+  | 'FAILED' 
+  | 'VALIDATED' 
+  | 'READY_FOR_WEIGHT_BRIDGE';
+
+// OCR Session
+export interface OCRSession {
+  session_id: string;
+  vehicle_number: string | null;
+  uploaded_by: string;
+  status: ProcessingStatus;
+  documents_uploaded: string[];
+  documents_processed: string[];
+  is_validated: boolean;
+  validated_by: string | null;
+  validated_at: string | null;
+  weight_bridge_entry_created: boolean;
+  weight_bridge_entry_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+// OCR Processing Log
+export interface OCRProcessingLog {
+  log_id: string;
+  session_id: string;
+  activity_type: string;
+  document_type: DocumentType | null;
+  status: ProcessingStatus;
+  success: boolean;
+  error_message: string;
+  processing_time_ms: number | null;
+  confidence_score: number | null;
+  created_at: string;
+}
+
+// Document Upload Request
+export interface DocumentUploadRequest {
+  session_id?: string;
+  vehicle_number?: string;
+  document_type?: DocumentType;
+  image: File;
+}
+
+// OCR Session Data (from Redis)
+export interface OCRSessionData {
+  session_id: string;
+  vehicle_number: string;
+  status: string;
+  documents_data: Record<string, any>;
+  validation_results?: Record<string, any>;
+  weight_bridge_ready: boolean;
+  created_at: string;
+  updated_at?: string;
+}
+
+// Document Data
+export interface DocumentData {
+  document_type: string;
+  extracted_data: Record<string, any>;
+  image_path?: string;
+  confidence_score?: number;
+  processed_at: string;
+  status: string;
+}
+
+// Validation Request
+export interface ValidationRequest {
+  session_id: string;
+  validated_by: string;
+}
+
+// Weight Bridge Entry Request
+export interface WeightBridgeEntryRequest {
+  session_id: string;
+  gross_weight: number;
+  tare_weight: number;
+  supplier_id?: string;
+}
+
+// Validation Results
+export interface ValidationResults {
+  success: boolean;
+  message: string;
+  validation_results?: Record<string, any>;
+  errors?: Record<string, any>;
+}
+
+// Processing Status Response
+export interface ProcessingStatusResponse {
+  success: boolean;
+  status: ProcessingStatus;
+  message: string;
+  data?: any;
+}
+
+// Quick Scan Response
+export interface QuickScanResponse {
+  success: boolean;
+  vehicle_number?: string;
+  confidence_score?: number;
+  message: string;
+}
+
+// Session Summary
+export interface SessionSummary {
+  total_sessions: number;
+  active_sessions: number;
+  completed_sessions: number;
+  failed_sessions: number;
+  today_sessions: number;
+} 
+

@@ -30,17 +30,94 @@ export default function TruckOut() {
 
   useEffect(() => {
     // Load trucks that completed Truck In but not marked as Out
-    const processedTrucks = localStorage.getItem('processedTrucks');
-    const outTrucks = localStorage.getItem('outTrucks') || '[]';
-    
-    if (processedTrucks) {
-      const allTrucks = JSON.parse(processedTrucks);
-      const completedOutTrucks = JSON.parse(outTrucks);
-      const pendingTrucks = allTrucks.filter((truck: TruckData) => 
-        !completedOutTrucks.some((outTruck: { id: string }) => outTruck.id === truck.id)
-      );
-      setTrucks(pendingTrucks);
+    const processedTrucksStr = localStorage.getItem('processedTrucks');
+    const outTrucksStr = localStorage.getItem('outTrucks') || '[]';
+
+    let processedTrucks: TruckData[] = [];
+    let completedOutTrucks: { id: string }[] = [];
+
+    try {
+      processedTrucks = processedTrucksStr ? JSON.parse(processedTrucksStr) : [];
+    } catch {
+      processedTrucks = [];
     }
+
+    try {
+      completedOutTrucks = JSON.parse(outTrucksStr);
+    } catch {
+      completedOutTrucks = [];
+    }
+
+    // Seed 2-3 dummy entries if none present
+    if (!processedTrucks || processedTrucks.length === 0) {
+      const now = new Date();
+      const base = Date.now();
+      const dummy: TruckData[] = [
+        {
+          id: `DUMMY-${base}-1`,
+          vehicleNumber: "MH12AB1234",
+          supplierName: "Sharma Traders",
+          product: "Wheat",
+          state: "Weighed-In",
+          grossWeight: 18250,
+          entryTime: new Date(now.getTime() - 1000 * 60 * 45).toISOString(),
+        },
+        {
+          id: `DUMMY-${base}-2`,
+          vehicleNumber: "GJ05CD5678",
+          supplierName: "Patel Agro",
+          product: "Rice",
+          state: "Weighed-In",
+          grossWeight: 20120,
+          entryTime: new Date(now.getTime() - 1000 * 60 * 90).toISOString(),
+        },
+        {
+          id: `DUMMY-${base}-3`,
+          vehicleNumber: "RJ14EF9012",
+          supplierName: "Verma Enterprises",
+          product: "Barley",
+          state: "Weighed-In",
+          grossWeight: 17680,
+          entryTime: new Date(now.getTime() - 1000 * 60 * 130).toISOString(),
+        },
+      ];
+      localStorage.setItem('processedTrucks', JSON.stringify(dummy));
+      processedTrucks = dummy;
+    }
+
+    const pendingTrucks = processedTrucks.filter((truck: TruckData) => 
+      !completedOutTrucks.some((outTruck: { id: string }) => outTruck.id === truck.id)
+    );
+
+    // If still empty (e.g., all filtered out), generate a fresh set of dummy entries for display
+    if (pendingTrucks.length === 0) {
+      const now = new Date();
+      const base = Date.now();
+      const fallback: TruckData[] = [
+        {
+          id: `DUMMY-${base}-A`,
+          vehicleNumber: "MH12AB1234",
+          supplierName: "Sharma Traders",
+          product: "Wheat",
+          state: "Weighed-In",
+          grossWeight: 18250,
+          entryTime: new Date(now.getTime() - 1000 * 60 * 45).toISOString(),
+        },
+        {
+          id: `DUMMY-${base}-B`,
+          vehicleNumber: "GJ05CD5678",
+          supplierName: "Patel Agro",
+          product: "Rice",
+          state: "Weighed-In",
+          grossWeight: 20120,
+          entryTime: new Date(now.getTime() - 1000 * 60 * 90).toISOString(),
+        },
+      ];
+      setTrucks(fallback);
+      return;
+    }
+
+    setTrucks(pendingTrucks);
   }, []);
 
   const handleView = (truck: TruckData) => {

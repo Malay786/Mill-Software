@@ -13,6 +13,7 @@ export { buildUserEndpoints } from './userApi';
 export { buildSupplierEndpoints } from './supplierApi';
 export { buildProductEndpoints } from './productApi';
 export { buildOrderItemEndpoints, buildPurchaseOrderEndpoints } from './orderApi';
+export { buildOCREndpoints } from './ocrApi';
 
 // Generated hooks
 export {
@@ -56,4 +57,39 @@ export {
   useGetPurchaseOrderQuery,
   useUpdatePurchaseOrderMutation,
   useDeletePurchaseOrderMutation,
+
+  // OCR Session Management hooks
+  useCreateOCRSessionMutation,
+  useGetOCRSessionsQuery,
+  useGetOCRSessionDetailsQuery,
+  useDiscardOCRSessionMutation,
+
+  // Document Scanning hooks
+  useScanBillDocumentMutation,
+  useScanNineHourDocumentMutation,
+  useScanGatePassDocumentMutation,
+  useScanAnuyogPatraDocumentMutation,
+
+  // Document Validation hooks
+  useValidateBillDocumentMutation,
+  useValidateNineHourDocumentMutation,
+  useValidateGatePassDocumentMutation,
+  useValidateAnuyogPatraDocumentMutation,
+
+  // Document Saving hooks
+  useSaveBillDocumentMutation,
+  useSaveNineHourDocumentMutation,
+  useSaveGatePassDocumentMutation,
+  useSaveAnuyogPatraDocumentMutation,
+
+  // Document Comparison hooks
+  useCompareDocumentsMutation,
+
+  // Weight Bridge Integration hooks
+  useFinalizeWeightBridgeEntryMutation,
+
+  // Utility hooks
+  useGetProcessingStatusQuery,
+  useQuickScanMutation,
+  useGetSessionSummaryQuery,
 } from './apiSlice'; 

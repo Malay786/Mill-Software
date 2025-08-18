@@ -7,18 +7,25 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Scan9HourModal } from "./Scan9HourModal";
 import { ScanAnugyaPatraModal } from "./ScanAnugyaPatraModal";
 import { Upload, X } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+import { useToast } from "@/hooks/use-toast-redux";
+import { useAppSelector } from "@/store/hooks";
+import {
+  useScanBillDocumentMutation,
+  useValidateBillDocumentMutation,
+  DocumentUploadRequest,
+  ValidationRequest,
+} from "@/store/api";
 
 interface ScanBillModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onTruckProcessed: (truck: { id?: string; vehicleNumber?: string }) => void;
+  initialData?: Partial<BillData>;
 }
 
 interface BillData {
   supplierName: string;
   receiverName: string;
-  quantity: string;
   bag: string;
   hsnCode: string;
   rate: string;
@@ -31,77 +38,215 @@ interface BillData {
   scannedWeight: string;
 }
 
-export function ScanBillModal({ open, onOpenChange, onTruckProcessed }: ScanBillModalProps) {
+export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialData }: ScanBillModalProps) {
+  const { show } = useToast();
+  const { user: currentUser } = useAppSelector((state) => state.auth);
+  
   const [showNextModal, setShowNextModal] = useState(false);
   const [modalType, setModalType] = useState<"9hour" | "anugya">("9hour");
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [stateError, setStateError] = useState("");
-  const { toast } = useToast();
+  const [isScanning, setIsScanning] = useState(false);
+  const [isValidating, setIsValidating] = useState(false);
+  const [currentSessionId, setCurrentSessionId] = useState<string>("");
+
+  // OCR Processing hooks
+  const [scanBill, { isLoading: isScanningBill }] = useScanBillDocumentMutation();
+  const [validateBill, { isLoading: isValidatingBill }] = useValidateBillDocumentMutation();
 
   const [billData, setBillData] = useState<BillData>({
-    supplierName: "",
-    receiverName: "Agra Rollers",
-    quantity: "",
-    bag: "",
-    hsnCode: "",
-    rate: "",
-    valueOfSupply: "",
-    product: "",
-    vehicleNumber: "",
-    senderGST: "",
-    receiverGST: "09AABCA1234E1Z5",
-    state: "",
-    scannedWeight: ""
+    supplierName: initialData?.supplierName || "",
+    receiverName: initialData?.receiverName || "Agra Rollers",
+    bag: initialData?.bag || "",
+    hsnCode: initialData?.hsnCode || "",
+    rate: initialData?.rate || "",
+    valueOfSupply: initialData?.valueOfSupply || "",
+    product: initialData?.product || "",
+    vehicleNumber: initialData?.vehicleNumber || "",
+    senderGST: initialData?.senderGST || "",
+    receiverGST: initialData?.receiverGST || "09AABCA1234E1Z5",
+    state: initialData?.state || "",
+    scannedWeight: initialData?.scannedWeight || ""
   });
 
-  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
       setUploadedFile(file);
-      // Simulate API extraction
-      setTimeout(() => {
-        setBillData(prev => ({
-          ...prev,
-          supplierName: "Sample Supplier",
-          quantity: "100",
-          bag: "50",
-          rate: "2500",
-          product: "Wheat",
-          vehicleNumber: "UP80AB1234"
-        }));
-        toast({
-          title: "Document Scanned",
-          description: "Data extracted successfully from the bill."
+      setIsScanning(true);
+      
+      try {
+        // Create upload request
+        const uploadRequest: DocumentUploadRequest = {
+          image: file,
+          document_type: 'BILL',
+        };
+
+        const result = await scanBill(uploadRequest).unwrap();
+        console.log("ScanBillModal result", result);
+        console.log("Result success:", result.success);
+        console.log("Result data:", result.data);
+        console.log("Result data type:", typeof result.data);
+        
+        if (result.success && result.data) {
+          // Extract data from OCR result and update form
+          const extractedData = result.data.extracted_data;
+          const sessionId = result.data.session_id;
+          
+          console.log("result: ", result);
+          console.log("Extracted data:", extractedData);
+          console.log("Session ID:", sessionId);
+          console.log("Extracted data type:", typeof extractedData);
+          console.log("Supplier name: ", extractedData?.supplier_name);
+          console.log("vehicle number: ", extractedData?.vehicle_number);
+          console.log("state: ", extractedData?.state);
+          console.log("is_up_vehicle: ", extractedData?.is_up_vehicle);
+          
+          // Store session ID for validation
+          if (sessionId) {
+            setCurrentSessionId(sessionId);
+          }
+          
+          // Determine state based on is_up_vehicle field
+          let autoSelectedState = "";
+          if (extractedData?.is_up_vehicle === true) {
+            autoSelectedState = "UP";
+          } else if (extractedData?.is_up_vehicle === false) {
+            autoSelectedState = "xUP";
+          }
+          
+          console.log("Auto-selected state: ", autoSelectedState);
+          
+          setBillData(prev => ({
+            ...prev,
+            supplierName: extractedData?.supplier_name || "Sample Supplier",
+            scannedWeight: extractedData?.quantity || "", // Use quantity as scanned weight
+            bag: extractedData?.bag_count || "",
+            rate: extractedData?.rate || "",
+            product: extractedData?.product || "",
+            vehicleNumber: extractedData?.vehicle_number || "",
+            hsnCode: extractedData?.hsn_code || "",
+            valueOfSupply: extractedData?.value_of_supply || "",
+            senderGST: extractedData?.sender_gst || "",
+            state: autoSelectedState, // Auto-select state based on is_up_vehicle
+          }));
+          
+          show({
+            title: "Document Scanned",
+            description: "Data extracted successfully from the bill.",
+            variant: 'success',
+          });
+        } else {
+          show({
+            title: "Scan Failed",
+            description: result.message || "Failed to scan document - no data received",
+            variant: 'destructive',
+          });
+        }
+      } catch (error: any) {
+        show({
+          title: "Scan Failed",
+          description: error.data?.error || "Failed to scan document",
+          variant: 'destructive',
         });
-      }, 1500);
+      } finally {
+        setIsScanning(false);
+      }
     }
   };
 
-  const handleValidateAndSave = () => {
+  const handleValidateAndSave = async () => {
     if (!billData.state) {
       setStateError("State is required.");
       return;
     }
     
     setStateError("");
+    setIsValidating(true);
     
-    // Store in localStorage
-    localStorage.setItem('billData', JSON.stringify(billData));
-    
-    // Show next modal based on state
-    if (billData.state === "UP") {
-      setModalType("9hour");
-    } else {
-      setModalType("anugya");
+    try {
+      // Check if we have a session ID
+      if (!currentSessionId) {
+        show({
+          title: "Validation Failed",
+          description: "No active session found. Please scan a document first.",
+          variant: 'destructive',
+        });
+        return;
+      }
+      
+      // First validate the bill data
+      const validationRequest: ValidationRequest = {
+        session_id: currentSessionId,
+        validated_by: currentUser?.user_id || "",
+      };
+
+      console.log("🔍 Sending validation request:", validationRequest);
+
+      const validationResult = await validateBill(validationRequest).unwrap();
+      
+      console.log("🔍 Validation result:", validationResult);
+      
+              if (validationResult.success) {
+          show({
+            title: "Validation Successful",
+            description: validationResult.message || "Bill data validated successfully.",
+            variant: 'success',
+          });
+          
+          // Show next modal based on state
+          if (billData.state === "UP") {
+            setModalType("9hour");
+          } else {
+            setModalType("anugya");
+          }
+          setShowNextModal(true);
+      } else {
+        // Handle validation failure from backend
+        show({
+          title: "Validation Failed",
+          description: validationResult.message || validationResult.error || "Validation failed",
+          variant: 'destructive',
+        });
+      }
+    } catch (error: any) {
+      console.error("🔍 Validation error:", error);
+      
+      let errorMessage = "Failed to validate bill data";
+      
+      // Handle different error response formats from backend
+      if (error?.data?.error) {
+        errorMessage = error.data.error;
+      } else if (error?.data?.message) {
+        errorMessage = error.data.message;
+      } else if (error?.status === 400) {
+        errorMessage = "Bad request - please check your input data";
+      } else if (error?.status === 401) {
+        errorMessage = "Unauthorized - please login again";
+      } else if (error?.status === 403) {
+        errorMessage = "Forbidden - you do not have permission";
+      } else if (error?.status === 404) {
+        errorMessage = "Session or document not found";
+      } else if (error?.status >= 500) {
+        errorMessage = "Server error - please try again later";
+      } else if (error?.message) {
+        errorMessage = error.message;
+      }
+      
+      show({
+        title: "Validation Failed",
+        description: errorMessage,
+        variant: 'destructive',
+      });
+    } finally {
+      setIsValidating(false);
     }
-    setShowNextModal(true);
   };
 
   const handleModalClose = () => {
     setBillData({
       supplierName: "",
       receiverName: "Agra Rollers",
-      quantity: "",
       bag: "",
       hsnCode: "",
       rate: "",
@@ -115,6 +260,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed }: ScanBill
     });
     setUploadedFile(null);
     setStateError("");
+    setCurrentSessionId("");
     onOpenChange(false);
   };
 
@@ -155,6 +301,11 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed }: ScanBill
                       Uploaded: {uploadedFile.name}
                     </p>
                   )}
+                  {isScanning && (
+                    <p className="mt-2 text-sm text-blue-600">
+                      Scanning document...
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
@@ -183,14 +334,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed }: ScanBill
                 />
               </div>
 
-              <div>
-                <Label htmlFor="quantity">Quantity</Label>
-                <Input
-                  id="quantity"
-                  value={billData.quantity}
-                  onChange={(e) => setBillData(prev => ({...prev, quantity: e.target.value}))}
-                />
-              </div>
+
 
               <div>
                 <Label htmlFor="bag">Bag</Label>
@@ -303,9 +447,17 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed }: ScanBill
               </div>
             </div>
 
-            <div className="flex justify-end">
-              <Button onClick={handleValidateAndSave}>
-                Validate and Save
+            <div className="flex justify-between items-center">
+              {currentSessionId && (
+                <div className="text-sm text-muted-foreground">
+                  Session: {currentSessionId.slice(0, 8)}...
+                </div>
+              )}
+              <Button 
+                onClick={handleValidateAndSave}
+                disabled={isValidating || !currentSessionId}
+              >
+                {isValidating ? 'Validating...' : 'Validate and Continue'}
               </Button>
             </div>
           </div>
@@ -318,6 +470,12 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed }: ScanBill
           onOpenChange={setShowNextModal}
           onComplete={handleNextModalComplete}
           onTruckProcessed={onTruckProcessed}
+          initialData={{
+            supplierName: billData.supplierName,
+            rate: billData.rate,
+            vehicleNumber: billData.vehicleNumber,
+            product: billData.product
+          }}
         />
       )}
 

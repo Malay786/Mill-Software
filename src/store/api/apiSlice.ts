@@ -5,6 +5,7 @@ import { buildUserEndpoints } from './userApi';
 import { buildSupplierEndpoints } from './supplierApi';
 import { buildProductEndpoints } from './productApi';
 import { buildOrderItemEndpoints, buildPurchaseOrderEndpoints } from './orderApi';
+import { buildOCREndpoints } from './ocrApi';
 import {
   LoginRequest,
   LoginResponse,
@@ -35,7 +36,7 @@ import {
 export const apiSlice = createApi({
   reducerPath: 'api',
   baseQuery: baseQueryWithReauth,
-  tagTypes: ['User', 'Supplier', 'Product', 'OrderItem', 'PurchaseOrder'],
+  tagTypes: ['User', 'Supplier', 'Product', 'OrderItem', 'PurchaseOrder', 'OCRSession'],
   endpoints: (builder) => ({
     // Authentication endpoints
     ...buildAuthEndpoints(builder),
@@ -54,6 +55,9 @@ export const apiSlice = createApi({
 
     // Purchase Order management endpoints
     ...buildPurchaseOrderEndpoints(builder),
+
+    // OCR Processing endpoints
+    ...buildOCREndpoints(builder),
   }),
 });
 
@@ -99,4 +103,39 @@ export const {
   useGetPurchaseOrderQuery,
   useUpdatePurchaseOrderMutation,
   useDeletePurchaseOrderMutation,
+
+  // OCR Session Management hooks
+  useCreateOCRSessionMutation,
+  useGetOCRSessionsQuery,
+  useGetOCRSessionDetailsQuery,
+  useDiscardOCRSessionMutation,
+
+  // Document Scanning hooks
+  useScanBillDocumentMutation,
+  useScanNineHourDocumentMutation,
+  useScanGatePassDocumentMutation,
+  useScanAnuyogPatraDocumentMutation,
+
+  // Document Validation hooks
+  useValidateBillDocumentMutation,
+  useValidateNineHourDocumentMutation,
+  useValidateGatePassDocumentMutation,
+  useValidateAnuyogPatraDocumentMutation,
+
+  // Document Saving hooks
+  useSaveBillDocumentMutation,
+  useSaveNineHourDocumentMutation,
+  useSaveGatePassDocumentMutation,
+  useSaveAnuyogPatraDocumentMutation,
+
+  // Document Comparison hooks
+  useCompareDocumentsMutation,
+
+  // Weight Bridge Integration hooks
+  useFinalizeWeightBridgeEntryMutation,
+
+  // Utility hooks
+  useGetProcessingStatusQuery,
+  useQuickScanMutation,
+  useGetSessionSummaryQuery,
 } = apiSlice; 
