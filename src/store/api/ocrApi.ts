@@ -140,11 +140,18 @@ export const buildOCREndpoints = (builder: EndpointBuilder<any, any, any>) => ({
   }),
 
   // Validate 9-Hour Document
-  validateNineHourDocument: builder.mutation<{ success: boolean; data: any }, ValidationRequest>({
+  validateNineHourDocument: builder.mutation<{ success: boolean; data: any }, ValidationRequest & { validation_data?: Record<string, any> }>({
     query: (validationData) => {
       const formData = new FormData();
       formData.append('session_id', validationData.session_id);
       formData.append('validated_by', validationData.validated_by);
+      
+      // Add validation data with bracket notation if provided
+      if (validationData.validation_data) {
+        Object.entries(validationData.validation_data).forEach(([key, value]) => {
+          formData.append(`validation_data[${key}]`, String(value));
+        });
+      }
       
       return {
         url: '/ocr/validate/nine-hour/',
@@ -156,11 +163,18 @@ export const buildOCREndpoints = (builder: EndpointBuilder<any, any, any>) => ({
   }),
 
   // Validate Gate Pass Document
-  validateGatePassDocument: builder.mutation<{ success: boolean; data: any }, ValidationRequest>({
+  validateGatePassDocument: builder.mutation<{ success: boolean; data: any }, ValidationRequest & { validation_data?: Record<string, any> }>({
     query: (validationData) => {
       const formData = new FormData();
       formData.append('session_id', validationData.session_id);
       formData.append('validated_by', validationData.validated_by);
+      
+      // Add validation data with bracket notation if provided
+      if (validationData.validation_data) {
+        Object.entries(validationData.validation_data).forEach(([key, value]) => {
+          formData.append(`validation_data[${key}]`, String(value));
+        });
+      }
       
       return {
         url: '/ocr/validate/gate-pass/',
@@ -172,11 +186,18 @@ export const buildOCREndpoints = (builder: EndpointBuilder<any, any, any>) => ({
   }),
 
   // Validate Anuyog Patra Document
-  validateAnuyogPatraDocument: builder.mutation<{ success: boolean; data: any }, ValidationRequest>({
+  validateAnuyogPatraDocument: builder.mutation<{ success: boolean; data: any }, ValidationRequest & { validation_data?: Record<string, any> }>({
     query: (validationData) => {
       const formData = new FormData();
       formData.append('session_id', validationData.session_id);
       formData.append('validated_by', validationData.validated_by);
+      
+      // Add validation data with bracket notation if provided
+      if (validationData.validation_data) {
+        Object.entries(validationData.validation_data).forEach(([key, value]) => {
+          formData.append(`validation_data[${key}]`, String(value));
+        });
+      }
       
       return {
         url: '/ocr/validate/anuyog-patra/',
@@ -206,11 +227,23 @@ export const buildOCREndpoints = (builder: EndpointBuilder<any, any, any>) => ({
   }),
 
   // Save 9-Hour Document
-  saveNineHourDocument: builder.mutation<{ success: boolean; data: any }, ValidationRequest>({
+  saveNineHourDocument: builder.mutation<{ success: boolean; data: any }, ValidationRequest & { extracted_data?: Record<string, any>; confidence_score?: number }>({
     query: (saveData) => {
       const formData = new FormData();
       formData.append('session_id', saveData.session_id);
       formData.append('validated_by', saveData.validated_by);
+      
+      // Add extracted data with bracket notation if provided
+      if (saveData.extracted_data) {
+        Object.entries(saveData.extracted_data).forEach(([key, value]) => {
+          formData.append(`extracted_data[${key}]`, String(value));
+        });
+      }
+      
+      // Add confidence score if provided
+      if (saveData.confidence_score !== undefined) {
+        formData.append('confidence_score', String(saveData.confidence_score));
+      }
       
       return {
         url: '/ocr/save/nine-hour/',
@@ -222,11 +255,23 @@ export const buildOCREndpoints = (builder: EndpointBuilder<any, any, any>) => ({
   }),
 
   // Save Gate Pass Document
-  saveGatePassDocument: builder.mutation<{ success: boolean; data: any }, ValidationRequest>({
+  saveGatePassDocument: builder.mutation<{ success: boolean; data: any }, ValidationRequest & { extracted_data?: Record<string, any>; confidence_score?: number }>({
     query: (saveData) => {
       const formData = new FormData();
       formData.append('session_id', saveData.session_id);
       formData.append('validated_by', saveData.validated_by);
+      
+      // Add extracted data with bracket notation if provided
+      if (saveData.extracted_data) {
+        Object.entries(saveData.extracted_data).forEach(([key, value]) => {
+          formData.append(`extracted_data[${key}]`, String(value));
+        });
+      }
+      
+      // Add confidence score if provided
+      if (saveData.confidence_score !== undefined) {
+        formData.append('confidence_score', String(saveData.confidence_score));
+      }
       
       return {
         url: '/ocr/save/gate-pass/',
@@ -238,11 +283,23 @@ export const buildOCREndpoints = (builder: EndpointBuilder<any, any, any>) => ({
   }),
 
   // Save Anuyog Patra Document
-  saveAnuyogPatraDocument: builder.mutation<{ success: boolean; data: any }, ValidationRequest>({
+  saveAnuyogPatraDocument: builder.mutation<{ success: boolean; data: any }, ValidationRequest & { extracted_data?: Record<string, any>; confidence_score?: number }>({
     query: (saveData) => {
       const formData = new FormData();
       formData.append('session_id', saveData.session_id);
       formData.append('validated_by', saveData.validated_by);
+      
+      // Add extracted data with bracket notation if provided
+      if (saveData.extracted_data) {
+        Object.entries(saveData.extracted_data).forEach(([key, value]) => {
+          formData.append(`extracted_data[${key}]`, String(value));
+        });
+      }
+      
+      // Add confidence score if provided
+      if (saveData.confidence_score !== undefined) {
+        formData.append('confidence_score', String(saveData.confidence_score));
+      }
       
       return {
         url: '/ocr/save/anuyog-patra/',

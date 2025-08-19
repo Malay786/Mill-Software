@@ -6,13 +6,22 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { WeightBridgeComparisonModal } from "./WeightBridgeComparisonModal";
 import { Upload, X } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+import { useToast } from "@/hooks/use-toast-redux";
+import { useAppSelector } from "@/store/hooks";
+import {
+  useScanGatePassDocumentMutation,
+  useValidateGatePassDocumentMutation,
+  useSaveGatePassDocumentMutation,
+  DocumentUploadRequest,
+  ValidationRequest,
+} from "@/store/api";
 
 interface ScanGatePassModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onComplete: () => void;
   onTruckProcessed: (truck: { id?: string; vehicleNumber?: string }) => void;
+  sessionId?: string; // Add sessionId prop
 }
 
 interface GatePassData {
@@ -26,10 +35,21 @@ interface GatePassData {
   bag: string;
 }
 
-export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProcessed }: ScanGatePassModalProps) {
+export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProcessed, sessionId }: ScanGatePassModalProps) {
+  const { show } = useToast();
+  const { user: currentUser } = useAppSelector((state) => state.auth);
+  
   const [showWeightBridgeModal, setShowWeightBridgeModal] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
-  const { toast } = useToast();
+  const [isScanning, setIsScanning] = useState(false);
+  const [isValidating, setIsValidating] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [currentSessionId, setCurrentSessionId] = useState<string>(sessionId || "");
+
+  // OCR Processing hooks
+  const [scanGatePass, { isLoading: isScanningGatePass }] = useScanGatePassDocumentMutation();
+  const [validateGatePass, { isLoading: isValidatingGatePass }] = useValidateGatePassDocumentMutation();
+  const [saveGatePass, { isLoading: isSavingGatePass }] = useSaveGatePassDocumentMutation();
 
   const [gatePassData, setGatePassData] = useState<GatePassData>({
     supplierName: "",
@@ -42,37 +62,137 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
     bag: ""
   });
 
-  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
       setUploadedFile(file);
-      // Simulate API extraction
-      setTimeout(() => {
-        setGatePassData(prev => ({
-          ...prev,
-          supplierName: "Sample Supplier",
-          rate: "2500",
-          totalAmount: "250000",
-          product: "Wheat",
-          vehicleNumber: "UP80AB1234",
-          weight: "100000",
-          bag: "50"
-        }));
-        toast({
-          title: "Gate Pass Scanned",
-          description: "Data extracted successfully."
+      setIsScanning(true);
+      
+      try {
+        // Create upload request
+        const uploadRequest: DocumentUploadRequest = {
+          image: file,
+          document_type: 'GATE_PASS',
+          session_id: currentSessionId, // Use current session ID if available
+        };
+
+        const result = await scanGatePass(uploadRequest).unwrap();
+        
+        if (result.success) {
+          // Extract data from OCR result and update form
+          const extractedData = result.data.extracted_data;
+          const sessionId = result.data.session_id;
+          
+          // Store session ID for validation
+          if (sessionId) {
+            setCurrentSessionId(sessionId);
+          }
+          
+          setGatePassData(prev => ({
+            ...prev,
+            supplierName: extractedData?.supplier_name || "Sample Supplier",
+            rate: extractedData?.rate || "2500",
+            totalAmount: extractedData?.total_amount || "250000",
+            product: extractedData?.product_name || "Wheat",
+            vehicleNumber: extractedData?.vehicle_number || "UP80AB1234",
+            weight: extractedData?.weight || "100000",
+            bag: extractedData?.bag_count || "50"
+          }));
+          
+          show({
+            title: "Gate Pass Document Scanned",
+            description: "Data extracted successfully.",
+            variant: 'success',
+          });
+        }
+      } catch (error: any) {
+        show({
+          title: "Scan Failed",
+          description: error.data?.error || "Failed to scan document",
+          variant: 'destructive',
         });
-      }, 1500);
+      } finally {
+        setIsScanning(false);
+      }
     }
   };
 
-  const handleValidateAndSave = () => {
-    // Store gate pass data in localStorage
-    const existingData = JSON.parse(localStorage.getItem('billData') || '{}');
-    localStorage.setItem('billData', JSON.stringify({...existingData, ...gatePassData}));
+  const handleValidateAndSave = async () => {
+    if (!currentSessionId) {
+      show({
+        title: "Session Error",
+        description: "No session ID available. Please scan a document first.",
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    if (!uploadedFile) {
+      show({
+        title: "Document Required",
+        description: "Please upload and scan a gate pass document first before validation.",
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setIsValidating(true);
     
-    // Show Weight Bridge Comparison modal
-    setShowWeightBridgeModal(true);
+    try {
+      // First validate the gate pass data
+      const validationResult = await validateGatePass({
+        session_id: currentSessionId,
+        validated_by: currentUser?.user_id || "",
+        validation_data: {
+          supplier_name: gatePassData.supplierName,
+          receiver_name: gatePassData.receiverName,
+          rate: gatePassData.rate,
+          total_amount: gatePassData.totalAmount,
+          weight: gatePassData.weight,
+          product_name: gatePassData.product
+        }
+      } as any).unwrap();
+      
+      if (validationResult.success) {
+        // Save the validated gate pass data
+        const saveResult = await saveGatePass({
+          session_id: currentSessionId,
+          validated_by: currentUser?.user_id || "",
+          extracted_data: {
+            supplier_name: gatePassData.supplierName,
+            receiver_name: gatePassData.receiverName,
+            rate: gatePassData.rate,
+            total_amount: gatePassData.totalAmount,
+            weight: gatePassData.weight,
+            product_name: gatePassData.product
+          },
+          confidence_score: 88.5
+        } as any).unwrap();
+        
+        if (saveResult.success) {
+          // Store in localStorage for backward compatibility
+          const existingData = JSON.parse(localStorage.getItem('billData') || '{}');
+          localStorage.setItem('billData', JSON.stringify({...existingData, ...gatePassData}));
+          
+          show({
+            title: "Validation Successful",
+            description: "Gate Pass data validated and saved successfully.",
+            variant: 'success',
+          });
+          
+          // Show Weight Bridge Comparison modal
+          setShowWeightBridgeModal(true);
+        }
+      }
+    } catch (error: any) {
+      show({
+        title: "Validation Failed",
+        description: error.data?.error || "Failed to validate gate pass data",
+        variant: 'destructive',
+      });
+    } finally {
+      setIsValidating(false);
+    }
   };
 
   const handleWeightBridgeComplete = () => {
@@ -110,6 +230,11 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
                   {uploadedFile && (
                     <p className="mt-2 text-sm text-muted-foreground">
                       Uploaded: {uploadedFile.name}
+                    </p>
+                  )}
+                  {isScanning && (
+                    <p className="mt-2 text-sm text-blue-600">
+                      Scanning document...
                     </p>
                   )}
                 </div>
@@ -200,8 +325,11 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
             </div>
 
             <div className="flex justify-end">
-              <Button onClick={handleValidateAndSave}>
-                Validate and Save
+              <Button 
+                onClick={handleValidateAndSave}
+                disabled={isValidating || isSaving || !currentSessionId || !uploadedFile}
+              >
+                {isValidating ? 'Validating...' : isSaving ? 'Saving...' : 'Validate and Save'}
               </Button>
             </div>
           </div>
@@ -214,6 +342,7 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
           onOpenChange={setShowWeightBridgeModal}
           onComplete={handleWeightBridgeComplete}
           onTruckProcessed={onTruckProcessed}
+          sessionId={currentSessionId}
         />
       )}
     </>

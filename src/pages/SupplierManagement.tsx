@@ -182,6 +182,37 @@ export default function SupplierManagement() {
   const handleUpdateSupplier = async () => {
     if (!selectedSupplier) return;
     
+    // Check if any changes were made
+    const hasChanges = 
+      formData.name !== selectedSupplier.name ||
+      formData.license_no !== selectedSupplier.license_no ||
+      formData.gst_no !== selectedSupplier.gst_no ||
+      formData.mandi_samiti_name !== selectedSupplier.mandi_samiti_name ||
+      formData.address !== selectedSupplier.address ||
+      formData.phone !== selectedSupplier.phone;
+    
+    console.log('🏭 SupplierManagement - Update supplier change detection:');
+    console.log('🏭 SupplierManagement - Original data:', selectedSupplier);
+    console.log('🏭 SupplierManagement - Form data:', formData);
+    console.log('🏭 SupplierManagement - Has changes:', hasChanges);
+    
+    // If no changes, show success message without making API call
+    if (!hasChanges) {
+      console.log('🏭 SupplierManagement - No changes detected, skipping API call');
+      show({
+        title: 'Success',
+        description: 'Supplier updated successfully!',
+        variant: 'success',
+      });
+      
+      dispatch(setSelectedSupplier(null));
+      dispatch(setUpdateModalOpen(false));
+      resetForm();
+      return;
+    }
+    
+    // If changes were made, proceed with API call
+    console.log('🏭 SupplierManagement - Changes detected, making API call');
     try {
       const result = await updateSupplier({ 
         id: selectedSupplier.supplier_id, 
@@ -191,7 +222,7 @@ export default function SupplierManagement() {
       if (result.success) {
         show({
           title: 'Success',
-          description: 'Supplier updated successfully!',
+          description: result.message || 'Supplier updated successfully!',
           variant: 'success',
         });
         
@@ -200,9 +231,27 @@ export default function SupplierManagement() {
         resetForm();
       }
     } catch (error: any) {
+      console.error('🏭 SupplierManagement - Update supplier error:', error);
+      console.error('🏭 SupplierManagement - Error type:', typeof error);
+      console.error('🏭 SupplierManagement - Error keys:', Object.keys(error || {}));
+      console.error('🏭 SupplierManagement - Error data:', error?.data);
+      console.error('🏭 SupplierManagement - Error status:', error?.status);
+      console.error('🏭 SupplierManagement - Error message:', error?.message);
+      
+      // Handle standard error format: { success: false, error: { message: "...", details: {...} } }
+      let errorMessage = 'Failed to update supplier';
+      
+      if (error?.data?.error?.message) {
+        errorMessage = error.data.error.message;
+      } else if (error?.data?.message) {
+        errorMessage = error.data.message;
+      } else if (error?.message) {
+        errorMessage = error.message;
+      }
+      
       show({
         title: 'Error',
-        description: error?.data?.message || 'Failed to update supplier',
+        description: errorMessage,
         variant: 'destructive',
       });
     }
@@ -215,10 +264,24 @@ export default function SupplierManagement() {
     try {
       const result = await deleteSupplier(selectedSupplier.supplier_id).unwrap();
       
-      if (result.success) {
+      // Handle 204 No Content response (no response body)
+      if (result === null || result === undefined) {
         show({
           title: 'Success',
-          description: 'Supplier deleted successfully!',
+          description: `Supplier "${selectedSupplier.name}" deleted successfully!`,
+          variant: 'success',
+        });
+        
+        dispatch(setSelectedSupplier(null));
+        dispatch(setDeleteModalOpen(false));
+        return;
+      }
+      
+      // Handle response with body
+      if (result && result.success) {
+        show({
+          title: 'Success',
+          description: result.message || `Supplier "${selectedSupplier.name}" deleted successfully!`,
           variant: 'success',
         });
         
@@ -226,9 +289,27 @@ export default function SupplierManagement() {
         dispatch(setDeleteModalOpen(false));
       }
     } catch (error: any) {
+      console.error('🏭 SupplierManagement - Delete supplier error:', error);
+      console.error('🏭 SupplierManagement - Error type:', typeof error);
+      console.error('🏭 SupplierManagement - Error keys:', Object.keys(error || {}));
+      console.error('🏭 SupplierManagement - Error data:', error?.data);
+      console.error('🏭 SupplierManagement - Error status:', error?.status);
+      console.error('🏭 SupplierManagement - Error message:', error?.message);
+      
+      // Handle standard error format: { success: false, error: { message: "...", details: {...} } }
+      let errorMessage = 'Failed to delete supplier';
+      
+      if (error?.data?.error?.message) {
+        errorMessage = error.data.error.message;
+      } else if (error?.data?.message) {
+        errorMessage = error.data.message;
+      } else if (error?.message) {
+        errorMessage = error.message;
+      }
+      
       show({
         title: 'Error',
-        description: error?.data?.message || 'Failed to delete supplier',
+        description: errorMessage,
         variant: 'destructive',
       });
     }

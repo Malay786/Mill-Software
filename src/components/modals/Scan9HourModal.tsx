@@ -22,6 +22,7 @@ interface Scan9HourModalProps {
   onComplete: () => void;
   onTruckProcessed: (truck: { id?: string; vehicleNumber?: string }) => void;
   initialData?: Partial<NineHourData>;
+  sessionId?: string; // Add sessionId prop
 }
 
 interface NineHourData {
@@ -34,7 +35,7 @@ interface NineHourData {
   weight: string;
 }
 
-export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcessed, initialData }: Scan9HourModalProps) {
+export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcessed, initialData, sessionId }: Scan9HourModalProps) {
   const { show } = useToast();
   const { user: currentUser } = useAppSelector((state) => state.auth);
   
@@ -43,6 +44,7 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
   const [isScanning, setIsScanning] = useState(false);
   const [isValidating, setIsValidating] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [currentSessionId, setCurrentSessionId] = useState<string>(sessionId || "");
 
   // OCR Processing hooks
   const [scanNineHour, { isLoading: isScanningNineHour }] = useScanNineHourDocumentMutation();
@@ -70,20 +72,28 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
         const uploadRequest: DocumentUploadRequest = {
           image: file,
           document_type: 'NINE_HOUR',
+          session_id: currentSessionId, // Use current session ID if available
         };
 
         const result = await scanNineHour(uploadRequest).unwrap();
         
         if (result.success) {
           // Extract data from OCR result and update form
-          const extractedData = result.data;
+          const extractedData = result.data.extracted_data;
+          const sessionId = result.data.session_id;
+          
+          // Store session ID for validation
+          if (sessionId) {
+            setCurrentSessionId(sessionId);
+          }
+          
           setNineHourData(prev => ({
             ...prev,
-            supplierName: extractedData.supplier_name || "Sample Supplier",
-            rate: extractedData.rate || "2500",
-            totalAmount: extractedData.total_amount || "250000",
-            weight: extractedData.weight || "100000",
-            senderMandiLicense: extractedData.sender_mandi_license || "ML123456",
+            supplierName: extractedData?.supplier_name || "Sample Supplier",
+            rate: extractedData?.rate || "2500",
+            totalAmount: extractedData?.total_amount || "250000",
+            weight: extractedData?.weight || "100000",
+            senderMandiLicense: extractedData?.sender_mandi_license || "ML123456",
           }));
           
           show({
@@ -105,25 +115,54 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
   };
 
   const handleValidateAndSave = async () => {
+    if (!currentSessionId) {
+      show({
+        title: "Session Error",
+        description: "No session ID available. Please scan a document first.",
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    if (!uploadedFile) {
+      show({
+        title: "Document Required",
+        description: "Please upload and scan a 9-hour document first before validation.",
+        variant: 'destructive',
+      });
+      return;
+    }
+
     setIsValidating(true);
     
     try {
       // First validate the 9-hour data
-      const validationRequest: ValidationRequest = {
-        session_id: "current-session-id", // This should come from the parent component
+      const validationResult = await validateNineHour({
+        session_id: currentSessionId,
         validated_by: currentUser?.user_id || "",
-      };
-
-      const validationResult = await validateNineHour(validationRequest).unwrap();
+        validation_data: {
+          supplier_name: nineHourData.supplierName,
+          receiver_name: nineHourData.receiverName,
+          rate: nineHourData.rate,
+          total_amount: nineHourData.totalAmount,
+          weight: nineHourData.weight
+        }
+      }).unwrap();
       
       if (validationResult.success) {
         // Save the validated 9-hour data
-        const saveRequest: ValidationRequest = {
-          session_id: "current-session-id", // This should come from the parent component
+        const saveResult = await saveNineHour({
+          session_id: currentSessionId,
           validated_by: currentUser?.user_id || "",
-        };
-
-        const saveResult = await saveNineHour(saveRequest).unwrap();
+          extracted_data: {
+            supplier_name: nineHourData.supplierName,
+            receiver_name: nineHourData.receiverName,
+            rate: nineHourData.rate,
+            total_amount: nineHourData.totalAmount,
+            weight: nineHourData.weight
+          },
+          confidence_score: 92.0
+        }).unwrap();
         
         if (saveResult.success) {
           // Store in localStorage for backward compatibility
@@ -275,7 +314,7 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
             <div className="flex justify-end">
               <Button 
                 onClick={handleValidateAndSave}
-                disabled={isValidating || isSaving}
+                disabled={isValidating || isSaving || !currentSessionId || !uploadedFile}
               >
                 {isValidating ? 'Validating...' : isSaving ? 'Saving...' : 'Validate and Save'}
               </Button>
@@ -290,6 +329,7 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
           onOpenChange={setShowGatePassModal}
           onComplete={handleGatePassComplete}
           onTruckProcessed={onTruckProcessed}
+          sessionId={currentSessionId}
         />
       )}
     </>

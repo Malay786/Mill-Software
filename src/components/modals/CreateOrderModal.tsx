@@ -37,8 +37,12 @@ export function CreateOrderModal({ open, onOpenChange, onOrderCreated }: CreateO
 
   // RTK Query hooks
   const [createPurchaseOrder, { isLoading: isCreating }] = useCreatePurchaseOrderMutation();
-  const { data: suppliersData } = useGetSuppliersDropdownQuery();
-  const { data: productsData } = useGetProductsDropdownQuery();
+  const { data: suppliersData } = useGetSuppliersDropdownQuery(undefined, {
+    skip: !open
+  });
+  const { data: productsData } = useGetProductsDropdownQuery(undefined, {
+    skip: !open
+  });
 
   const suppliers = suppliersData?.data || [];
   const availableProducts = productsData?.data || [];

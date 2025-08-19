@@ -470,11 +470,10 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
           onOpenChange={setShowNextModal}
           onComplete={handleNextModalComplete}
           onTruckProcessed={onTruckProcessed}
+          sessionId={currentSessionId}
           initialData={{
             supplierName: billData.supplierName,
-            rate: billData.rate,
-            vehicleNumber: billData.vehicleNumber,
-            product: billData.product
+            rate: billData.rate
           }}
         />
       )}
