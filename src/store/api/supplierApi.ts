@@ -3,7 +3,8 @@ import {
   CreateSupplierRequest, 
   ApiResponse,
   PaginationParams,
-  SearchParams 
+  SearchParams,
+  SupplierGSTResponse
 } from './types';
 import { EndpointBuilder } from '@reduxjs/toolkit/query';
 
@@ -57,6 +58,11 @@ export const buildSupplierEndpoints = (builder: EndpointBuilder<any, any, any>) 
 
   getSuppliersDropdown: builder.query<ApiResponse<{ supplier_id: string; name: string }[]>, void>({
     query: () => '/suppliers/dropdown/',
+    providesTags: ['Supplier'],
+  }),
+
+  getSupplierByGST: builder.query<ApiResponse<SupplierGSTResponse>, string>({
+    query: (gstNo) => `/suppliers/gst-name/?gst_no=${encodeURIComponent(gstNo)}`,
     providesTags: ['Supplier'],
   }),
 }); 

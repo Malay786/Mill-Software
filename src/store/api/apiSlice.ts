@@ -79,6 +79,7 @@ export const {
   useDeleteSupplierMutation,
   useSearchSuppliersQuery,
   useGetSuppliersDropdownQuery,
+  useGetSupplierByGSTQuery,
   
   // Product management hooks
   useGetProductsQuery,

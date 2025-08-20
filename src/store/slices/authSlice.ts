@@ -53,12 +53,12 @@ const validateStoredUser = (): { user: User | null; isAuthenticated: boolean } =
       
       // Token is valid, create basic user object
       const basicUser: User = {
-        user_id: 'current-user',
+        user_id: tokenPayload.user_id || 'current-user',
         name: tokenPayload.name || tokenPayload.username || tokenPayload.email?.split('@')[0] || 'User',
         email: tokenPayload.email || '',
         phone: '',
         role: tokenPayload.role || tokenPayload.user_role || 'USER',
-        is_active: true,
+        is_active: tokenPayload.is_active !== undefined ? tokenPayload.is_active : true,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       };

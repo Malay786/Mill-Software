@@ -6,11 +6,12 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { X, Plus, Trash2, CalendarIcon } from "lucide-react";
+import { X, Plus, Trash2, CalendarIcon, Search } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast-redux";
-import { useCreatePurchaseOrderMutation, useGetSuppliersDropdownQuery, useGetProductsDropdownQuery } from "@/store/api";
+import { useCreatePurchaseOrderMutation, useGetSuppliersQuery, useGetProductsDropdownQuery } from "@/store/api";
+import { useGetSupplierByGSTQuery } from "@/store/api/apiSlice";
 
 interface CreateOrderModalProps {
   open: boolean;
@@ -21,34 +22,73 @@ interface CreateOrderModalProps {
 interface ProductData {
   productName: string;
   quantity: string;
-  pricePerTonne: string;
-  qualityGrade: string;
+  pricePerQuintal: string;
 }
 
 export function CreateOrderModal({ open, onOpenChange, onOrderCreated }: CreateOrderModalProps) {
-  const [selectedSupplier, setSelectedSupplier] = useState("");
-  const [poNumber, setPoNumber] = useState("");
+  const [gstNumber, setGstNumber] = useState("");
+  const [supplierName, setSupplierName] = useState("");
   const [poDate, setPoDate] = useState<Date>(new Date());
   const [deliveryDate, setDeliveryDate] = useState<Date>();
   const [products, setProducts] = useState<ProductData[]>([
-    { productName: "", quantity: "", pricePerTonne: "", qualityGrade: "" }
+    { productName: "", quantity: "", pricePerQuintal: "" }
   ]);
   const { show } = useToast();
 
   // RTK Query hooks
   const [createPurchaseOrder, { isLoading: isCreating }] = useCreatePurchaseOrderMutation();
-  const { data: suppliersData } = useGetSuppliersDropdownQuery(undefined, {
-    skip: !open
+  const { data: suppliersSearchData } = useGetSuppliersQuery({ page: 1, search: gstNumber }, {
+    skip: !open || !gstNumber?.trim()
   });
   const { data: productsData } = useGetProductsDropdownQuery(undefined, {
     skip: !open
   });
+  const { data: supplierByGstData, refetch: refetchSupplierByGST, isLoading: isLoadingSupplier } = useGetSupplierByGSTQuery(gstNumber, {
+    skip: !open || !gstNumber?.trim()
+  });
 
-  const suppliers = suppliersData?.data || [];
   const availableProducts = productsData?.data || [];
 
+  const handleGetSupplierByGST = async () => {
+    if (!gstNumber?.trim()) {
+      show({
+        title: "Validation Error",
+        description: "Please enter a GST number first.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    try {
+      const result = await refetchSupplierByGST();
+      console.log("result", result);
+      if (result.data?.success && result.data.data) {
+        setSupplierName(result.data.data.name);
+        show({
+          title: "Success",
+          description: `Supplier found: ${result.data.data.name}`,
+          variant: "success"
+        });
+      } else {
+        setSupplierName("");
+        show({
+          title: "Not Found",
+          description: `No supplier found with GST: ${gstNumber}`,
+          variant: "destructive"
+        });
+      }
+    } catch (error) {
+      setSupplierName("");
+      show({
+        title: "Error",
+        description: "Failed to fetch supplier information.",
+        variant: "destructive"
+      });
+    }
+  };
+
   const addProduct = () => {
-    setProducts([...products, { productName: "", quantity: "", pricePerTonne: "", qualityGrade: "" }]);
+    setProducts([...products, { productName: "", quantity: "", pricePerQuintal: "" }]);
   };
 
   const removeProduct = (index: number) => {
@@ -70,7 +110,7 @@ export function CreateOrderModal({ open, onOpenChange, onOrderCreated }: CreateO
 
     const totalValue = products.reduce((sum, product) => {
       const quantity = parseFloat(product.quantity) || 0;
-      const price = parseFloat(product.pricePerTonne) || 0;
+      const price = parseFloat(product.pricePerQuintal) || 0;
       return sum + (quantity * price);
     }, 0);
 
@@ -78,23 +118,52 @@ export function CreateOrderModal({ open, onOpenChange, onOrderCreated }: CreateO
   };
 
   const handleCreateOrder = async () => {
-    if (!selectedSupplier || !poNumber || !deliveryDate || products.some(p => !p.productName || !p.quantity || !p.pricePerTonne)) {
+    if (!gstNumber || !supplierName || products.some(p => !p.productName || !p.quantity || !p.pricePerQuintal)) {
       show({
         title: "Validation Error",
-        description: "Please fill in all required fields.",
+        description: "Please fill in all required fields including supplier information.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    // Validate delivery date if provided
+    if (deliveryDate && deliveryDate < poDate) {
+      show({
+        title: "Validation Error",
+        description: "Delivery date cannot be before PO date.",
         variant: "destructive"
       });
       return;
     }
 
     try {
+      // Use supplier data from GST query if available
+      let matchingSupplier: any = null;
+      if (supplierByGstData?.success && supplierByGstData.data) {
+        matchingSupplier = supplierByGstData.data;
+      } else {
+        // Fallback to searching through suppliers list
+        const suppliersList = suppliersSearchData?.data?.results || [];
+        matchingSupplier = suppliersList.find((s: any) => (s.gst_no || '').trim().toUpperCase() === gstNumber.trim().toUpperCase());
+      }
+      
+      if (!matchingSupplier) {
+        show({
+          title: "Supplier Not Found",
+          description: `No supplier found with GST: ${gstNumber}`,
+          variant: "destructive"
+        });
+        return;
+      }
+
       // Prepare order items for the purchase order
       const orderItems = products
-        .filter(product => product.productName && product.quantity && product.pricePerTonne)
+        .filter(product => product.productName && product.quantity && product.pricePerQuintal)
         .map(product => ({
           product: product.productName, // This should be a product ID
           quantity: parseFloat(product.quantity),
-          rate: parseFloat(product.pricePerTonne)
+          rate: parseFloat(product.pricePerQuintal)
         }));
 
       if (orderItems.length === 0) {
@@ -107,19 +176,17 @@ export function CreateOrderModal({ open, onOpenChange, onOrderCreated }: CreateO
       }
 
       const purchaseOrderData = {
-        po_no: poNumber,
-        supplier: selectedSupplier,
+        supplier: matchingSupplier.supplier_id,
         po_date: poDate.toISOString().split('T')[0], // Format as YYYY-MM-DD
-        delivery_date: deliveryDate.toISOString().split('T')[0], // Format as YYYY-MM-DD
+        ...(deliveryDate && { delivery_date: deliveryDate.toISOString().split('T')[0] }), // Only include if provided
         order_items: orderItems
       };
 
       console.log('📋 CreateOrderModal - Creating purchase order:', purchaseOrderData);
-      console.log('📋 CreateOrderModal - Selected supplier:', selectedSupplier);
-      console.log('📋 CreateOrderModal - Available suppliers:', suppliers);
+      console.log('📋 CreateOrderModal - GST entered:', gstNumber);
       console.log('📋 CreateOrderModal - Available products:', availableProducts);
       
-      await createPurchaseOrder(purchaseOrderData).unwrap();
+      const response = await createPurchaseOrder(purchaseOrderData).unwrap();
 
       show({
         title: "Success",
@@ -127,40 +194,41 @@ export function CreateOrderModal({ open, onOpenChange, onOrderCreated }: CreateO
         variant: "success"
       });
 
-      onOrderCreated({ po_id: '', po_no: poNumber, supplier: selectedSupplier }); // Trigger refresh
+      // Use API response to notify parent
+      const created = (response as any)?.data;
+      onOrderCreated({ po_id: created?.po_id || '', po_no: created?.po_no || '', supplier: created?.supplier || matchingSupplier.supplier_id });
       
       // Reset form
-      setSelectedSupplier("");
-      setPoNumber("");
+      setGstNumber("");
+      setSupplierName("");
       setPoDate(new Date());
       setDeliveryDate(undefined);
-      setProducts([{ productName: "", quantity: "", pricePerTonne: "", qualityGrade: "" }]);
+      setProducts([{ productName: "", quantity: "", pricePerQuintal: "" }]);
       
       onOpenChange(false);
     } catch (error: unknown) {
-      console.error('📋 CreateOrderModal - Create order error:', error);
-      console.error('📋 CreateOrderModal - Error type:', typeof error);
-      console.error('📋 CreateOrderModal - Error keys:', Object.keys(error || {}));
-      console.error('📋 CreateOrderModal - Error data:', error?.data);
-      console.error('📋 CreateOrderModal - Error status:', error?.status);
-      
-      // Handle the specific error format from the backend
-      let errorMessage = "Failed to create purchase order.";
-      
-      if (error?.data) {
-        if (error.data.error && error.data.error.message) {
-          errorMessage = error.data.error.message;
-        } else if (error.data.message) {
-          errorMessage = error.data.message;
+      // Normalize RTK Query error or generic error
+      type FetchBaseQueryError = { status?: number | string; data?: any };
+      const isFetchBaseQueryError = (e: unknown): e is FetchBaseQueryError =>
+        typeof e === 'object' && e !== null && ('status' in e || 'data' in e);
+
+      let errorMessage = 'Failed to create purchase order.';
+      if (isFetchBaseQueryError(error)) {
+        const backendData = (error.data ?? {}) as any;
+        if (backendData?.error?.message) {
+          errorMessage = backendData.error.message;
+        } else if (backendData?.message) {
+          errorMessage = backendData.message;
         }
-      } else if (error?.message) {
+      } else if (error instanceof Error && error.message) {
         errorMessage = error.message;
       }
-      
+
+      console.error('📋 CreateOrderModal - Create order error:', error);
       show({
-        title: "Error",
+        title: 'Error',
         description: errorMessage,
-        variant: "destructive"
+        variant: 'destructive',
       });
     }
   };
@@ -175,31 +243,47 @@ export function CreateOrderModal({ open, onOpenChange, onOrderCreated }: CreateO
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <Label htmlFor="supplierName">Supplier</Label>
-              <Select value={selectedSupplier} onValueChange={setSelectedSupplier}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select supplier" />
-                </SelectTrigger>
-                <SelectContent>
-                  {suppliers.map((supplier) => (
-                    <SelectItem key={supplier.supplier_id} value={supplier.supplier_id}>
-                      {supplier.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label htmlFor="gstNumber">Supplier GST Number</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="gstNumber"
+                  value={gstNumber}
+                  onChange={(e) => {
+                    setGstNumber(e.target.value);
+                    setSupplierName(""); // Clear supplier name when GST changes
+                  }}
+                  placeholder="e.g., 22AAAAA0000A1Z5"
+                />
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  size="sm"
+                  onClick={handleGetSupplierByGST}
+                  disabled={!gstNumber?.trim() || isLoadingSupplier}
+                >
+                  {isLoadingSupplier ? (
+                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                  ) : (
+                    <Search className="h-4 w-4" />
+                  )}
+                </Button>
+              </div>
             </div>
 
             <div>
-              <Label htmlFor="poNumber">PO Number</Label>
+              <Label htmlFor="supplierName">Supplier Name</Label>
               <Input
-                id="poNumber"
-                value={poNumber}
-                onChange={(e) => setPoNumber(e.target.value)}
-                placeholder="e.g., PO001"
+                id="supplierName"
+                value={supplierName}
+                onChange={(e) => setSupplierName(e.target.value)}
+                placeholder={supplierName ? "Supplier name" : "Click 'Get' button to fetch supplier"}
+                readOnly
+                className={supplierName ? "bg-green-50 border-green-200" : ""}
               />
             </div>
+          </div>
 
+          <div className="grid grid-cols-2 gap-4">
             <div>
               <Label>PO Date</Label>
               <Popover>
@@ -228,7 +312,7 @@ export function CreateOrderModal({ open, onOpenChange, onOrderCreated }: CreateO
             </div>
 
             <div>
-              <Label>Delivery Date</Label>
+              <Label>Delivery Date (Optional)</Label>
               <Popover>
                 <PopoverTrigger asChild>
                   <Button
@@ -247,6 +331,7 @@ export function CreateOrderModal({ open, onOpenChange, onOrderCreated }: CreateO
                     mode="single"
                     selected={deliveryDate}
                     onSelect={setDeliveryDate}
+                    disabled={(date) => date < poDate} // Disable dates before PO date
                     initialFocus
                     className="p-3 pointer-events-auto"
                   />
@@ -266,7 +351,7 @@ export function CreateOrderModal({ open, onOpenChange, onOrderCreated }: CreateO
 
             <div className="space-y-4">
               {products.map((product, index) => (
-                <div key={index} className="grid grid-cols-5 gap-4 items-end p-4 border border-border rounded-lg">
+                <div key={index} className="grid grid-cols-4 gap-4 items-end p-4 border border-border rounded-lg">
                   <div>
                     <Label>Product Name</Label>
                     <Select 
@@ -287,7 +372,7 @@ export function CreateOrderModal({ open, onOpenChange, onOrderCreated }: CreateO
                   </div>
 
                   <div>
-                    <Label>Quantity (Tonnes)</Label>
+                    <Label>Quantity (Quintals)</Label>
                     <Input
                       type="number"
                       value={product.quantity}
@@ -297,30 +382,13 @@ export function CreateOrderModal({ open, onOpenChange, onOrderCreated }: CreateO
                   </div>
 
                   <div>
-                    <Label>Price per Tonne</Label>
+                    <Label>Price per Quintal</Label>
                     <Input
                       type="number"
-                      value={product.pricePerTonne}
-                      onChange={(e) => updateProduct(index, "pricePerTonne", e.target.value)}
+                      value={product.pricePerQuintal}
+                      onChange={(e) => updateProduct(index, "pricePerQuintal", e.target.value)}
                       placeholder="e.g., 2500"
                     />
-                  </div>
-
-                  <div>
-                    <Label>Quality Grade</Label>
-                    <Select 
-                      value={product.qualityGrade} 
-                      onValueChange={(value) => updateProduct(index, "qualityGrade", value)}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select grade" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="A">Grade A</SelectItem>
-                        <SelectItem value="B">Grade B</SelectItem>
-                        <SelectItem value="C">Grade C</SelectItem>
-                      </SelectContent>
-                    </Select>
                   </div>
 
                   <div>
@@ -345,7 +413,7 @@ export function CreateOrderModal({ open, onOpenChange, onOrderCreated }: CreateO
                 </div>
                 <div>
                   <span className="text-muted-foreground">Total Quantity: </span>
-                  <span className="font-medium">{calculateTotals().totalQuantity} tonnes</span>
+                  <span className="font-medium">{calculateTotals().totalQuantity} quintals</span>
                 </div>
                 <div>
                   <span className="text-muted-foreground">Total Value: </span>

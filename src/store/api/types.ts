@@ -15,6 +15,11 @@ export interface LoginRequest {
 export interface LoginResponse {
   access: string;
   refresh: string;
+  user_id: string;
+  name: string;
+  email: string;
+  role: 'ADMIN' | 'WEIGHT_OPERATOR' | 'DATA_ENTRY' | 'ACCOUNTANT' | 'SUPERVISOR' | 'SUPPLIER';
+  is_active: boolean;
 }
 
 export interface RefreshTokenResponse {
@@ -77,6 +82,12 @@ export interface CreateSupplierRequest {
   mandi_samiti_name: string;
   address: string;
   phone: string;
+}
+
+export interface SupplierGSTResponse {
+  supplier_id: string;
+  name: string;
+  gst_no: string;
 }
 
 // Product types
@@ -169,11 +180,14 @@ export interface PurchaseOrder {
 }
 
 export interface CreatePurchaseOrderRequest {
-  po_no: string;
-  supplier_name: string;
-  po_status: string;
-  po_date: string;
-  total_amount: string;
+  supplier: string; // supplier UUID
+  po_date: string; // YYYY-MM-DD
+  delivery_date?: string; // YYYY-MM-DD (optional)
+  order_items: Array<{
+    product: string; // product UUID
+    quantity: number; // in quintals
+    rate: number; // price per quintal
+  }>;
 }
 
 export interface UpdatePurchaseOrderRequest {

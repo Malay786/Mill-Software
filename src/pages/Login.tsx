@@ -73,42 +73,20 @@ export default function Login() {
       const result = await login(loginData).unwrap();
       console.log('🔐 Login response:', result);
       
-      // Backend returns tokens directly: { access: "...", refresh: "..." }
+      // Backend now returns tokens + user info: { access: "...", refresh: "...", user_id: "...", name: "...", email: "...", role: "...", is_active: ... }
       if (result.access && result.refresh) {
         console.log('✅ Login successful, tokens received');
         
-        // Decode JWT token to get user information
-        let userRole = 'ADMIN'; // Default fallback
-        let userName = data.email.split('@')[0]; // Default fallback
-        
-        try {
-          const tokenPayload = JSON.parse(atob(result.access.split('.')[1]));
-          console.log('🔍 JWT Token payload:', tokenPayload);
-          console.log('🔍 Available token fields:', Object.keys(tokenPayload));
-          console.log('🔍 Token payload role:', tokenPayload.role);
-          console.log('🔍 Token payload name:', tokenPayload.name);
-          console.log('🔍 Token payload email:', tokenPayload.email);
-          
-          // Extract user info from token payload
-          userRole = tokenPayload.role || tokenPayload.user_role || tokenPayload.user_type || 'USER';
-          userName = tokenPayload.name || tokenPayload.username || tokenPayload.email || data.email.split('@')[0];
-          
-          console.log('👤 Extracted user info - Role:', userRole, 'Name:', userName);
-          console.log('👤 User email:', data.email);
-        } catch (tokenError) {
-          console.error('🔍 Error decoding JWT token:', tokenError);
-        }
-        
-        // Create a user object from the decoded token data
+        // Create user object from the response data
         const user = {
-          user_id: 'current-user',
-          name: userName,
-          email: data.email,
-          phone: '',
-          role: userRole as 'ADMIN' | 'WEIGHT_OPERATOR' | 'DATA_ENTRY' | 'ACCOUNTANT' | 'SUPERVISOR' | 'SUPPLIER',
-          is_active: true,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
+          user_id: result.user_id,
+          name: result.name,
+          email: result.email,
+          phone: '', // Not included in login response
+          role: result.role,
+          is_active: result.is_active,
+          created_at: new Date().toISOString(), // Not included in login response
+          updated_at: new Date().toISOString(), // Not included in login response
         };
         
         console.log('👤 Setting user state:', user);
@@ -116,7 +94,7 @@ export default function Login() {
         
         show({
           title: 'Login Successful',
-          description: `Welcome back, ${userName}!`,
+          description: `Welcome back, ${result.name}!`,
           variant: 'success',
         });
 
