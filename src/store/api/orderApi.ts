@@ -5,6 +5,7 @@ import {
   PurchaseOrder,
   CreatePurchaseOrderRequest,
   UpdatePurchaseOrderRequest,
+  GroupedPurchaseOrder,
   ApiResponse,
   PaginationParams,
   SearchParams,
@@ -96,6 +97,29 @@ export const buildOrderItemEndpoints = (builder: EndpointBuilder<any, any, any>)
       method: 'DELETE',
     }),
     invalidatesTags: ['OrderItem', 'PurchaseOrder'],
+  }),
+
+  // Get order items grouped by purchase order
+  getOrderItemsGroupedByPO: builder.query<ApiResponse<{ count: number; next: string | null; previous: string | null; results: { success: boolean; data: GroupedPurchaseOrder[] } }>, PaginationParams & FilterParams>({
+    query: ({ 
+      page = 1, 
+      filters = {}
+    }) => {
+      const params = new URLSearchParams();
+      if (page) params.append('page', page.toString());
+      
+      // Add filters
+      Object.entries(filters).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== '') {
+          params.append(key, value.toString());
+        }
+      });
+      
+      const url = `/order-items/grouped-by-po/?${params.toString()}`;
+      console.log('🔧 Order API - getOrderItemsGroupedByPO query URL:', url);
+      return url;
+    },
+    providesTags: ['OrderItem'],
   }),
 });
 

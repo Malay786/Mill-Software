@@ -1,9 +1,20 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { useNavigate } from "react-router-dom";
 import { useGetTruckoutEntriesQuery, WeightBridgeEntry } from "@/store/api";
 
 export default function TruckOut() {
   const { data, isLoading, error } = useGetTruckoutEntriesQuery({ page: 1 });
   const entries: WeightBridgeEntry[] = data?.results || [];
+  const navigate = useNavigate();
+
+  const handleQAPanel = (entry: WeightBridgeEntry) => {
+    navigate(`/qa-panel/${entry.weight_entry_id}`, { state: { entry } });
+  };
+
+  const handleCompare = (entry: WeightBridgeEntry) => {
+    navigate('/po-comparison', { state: { selectedEntry: entry } });
+  };
 
   return (
     <div className="p-6">
@@ -30,24 +41,25 @@ export default function TruckOut() {
               <TableHead className="whitespace-nowrap">Bill Amount</TableHead>
               <TableHead className="whitespace-nowrap">Entry Time</TableHead>
               <TableHead className="whitespace-nowrap">Truckout Time</TableHead>
+              <TableHead className="whitespace-nowrap">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={14} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={15} className="text-center py-8 text-muted-foreground">
                   Loading...
                 </TableCell>
               </TableRow>
             ) : error ? (
               <TableRow>
-                <TableCell colSpan={14} className="text-center py-8 text-destructive">
+                <TableCell colSpan={15} className="text-center py-8 text-destructive">
                   Failed to load entries
                 </TableCell>
               </TableRow>
             ) : entries.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={14} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={15} className="text-center py-8 text-muted-foreground">
                   No truck-out entries found
                 </TableCell>
               </TableRow>
@@ -68,6 +80,24 @@ export default function TruckOut() {
                   <TableCell className="whitespace-nowrap">₹{Number(entry.bill_amount).toFixed(2)}</TableCell>
                   <TableCell className="whitespace-nowrap">{new Date(entry.entry_time).toLocaleString()}</TableCell>
                   <TableCell className="whitespace-nowrap">{entry.truckout_time ? new Date(entry.truckout_time).toLocaleString() : '-'}</TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    <div className="flex space-x-2">
+                      <Button 
+                        size="sm" 
+                        variant="outline" 
+                        onClick={() => handleQAPanel(entry)}
+                      >
+                        QA Panel
+                      </Button>
+                      <Button 
+                        size="sm" 
+                        variant="outline" 
+                        onClick={() => handleCompare(entry)}
+                      >
+                        Compare
+                      </Button>
+                    </div>
+                  </TableCell>
                 </TableRow>
               ))
             )}

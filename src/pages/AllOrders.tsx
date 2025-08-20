@@ -12,7 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { CreateOrderModal } from "@/components/modals/CreateOrderModal";
-import { Plus, Search, Filter } from "lucide-react";
+import { Plus, Search, Filter, Download } from "lucide-react";
 import { useToast } from "@/hooks/use-toast-redux";
 import { useGetOrderItemsQuery } from "@/store/api";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
@@ -32,6 +32,7 @@ export default function AllOrders() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
+  const [downloadingInvoice, setDownloadingInvoice] = useState<string | null>(null);
   const { show } = useToast();
 
   // RTK Query hook for order items
@@ -53,7 +54,7 @@ export default function AllOrders() {
     created_at: string;
   }> = [];
   let totalCount = 0;
-  let stats = null;
+
 
   if (orderItemsData) {
     console.log('📋 AllOrders - Raw orderItemsData:', orderItemsData);
@@ -61,13 +62,95 @@ export default function AllOrders() {
     if (orderItemsData.data && orderItemsData.data.results) {
       orderItems = orderItemsData.data.results || [];
       totalCount = orderItemsData.data.count || 0;
-      stats = orderItemsData.data.stats;
     }
   }
 
   console.log('📋 AllOrders - Processed orderItems:', orderItems);
   console.log('📋 AllOrders - Total count:', totalCount);
-  console.log('📋 AllOrders - Stats:', stats);
+
+  const handleDownloadInvoice = async (poNo: string) => {
+    try {
+      // Validate PO number format (should be like PO-YYYY-XXXX)
+      const poNumberPattern = /^PO-\d{4}-\d{4}$/;
+      if (!poNumberPattern.test(poNo)) {
+        show({
+          title: "Error",
+          description: `Invalid PO number format: ${poNo}. Expected format: PO-YYYY-XXXX`,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Set loading state
+      setDownloadingInvoice(poNo);
+
+      // Get the access token from localStorage or auth context
+      const token = localStorage.getItem('access_token') || sessionStorage.getItem('access_token');
+      
+      if (!token) {
+        show({
+          title: "Error",
+          description: "Authentication required. Please log in again.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Call the download invoice API
+      const apiUrl = `http://localhost:8000/api/v1/purchase-orders/download-invoice/${poNo}/`;
+      console.log('Downloading invoice from:', apiUrl);
+      console.log('PO Number:', poNo);
+      
+      const response = await fetch(apiUrl, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      // Get the blob from the response
+      const blob = await response.blob();
+      
+      // Create download link
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      
+      // Set filename based on PO number
+      const filename = `invoice_${poNo}.pdf`;
+      a.download = filename;
+      
+      // Trigger download
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      
+      // Clean up
+      URL.revokeObjectURL(url);
+      
+      show({
+        title: "Success",
+        description: `Invoice downloaded successfully for PO: ${poNo}`,
+        variant: "success",
+      });
+      
+    } catch (error) {
+      console.error('Error downloading invoice:', error);
+      show({
+        title: "Error",
+        description: "Failed to download invoice. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      // Clear loading state
+      setDownloadingInvoice(null);
+    }
+  };
 
   const handleOrderCreated = (newOrder: { po_id: string; po_no: string; supplier: string }) => {
     show({
@@ -107,33 +190,17 @@ export default function AllOrders() {
           </CardContent>
         </Card>
 
-        {stats && (
-          <>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium">Total Items</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{stats.total_items}</div>
-                <p className="text-xs text-muted-foreground">
-                  Total quantity: {stats.total_quantity} quintals
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium">Total Value</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">₹{parseFloat(stats.total_value).toLocaleString()}</div>
-                <p className="text-xs text-muted-foreground">
-                  Avg rate: ₹{stats.avg_rate}
-                </p>
-              </CardContent>
-            </Card>
-          </>
-        )}
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">Total Orders</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{totalCount || 0}</div>
+            <p className="text-xs text-muted-foreground">
+              Purchase orders in system
+            </p>
+          </CardContent>
+        </Card>
       </div>
 
       <div className="bg-card rounded-lg border border-border overflow-hidden">
@@ -148,50 +215,62 @@ export default function AllOrders() {
               <TableHead>Total Value</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Created</TableHead>
+              <TableHead>Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center py-8">
+                <TableCell colSpan={9} className="text-center py-8">
                   <LoadingSpinner />
                 </TableCell>
               </TableRow>
             ) : error ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center py-8 text-red-500">
+                <TableCell colSpan={9} className="text-center py-8 text-red-500">
                   Error loading orders: {JSON.stringify(error)}
                 </TableCell>
               </TableRow>
-            ) : orderItems.length === 0 ? (
+                         ) : orderItems.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
                   No orders found. Create your first order to get started.
                 </TableCell>
               </TableRow>
-            ) : (
-              orderItems.map((orderItem) => (
-                <TableRow key={orderItem.order_item_id}>
-                  <TableCell className="font-medium">{orderItem.po_no}</TableCell>
-                  <TableCell>{orderItem.supplier_name}</TableCell>
-                  <TableCell>{new Date(orderItem.po_date).toLocaleDateString()}</TableCell>
-                  <TableCell>{orderItem.product_name}</TableCell>
-                  <TableCell>{orderItem.quantity} quintals</TableCell>
-                  <TableCell>₹{parseFloat(orderItem.total_value).toLocaleString()}</TableCell>
-                  <TableCell>
-                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                      orderItem.po_status === 'OPEN' ? 'bg-warning/10 text-warning' :
-                      orderItem.po_status === 'COMPLETED' ? 'bg-success/10 text-success' :
-                      orderItem.po_status === 'CANCELLED' ? 'bg-destructive/10 text-destructive' :
-                      'bg-muted text-muted-foreground'
-                    }`}>
-                      {orderItem.po_status}
-                    </span>
-                  </TableCell>
-                  <TableCell>{new Date(orderItem.created_at).toLocaleString()}</TableCell>
-                </TableRow>
-              ))
-            )}
+                          ) : (
+                orderItems.map((orderItem) => (
+                  <TableRow key={orderItem.order_item_id}>
+                    <TableCell className="font-medium">{orderItem.po_no}</TableCell>
+                    <TableCell>{orderItem.supplier_name}</TableCell>
+                    <TableCell>{new Date(orderItem.po_date).toLocaleDateString()}</TableCell>
+                    <TableCell>{orderItem.product_name}</TableCell>
+                    <TableCell>{orderItem.quantity} quintals</TableCell>
+                    <TableCell>₹{parseFloat(orderItem.total_value).toLocaleString()}</TableCell>
+                    <TableCell>
+                      <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                        orderItem.po_status === 'OPEN' ? 'bg-warning/10 text-warning' :
+                        orderItem.po_status === 'COMPLETED' ? 'bg-success/10 text-success' :
+                        orderItem.po_status === 'CANCELLED' ? 'bg-destructive/10 text-destructive' :
+                        'bg-muted text-muted-foreground'
+                      }`}>
+                        {orderItem.po_status}
+                      </span>
+                    </TableCell>
+                    <TableCell>{new Date(orderItem.created_at).toLocaleString()}</TableCell>
+                    <TableCell>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleDownloadInvoice(orderItem.po_no)}
+                        disabled={downloadingInvoice === orderItem.po_no}
+                      >
+                        <Download className="h-4 w-4 mr-1" />
+                        {downloadingInvoice === orderItem.po_no ? 'Downloading...' : 'Invoice'}
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
           </TableBody>
         </Table>
       </div>

@@ -19,6 +19,7 @@ const roles = [
   { value: 'ACCOUNTANT', label: 'Accountant' },
   { value: 'SUPERVISOR', label: 'Supervisor' },
   { value: 'SUPPLIER', label: 'Supplier' },
+  { value: 'BROKER', label: 'Broker' },
 ];
 
 export default function UserManagement() {

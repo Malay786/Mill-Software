@@ -18,7 +18,7 @@ export interface LoginResponse {
   user_id: string;
   name: string;
   email: string;
-  role: 'ADMIN' | 'WEIGHT_OPERATOR' | 'DATA_ENTRY' | 'ACCOUNTANT' | 'SUPERVISOR' | 'SUPPLIER';
+  role: 'ADMIN' | 'WEIGHT_OPERATOR' | 'DATA_ENTRY' | 'ACCOUNTANT' | 'SUPERVISOR' | 'SUPPLIER' | 'BROKER';
   is_active: boolean;
 }
 
@@ -32,7 +32,7 @@ export interface User {
   name: string;
   email: string;
   phone: string;
-  role: 'ADMIN' | 'WEIGHT_OPERATOR' | 'DATA_ENTRY' | 'ACCOUNTANT' | 'SUPERVISOR' | 'SUPPLIER';
+  role: 'ADMIN' | 'WEIGHT_OPERATOR' | 'DATA_ENTRY' | 'ACCOUNTANT' | 'SUPERVISOR' | 'SUPPLIER' | 'BROKER';
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -196,6 +196,40 @@ export interface UpdatePurchaseOrderRequest {
   po_status?: string;
   po_date?: string;
   total_amount?: string;
+}
+
+// Grouped Purchase Order types
+export interface GroupedPurchaseOrderItem {
+  order_item_id: string;
+  product: {
+    product_id: string;
+    name: string;
+    hsn_code: string;
+  };
+  quantity: number;
+  rate: number;
+  total_value: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GroupedPurchaseOrder {
+  po_id: string;
+  po_no: string;
+  po_date: string;
+  delivery_date?: string;
+  status: string;
+  supplier: {
+    supplier_id: string;
+    name: string;
+    license_no: string;
+    gst_no: string;
+  };
+  total_quantity: number;
+  total_amount: number;
+  created_at: string;
+  updated_at: string;
+  items: GroupedPurchaseOrderItem[];
 }
 
 // Pagination types
@@ -374,6 +408,7 @@ export interface WeightBridgeEntry {
   bill_no?: string | null;
   bill_amount: string | number;
   truckout: boolean;
+  qa_status: boolean;
   created_at: string;
   updated_at: string;
   deduction?: {

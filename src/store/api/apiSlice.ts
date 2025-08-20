@@ -101,6 +101,7 @@ export const {
   useGetOrderItemQuery,
   useUpdateOrderItemMutation,
   useDeleteOrderItemMutation,
+  useGetOrderItemsGroupedByPOQuery,
   
   // Purchase Order management hooks
   useGetPurchaseOrdersQuery,
@@ -152,6 +153,8 @@ export const {
   useGetTodaySummaryQuery,
   useMarkTruckOutMutation,
   useGetEntryDeductionQuery,
+  useGetQAPanelEntriesQuery,
+  useUpdateQAStatusMutation,
 
   // Utility hooks
   useGetProcessingStatusQuery,

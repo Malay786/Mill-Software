@@ -24,7 +24,7 @@ export const buildWeightBridgeEndpoints = (builder: EndpointBuilder<any, any, an
         }
       });
       
-      const url = `/weight-bridge/api/entries/?${params.toString()}`;
+      const url = `/weight-bridge/entries/?${params.toString()}`;
       console.log('🏗️ Weight Bridge API - getWeightBridgeEntries query URL:', url);
       return url;
     },
@@ -42,7 +42,7 @@ export const buildWeightBridgeEndpoints = (builder: EndpointBuilder<any, any, an
 
   // Get specific weight bridge entry
   getWeightBridgeEntry: builder.query<WeightBridgeEntry, string>({
-    query: (entryId) => `/weight-bridge/api/entries/${entryId}/`,
+    query: (entryId) => `/weight-bridge/entries/${entryId}/`,
     providesTags: (result: unknown, error: unknown, entryId: string) => [
       { type: 'WeightBridgeEntry', id: entryId }
     ],
@@ -51,7 +51,7 @@ export const buildWeightBridgeEndpoints = (builder: EndpointBuilder<any, any, an
   // Create weight bridge entry
   createWeightBridgeEntry: builder.mutation<WeightBridgeEntry, Partial<WeightBridgeEntry>>({
     query: (entryData) => ({
-      url: '/weight-bridge/api/entries/',
+      url: '/weight-bridge/entries/',
       method: 'POST',
       body: entryData,
     }),
@@ -61,7 +61,7 @@ export const buildWeightBridgeEndpoints = (builder: EndpointBuilder<any, any, an
   // Update weight bridge entry
   updateWeightBridgeEntry: builder.mutation<WeightBridgeEntry, { id: string; data: Partial<WeightBridgeEntry> }>({
     query: ({ id, data }) => ({
-      url: `/weight-bridge/api/entries/${id}/`,
+      url: `/weight-bridge/entries/${id}/`,
       method: 'PUT',
       body: data,
     }),
@@ -74,7 +74,7 @@ export const buildWeightBridgeEndpoints = (builder: EndpointBuilder<any, any, an
   // Delete weight bridge entry
   deleteWeightBridgeEntry: builder.mutation<void, string>({
     query: (entryId) => ({
-      url: `/weight-bridge/api/entries/${entryId}/`,
+      url: `/weight-bridge/entries/${entryId}/`,
       method: 'DELETE',
     }),
     invalidatesTags: ['WeightBridgeEntry'],
@@ -92,20 +92,20 @@ export const buildWeightBridgeEndpoints = (builder: EndpointBuilder<any, any, an
         }
       });
       
-      return `/weight-bridge/api/entries/without_deductions/?${params.toString()}`;
+      return `/weight-bridge/entries/without_deductions/?${params.toString()}`;
     },
     providesTags: ['WeightBridgeEntry'],
   }),
 
   // Get today's vehicles
   getTodayVehicles: builder.query<TodayVehiclesResponse, void>({
-    query: () => '/weight-bridge/api/entries/today_vehicles/',
+    query: () => '/weight-bridge/entries/today_vehicles/',
     providesTags: ['WeightBridgeEntry'],
   }),
 
   // Get vehicle details
   getVehicleDetails: builder.query<VehicleDetailsResponse, string>({
-    query: (vehicleNo) => `/weight-bridge/api/entries/vehicle_details/?vehicle_no=${vehicleNo}`,
+    query: (vehicleNo) => `/weight-bridge/entries/vehicle_details/?vehicle_no=${vehicleNo}`,
     providesTags: ['WeightBridgeEntry'],
   }),
 
@@ -121,21 +121,21 @@ export const buildWeightBridgeEndpoints = (builder: EndpointBuilder<any, any, an
         }
       });
       
-      return `/weight-bridge/api/entries/truckout_entries/?${params.toString()}`;
+      return `/weight-bridge/entries/truckout_entries/?${params.toString()}`;
     },
     providesTags: ['WeightBridgeEntry'],
   }),
 
   // Get today's summary
   getTodaySummary: builder.query<TodaySummaryResponse, void>({
-    query: () => '/weight-bridge/api/entries/today_summary/',
+    query: () => '/weight-bridge/entries/today_summary/',
     providesTags: ['WeightBridgeEntry'],
   }),
 
   // Mark truck as out
   markTruckOut: builder.mutation<TruckOutResponse, TruckOutRequest>({
     query: (truckOutData) => ({
-      url: '/weight-bridge/api/entries/truck_out/',
+      url: '/weight-bridge/entries/truck_out/',
       method: 'POST',
       body: truckOutData,
     }),
@@ -144,9 +144,39 @@ export const buildWeightBridgeEndpoints = (builder: EndpointBuilder<any, any, an
 
   // Get deduction for entry
   getEntryDeduction: builder.query<any, string>({
-    query: (entryId) => `/weight-bridge/api/entries/${entryId}/deduction/`,
+    query: (entryId) => `/weight-bridge/entries/${entryId}/deduction/`,
     providesTags: (result: unknown, error: unknown, entryId: string) => [
       { type: 'WeightBridgeEntry', id: entryId }
+    ],
+  }),
+
+  // Get QA panel entries (truckout=True and qa_status=False)
+  getQAPanelEntries: builder.query<WeightBridgeEntryListResponse, WeightBridgeEntryFilters>({
+    query: (filters) => {
+      const params = new URLSearchParams();
+      
+      // Add filters
+      Object.entries(filters).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== '') {
+          params.append(key, value.toString());
+        }
+      });
+      
+      return `/weight-bridge/entries/qa_panel/?${params.toString()}`;
+    },
+    providesTags: ['WeightBridgeEntry'],
+  }),
+
+  // Update QA status for an entry
+  updateQAStatus: builder.mutation<WeightBridgeEntry, { id: string; qa_status: boolean }>({
+    query: ({ id, qa_status }) => ({
+      url: `/weight-bridge/entries/${id}/update_qa_status/`,
+      method: 'PATCH',
+      body: { qa_status },
+    }),
+    invalidatesTags: (result: unknown, error: unknown, { id }: { id: string }) => [
+      { type: 'WeightBridgeEntry', id },
+      'WeightBridgeEntry',
     ],
   }),
 }); 

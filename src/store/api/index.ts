@@ -52,6 +52,7 @@ export {
   useGetOrderItemQuery,
   useUpdateOrderItemMutation,
   useDeleteOrderItemMutation,
+  useGetOrderItemsGroupedByPOQuery,
   
   // Purchase Order management hooks
   useGetPurchaseOrdersQuery,
@@ -103,6 +104,8 @@ export {
   useGetTodaySummaryQuery,
   useMarkTruckOutMutation,
   useGetEntryDeductionQuery,
+  useGetQAPanelEntriesQuery,
+  useUpdateQAStatusMutation,
 
   // Utility hooks
   useGetProcessingStatusQuery,
