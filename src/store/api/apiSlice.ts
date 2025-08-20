@@ -6,6 +6,7 @@ import { buildSupplierEndpoints } from './supplierApi';
 import { buildProductEndpoints } from './productApi';
 import { buildOrderItemEndpoints, buildPurchaseOrderEndpoints } from './orderApi';
 import { buildOCREndpoints } from './ocrApi';
+import { buildWeightBridgeEndpoints } from './weightBridgeApi';
 import {
   LoginRequest,
   LoginResponse,
@@ -36,7 +37,7 @@ import {
 export const apiSlice = createApi({
   reducerPath: 'api',
   baseQuery: baseQueryWithReauth,
-  tagTypes: ['User', 'Supplier', 'Product', 'OrderItem', 'PurchaseOrder', 'OCRSession'],
+  tagTypes: ['User', 'Supplier', 'Product', 'OrderItem', 'PurchaseOrder', 'OCRSession', 'WeightBridgeEntry'],
   endpoints: (builder) => ({
     // Authentication endpoints
     ...buildAuthEndpoints(builder),
@@ -58,6 +59,9 @@ export const apiSlice = createApi({
 
     // OCR Processing endpoints
     ...buildOCREndpoints(builder),
+
+    // Weight Bridge Integration endpoints
+    ...buildWeightBridgeEndpoints(builder),
   }),
 });
 
@@ -134,6 +138,20 @@ export const {
 
   // Weight Bridge Integration hooks
   useFinalizeWeightBridgeEntryMutation,
+
+  // Weight Bridge Entry Management hooks
+  useGetWeightBridgeEntriesQuery,
+  useGetWeightBridgeEntryQuery,
+  useCreateWeightBridgeEntryMutation,
+  useUpdateWeightBridgeEntryMutation,
+  useDeleteWeightBridgeEntryMutation,
+  useGetEntriesWithoutDeductionsQuery,
+  useGetTodayVehiclesQuery,
+  useGetVehicleDetailsQuery,
+  useGetTruckoutEntriesQuery,
+  useGetTodaySummaryQuery,
+  useMarkTruckOutMutation,
+  useGetEntryDeductionQuery,
 
   // Utility hooks
   useGetProcessingStatusQuery,

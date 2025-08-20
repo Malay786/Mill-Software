@@ -8,87 +8,123 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { X, Plus, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useAppSelector } from "@/store/hooks";
 
 interface QAModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  truck: { id?: string; vehicleNumber?: string } | null;
+  truck: { 
+    id?: string; 
+    vehicleNumber?: string;
+    supplierName?: string;
+    product?: string;
+    quantity?: number;
+    bag?: number;
+    rate?: number;
+    grossWeight?: number;
+    scannedWeight?: number;
+    totalAmount?: number;
+    state?: string;
+    entryTime?: string;
+    receiverName?: string;
+    senderGST?: string;
+    receiverGST?: string;
+    hsnCode?: string;
+  } | null;
 }
 
 interface ProteinData {
-  numberOfBags: string;
+  stackName: string;
   proteinContent: string;
   remark: string;
   deduction: string;
 }
 
 interface MoistureData {
-  numberOfBags: string;
+  stackName: string;
   moistureContent: string;
   remark: string;
   deduction: string;
 }
 
 interface BardanaCountData {
-  totalBags: string;
-  typeOfBag: string;
-  input: string;
-  remark: string;
-}
-
-interface BardanaDeductionData {
-  totalSpoiledBags: string;
-  bagType: string;
-  input: string;
-  remark: string;
-  deduction: string;
-}
-
-// Added: remark row type
-interface RemarkData {
   numberOfBags: string;
+  typeOfBag: string;
+  quality: string;
   remark: string;
   deduction: string;
+}
+
+interface RemarkData {
+  remark: string;
 }
 
 export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
-  const [userRole] = useState<"user" | "admin">("user"); // This would come from auth context
+  const { user } = useAppSelector((state) => state.auth);
   const { toast } = useToast();
 
-  // Protein Section
-  const [proteinData, setProteinData] = useState<ProteinData>({
-    numberOfBags: "",
-    proteinContent: "",
-    remark: "",
-    deduction: ""
-  });
+  // Log current user role for debugging
+  console.log('🔍 QAModal - Current user:', user);
+  console.log('🔍 QAModal - User role:', user?.role);
 
-  // Moisture Section -> converted to dynamic rows
+  // Protein Section - converted to dynamic rows
+  const [proteinRows, setProteinRows] = useState<ProteinData[]>([
+    { stackName: "Stack1", proteinContent: "", remark: "", deduction: "" }
+  ]);
+
+  // Moisture Section - converted to dynamic rows
   const [moistureRows, setMoistureRows] = useState<MoistureData[]>([
-    { numberOfBags: "", moistureContent: "", remark: "", deduction: "" }
+    { stackName: "Stack1", moistureContent: "", remark: "", deduction: "" }
   ]);
 
   // Bardana Count Section
   const [bardanaCountData, setBardanaCountData] = useState<BardanaCountData[]>([
-    { totalBags: "", typeOfBag: "", input: "", remark: "" }
+    { numberOfBags: "", typeOfBag: "", quality: "", remark: "", deduction: "" }
   ]);
 
-  // Bardana Deductions Section
-  const [bardanaDeductionData, setBardanaDeductionData] = useState<BardanaDeductionData[]>([
-    { totalSpoiledBags: "", bagType: "", input: "", remark: "", deduction: "" }
-  ]);
-
-  // New: Remark Section rows
-  const [remarkRows, setRemarkRows] = useState<RemarkData[]>([
-    { numberOfBags: "", remark: "", deduction: "" }
-  ]);
+  // Remark Section - single textarea
+  const [remarkData, setRemarkData] = useState<RemarkData>({
+    remark: ""
+  });
 
   if (!truck) {
     return null;
   }
 
+  // Protein row controls
+  const addProteinRow = () => {
+    const nextStackNumber = proteinRows.length + 1;
+    setProteinRows([...proteinRows, { stackName: `Stack${nextStackNumber}`, proteinContent: "", remark: "", deduction: "" }]);
+  };
+
+  const removeProteinRow = (index: number) => {
+    if (proteinRows.length > 1) {
+      const updated = proteinRows.filter((_, i) => i !== index).map((row, idx) => ({
+        ...row,
+        stackName: `Stack${idx + 1}`
+      }));
+      setProteinRows(updated);
+    }
+  };
+
+  // Moisture row controls
+  const addMoistureRow = () => {
+    const nextStackNumber = moistureRows.length + 1;
+    setMoistureRows([...moistureRows, { stackName: `Stack${nextStackNumber}`, moistureContent: "", remark: "", deduction: "" }]);
+  };
+
+  const removeMoistureRow = (index: number) => {
+    if (moistureRows.length > 1) {
+      const updated = moistureRows.filter((_, i) => i !== index).map((row, idx) => ({
+        ...row,
+        stackName: `Stack${idx + 1}`
+      }));
+      setMoistureRows(updated);
+    }
+  };
+
   const addBardanaCountRow = () => {
-    setBardanaCountData([...bardanaCountData, { totalBags: "", typeOfBag: "", input: "", remark: "" }]);
+    setBardanaCountData([...bardanaCountData, { numberOfBags: "", typeOfBag: "", quality: "", remark: "", deduction: "" }]);
   };
 
   const removeBardanaCountRow = (index: number) => {
@@ -97,47 +133,14 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
     }
   };
 
-  const addBardanaDeductionRow = () => {
-    setBardanaDeductionData([...bardanaDeductionData, { totalSpoiledBags: "", bagType: "", input: "", remark: "", deduction: "" }]);
-  };
-
-  const removeBardanaDeductionRow = (index: number) => {
-    if (bardanaDeductionData.length > 1) {
-      setBardanaDeductionData(bardanaDeductionData.filter((_, i) => i !== index));
-    }
-  };
-
-  // New: Moisture row controls
-  const addMoistureRow = () => {
-    setMoistureRows([...moistureRows, { numberOfBags: "", moistureContent: "", remark: "", deduction: "" }]);
-  };
-
-  const removeMoistureRow = (index: number) => {
-    if (moistureRows.length > 1) {
-      setMoistureRows(moistureRows.filter((_, i) => i !== index));
-    }
-  };
-
-  // New: Remark row controls
-  const addRemarkRow = () => {
-    setRemarkRows([...remarkRows, { numberOfBags: "", remark: "", deduction: "" }]);
-  };
-
-  const removeRemarkRow = (index: number) => {
-    if (remarkRows.length > 1) {
-      setRemarkRows(remarkRows.filter((_, i) => i !== index));
-    }
-  };
-
   const handleSave = () => {
     // Save QA data
     const qaData = {
       truckId: truck?.id || 'unknown',
-      protein: proteinData,
+      protein: proteinRows,
       moisture: moistureRows,
       bardanaCount: bardanaCountData,
-      bardanaDeductions: bardanaDeductionData,
-      remarks: remarkRows,
+      remark: remarkData,
       timestamp: new Date().toISOString()
     };
 
@@ -162,109 +165,165 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
         </DialogHeader>
 
         <Tabs defaultValue="protein" className="w-full">
-          <TabsList className="grid w-full grid-cols-2 md:grid-cols-5">
+          <TabsList className="grid w-full grid-cols-2 md:grid-cols-4">
             <TabsTrigger value="protein">Protein</TabsTrigger>
             <TabsTrigger value="moisture">Moisture</TabsTrigger>
             <TabsTrigger value="bardana-count">Bardana Count</TabsTrigger>
-            <TabsTrigger value="bardana-deductions">Bardana Deductions</TabsTrigger>
             <TabsTrigger value="remark">Remark</TabsTrigger>
           </TabsList>
 
           <TabsContent value="protein" className="space-y-4">
             <h3 className="text-lg font-semibold">Protein Section</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div>
-                <Label htmlFor="proteinBags">Number of Bags</Label>
-                <Input
-                  id="proteinBags"
-                  value={proteinData.numberOfBags}
-                  onChange={(e) => setProteinData(prev => ({...prev, numberOfBags: e.target.value}))}
-                />
-              </div>
-              <div>
-                <Label htmlFor="proteinContent">Protein Content (%)</Label>
-                <Input
-                  id="proteinContent"
-                  value={proteinData.proteinContent}
-                  onChange={(e) => setProteinData(prev => ({...prev, proteinContent: e.target.value}))}
-                />
-              </div>
-              <div>
-                <Label htmlFor="proteinRemark">Remark</Label>
-                <Input
-                  id="proteinRemark"
-                  value={proteinData.remark}
-                  onChange={(e) => setProteinData(prev => ({...prev, remark: e.target.value}))}
-                />
-              </div>
-              {userRole === "admin" && (
-                <div>
-                  <Label htmlFor="proteinDeduction">% Deductions</Label>
-                  <Input
-                    id="proteinDeduction"
-                    value={proteinData.deduction}
-                    onChange={(e) => setProteinData(prev => ({...prev, deduction: e.target.value}))}
-                  />
+            <div className="flex justify-end mb-4">
+              <Button size="sm" onClick={addProteinRow}>
+                <Plus className="h-4 w-4 mr-2" />
+                Add Stack
+              </Button>
+            </div>
+            <div className="space-y-4">
+              <div className="grid gap-4">
+                <div className="grid gap-4 items-end grid-cols-1 md:grid-cols-2 lg:grid-cols-5">
+                  <div>
+                    <Label className="text-sm font-medium text-muted-foreground">Stack</Label>
+                  </div>
+                  <div>
+                    <Label className="text-sm font-medium text-muted-foreground">Protein Content (%)</Label>
+                  </div>
+                  <div>
+                    <Label className="text-sm font-medium text-muted-foreground">Remark</Label>
+                  </div>
+                  <div>
+                    <Label className="text-sm font-medium text-muted-foreground">% Deductions</Label>
+                  </div>
+                  
                 </div>
-              )}
+                {proteinRows.map((row, index) => (
+                  <div key={index} className="grid gap-4 items-end grid-cols-1 md:grid-cols-2 lg:grid-cols-5">
+                    <div>
+                      <Input
+                        id={`proteinStack-${index}`}
+                        value={row.stackName}
+                        onChange={(e) => {
+                          const updated = [...proteinRows];
+                          updated[index].stackName = e.target.value;
+                          setProteinRows(updated);
+                        }}
+                        placeholder=""
+                      />
+                    </div>
+                    <div>
+                      <Input
+                        id={`proteinContent-${index}`}
+                        value={row.proteinContent}
+                        onChange={(e) => {
+                          const updated = [...proteinRows];
+                          updated[index].proteinContent = e.target.value;
+                          setProteinRows(updated);
+                        }}
+                        placeholder="Enter protein content"
+                      />
+                    </div>
+                    <div>
+                      <Input
+                        id={`proteinRemark-${index}`}
+                        value={row.remark}
+                        onChange={(e) => {
+                          const updated = [...proteinRows];
+                          updated[index].remark = e.target.value;
+                          setProteinRows(updated);
+                        }}
+                        placeholder="Enter remark"
+                      />
+                    </div>
+                    <div>
+                      <Input
+                        id={`proteinDeduction-${index}`}
+                        value={row.deduction}
+                        onChange={(e) => {
+                          const updated = [...proteinRows];
+                          updated[index].deduction = e.target.value;
+                          setProteinRows(updated);
+                        }}
+                        placeholder="Enter deduction"
+                      />
+                    </div>
+                    <div className="flex justify-center">
+                      {proteinRows.length > 1 && (
+                        <Button variant="destructive" size="sm" onClick={() => removeProteinRow(index)}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           </TabsContent>
 
-          {/* Moisture dynamic rows */}
           <TabsContent value="moisture" className="space-y-4">
             <h3 className="text-lg font-semibold">Moisture Section</h3>
             <div className="flex justify-end mb-4">
               <Button size="sm" onClick={addMoistureRow}>
                 <Plus className="h-4 w-4 mr-2" />
-                Add Row
+                Add Stack
               </Button>
             </div>
             <div className="space-y-4">
-              {moistureRows.map((row, index) => (
-                <div key={index} className={`grid gap-4 items-end ${
-                  userRole === "admin" 
-                    ? "grid-cols-1 md:grid-cols-2 lg:grid-cols-5" 
-                    : "grid-cols-1 md:grid-cols-2 lg:grid-cols-4"
-                }`}>
+              <div className="grid gap-4">
+                <div className="grid gap-4 items-end grid-cols-1 md:grid-cols-2 lg:grid-cols-5">
                   <div>
-                    <Label htmlFor={`moistureBags-${index}`}>Number of Bags</Label>
-                    <Input
-                      id={`moistureBags-${index}`}
-                      value={row.numberOfBags}
-                      onChange={(e) => {
-                        const updated = [...moistureRows];
-                        updated[index].numberOfBags = e.target.value;
-                        setMoistureRows(updated);
-                      }}
-                    />
+                    <Label className="text-sm font-medium text-muted-foreground">Stack</Label>
                   </div>
                   <div>
-                    <Label htmlFor={`moistureContent-${index}`}>Moisture Content (%)</Label>
-                    <Input
-                      id={`moistureContent-${index}`}
-                      value={row.moistureContent}
-                      onChange={(e) => {
-                        const updated = [...moistureRows];
-                        updated[index].moistureContent = e.target.value;
-                        setMoistureRows(updated);
-                      }}
-                    />
+                    <Label className="text-sm font-medium text-muted-foreground">Moisture Content (%)</Label>
                   </div>
                   <div>
-                    <Label htmlFor={`moistureRemark-${index}`}>Remark</Label>
-                    <Input
-                      id={`moistureRemark-${index}`}
-                      value={row.remark}
-                      onChange={(e) => {
-                        const updated = [...moistureRows];
-                        updated[index].remark = e.target.value;
-                        setMoistureRows(updated);
-                      }}
-                    />
+                    <Label className="text-sm font-medium text-muted-foreground">Remark</Label>
                   </div>
-                  {userRole === "admin" && (
+                  <div>
+                    <Label className="text-sm font-medium text-muted-foreground">% Deductions</Label>
+                  </div>
+                    
+                </div>
+                {moistureRows.map((row, index) => (
+                  <div key={index} className="grid gap-4 items-end grid-cols-1 md:grid-cols-2 lg:grid-cols-5">
                     <div>
-                      <Label htmlFor={`moistureDeduction-${index}`}>% Deductions</Label>
+                      <Input
+                        id={`moistureStack-${index}`}
+                        value={row.stackName}
+                        onChange={(e) => {
+                          const updated = [...moistureRows];
+                          updated[index].stackName = e.target.value;
+                          setMoistureRows(updated);
+                        }}
+                        placeholder=""
+                      />
+                    </div>
+                    <div>
+                      <Input
+                        id={`moistureContent-${index}`}
+                        value={row.moistureContent}
+                        onChange={(e) => {
+                          const updated = [...moistureRows];
+                          updated[index].moistureContent = e.target.value;
+                          setMoistureRows(updated);
+                        }}
+                        placeholder="Enter moisture content"
+                      />
+                    </div>
+                    <div>
+                      <Input
+                        id={`moistureRemark-${index}`}
+                        value={row.remark}
+                        onChange={(e) => {
+                          const updated = [...moistureRows];
+                          updated[index].remark = e.target.value;
+                          setMoistureRows(updated);
+                        }}
+                        placeholder="Enter remark"
+                      />
+                    </div>
+                    <div>
                       <Input
                         id={`moistureDeduction-${index}`}
                         value={row.deduction}
@@ -273,18 +332,19 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                           updated[index].deduction = e.target.value;
                           setMoistureRows(updated);
                         }}
+                        placeholder="Enter deduction"
                       />
                     </div>
-                  )}
-                  <div className="flex justify-center">
-                    {moistureRows.length > 1 && (
-                      <Button variant="destructive" size="sm" onClick={() => removeMoistureRow(index)}>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    )}
+                    <div className="flex justify-center">
+                      {moistureRows.length > 1 && (
+                        <Button variant="destructive" size="sm" onClick={() => removeMoistureRow(index)}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           </TabsContent>
 
@@ -298,230 +358,123 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
             </div>
             
             <div className="space-y-4">
-              {bardanaCountData.map((row, index) => (
-                <div key={index} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
+              <div className="grid gap-4">
+                <div className="grid gap-4 items-end grid-cols-1 md:grid-cols-2 lg:grid-cols-6">
                   <div>
-                    <Label>Total Bags</Label>
-                    <Input
-                      value={row.totalBags}
-                      onChange={(e) => {
-                        const updated = [...bardanaCountData];
-                        updated[index].totalBags = e.target.value;
-                        setBardanaCountData(updated);
-                      }}
-                    />
+                    <Label className="text-sm font-medium text-muted-foreground">Number of Bags</Label>
                   </div>
                   <div>
-                    <Label>Type of Bag</Label>
-                    <Select
-                      value={row.typeOfBag}
-                      onValueChange={(value) => {
-                        const updated = [...bardanaCountData];
-                        updated[index].typeOfBag = value;
-                        setBardanaCountData(updated);
-                      }}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select type" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Jute">Jute</SelectItem>
-                        <SelectItem value="Plastic">Plastic</SelectItem>
-                        <SelectItem value="Paper">Paper</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <Label className="text-sm font-medium text-muted-foreground">Type of Bag</Label>
                   </div>
                   <div>
-                    <Label>Input (Number of bags)</Label>
-                    <Input
-                      value={row.input}
-                      onChange={(e) => {
-                        const updated = [...bardanaCountData];
-                        updated[index].input = e.target.value;
-                        setBardanaCountData(updated);
-                      }}
-                    />
+                    <Label className="text-sm font-medium text-muted-foreground">Quality</Label>
                   </div>
                   <div>
-                    <Label>Remark</Label>
-                    <Input
-                      value={row.remark}
-                      onChange={(e) => {
-                        const updated = [...bardanaCountData];
-                        updated[index].remark = e.target.value;
-                        setBardanaCountData(updated);
-                      }}
-                    />
+                    <Label className="text-sm font-medium text-muted-foreground">Remark</Label>
                   </div>
-                  <div className="flex justify-center">
-                    {bardanaCountData.length > 1 && (
-                      <Button variant="destructive" size="sm" onClick={() => removeBardanaCountRow(index)}>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    )}
+                  <div>
+                    <Label className="text-sm font-medium text-muted-foreground">% Deductions</Label>
                   </div>
+                  
                 </div>
-              ))}
-            </div>
-          </TabsContent>
-
-          <TabsContent value="bardana-deductions" className="space-y-4">
-            <h3 className="text-lg font-semibold">Bardana Deductions (₹) Section</h3>
-            <div className="flex justify-end mb-4">
-              <Button size="sm" onClick={addBardanaDeductionRow}>
-                <Plus className="h-4 w-4 mr-2" />
-                Add Row
-              </Button>
-            </div>
-            
-            <div className="space-y-4">
-              {bardanaDeductionData.map((row, index) => (
-                <div key={index} className={`grid gap-4 items-end ${
-                  userRole === "admin" 
-                    ? "grid-cols-1 md:grid-cols-2 lg:grid-cols-6" 
-                    : "grid-cols-1 md:grid-cols-2 lg:grid-cols-5"
-                }`}>
-                  <div>
-                    <Label>Total Spoiled Bags</Label>
-                    <Input
-                      value={row.totalSpoiledBags}
-                      onChange={(e) => {
-                        const updated = [...bardanaDeductionData];
-                        updated[index].totalSpoiledBags = e.target.value;
-                        setBardanaDeductionData(updated);
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <Label>Bag Type</Label>
-                    <Select
-                      value={row.bagType}
-                      onValueChange={(value) => {
-                        const updated = [...bardanaDeductionData];
-                        updated[index].bagType = value;
-                        setBardanaDeductionData(updated);
-                      }}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select type" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Jute">Jute</SelectItem>
-                        <SelectItem value="Plastic">Plastic</SelectItem>
-                        <SelectItem value="Paper">Paper</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <Label>Input (Number of spoiled bags)</Label>
-                    <Input
-                      value={row.input}
-                      onChange={(e) => {
-                        const updated = [...bardanaDeductionData];
-                        updated[index].input = e.target.value;
-                        setBardanaDeductionData(updated);
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <Label>Remark</Label>
-                    <Input
-                      value={row.remark}
-                      onChange={(e) => {
-                        const updated = [...bardanaDeductionData];
-                        updated[index].remark = e.target.value;
-                        setBardanaDeductionData(updated);
-                      }}
-                    />
-                  </div>
-                  {userRole === "admin" && (
+                {bardanaCountData.map((row, index) => (
+                  <div key={index} className="grid gap-4 items-end grid-cols-1 md:grid-cols-2 lg:grid-cols-6">
                     <div>
-                      <Label>% Deductions</Label>
+                      <Input
+                        value={row.numberOfBags}
+                        onChange={(e) => {
+                          const updated = [...bardanaCountData];
+                          updated[index].numberOfBags = e.target.value;
+                          setBardanaCountData(updated);
+                        }}
+                        placeholder="Enter number of bags"
+                      />
+                    </div>
+                    <div>
+                      <Select
+                        value={row.typeOfBag}
+                        onValueChange={(value) => {
+                          const updated = [...bardanaCountData];
+                          updated[index].typeOfBag = value;
+                          setBardanaCountData(updated);
+                        }}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select type" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Jute">Jute</SelectItem>
+                          <SelectItem value="Plastic">Plastic</SelectItem>
+                          <SelectItem value="Paper">Paper</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Select
+                        value={row.quality}
+                        onValueChange={(value) => {
+                          const updated = [...bardanaCountData];
+                          updated[index].quality = value;
+                          setBardanaCountData(updated);
+                        }}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select quality" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Very Poor">Very Poor</SelectItem>
+                          <SelectItem value="Poor">Poor</SelectItem>
+                          <SelectItem value="Acceptable">Acceptable</SelectItem>
+                          <SelectItem value="Good">Good</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Input
+                        value={row.remark}
+                        onChange={(e) => {
+                          const updated = [...bardanaCountData];
+                          updated[index].remark = e.target.value;
+                          setBardanaCountData(updated);
+                        }}
+                        placeholder="Enter remark"
+                      />
+                    </div>
+                    <div>
                       <Input
                         value={row.deduction}
                         onChange={(e) => {
-                          const updated = [...bardanaDeductionData];
+                          const updated = [...bardanaCountData];
                           updated[index].deduction = e.target.value;
-                          setBardanaDeductionData(updated);
+                          setBardanaCountData(updated);
                         }}
+                        placeholder="Enter deduction"
                       />
                     </div>
-                  )}
-                  <div className="flex justify-center">
-                    {bardanaDeductionData.length > 1 && userRole === "admin" && (
-                      <Button variant="destructive" size="sm" onClick={() => removeBardanaDeductionRow(index)}>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    )}
+                    <div className="flex justify-center">
+                      {bardanaCountData.length > 1 && (
+                        <Button variant="destructive" size="sm" onClick={() => removeBardanaCountRow(index)}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           </TabsContent>
 
-          {/* New: Remark Section */}
           <TabsContent value="remark" className="space-y-4">
             <h3 className="text-lg font-semibold">Remark Section</h3>
-            <div className="flex justify-end mb-4">
-              <Button size="sm" onClick={addRemarkRow}>
-                <Plus className="h-4 w-4 mr-2" />
-                Add Row
-              </Button>
-            </div>
-            <div className="space-y-4">
-              {remarkRows.map((row, index) => (
-                <div key={index} className={`grid gap-4 items-end ${
-                  userRole === "admin" 
-                    ? "grid-cols-1 md:grid-cols-2 lg:grid-cols-4" 
-                    : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
-                }`}>
-                  <div>
-                    <Label htmlFor={`remarkBags-${index}`}>Number of Bags</Label>
-                    <Input
-                      id={`remarkBags-${index}`}
-                      value={row.numberOfBags}
-                      onChange={(e) => {
-                        const updated = [...remarkRows];
-                        updated[index].numberOfBags = e.target.value;
-                        setRemarkRows(updated);
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor={`remarkText-${index}`}>Remark</Label>
-                    <Input
-                      id={`remarkText-${index}`}
-                      value={row.remark}
-                      onChange={(e) => {
-                        const updated = [...remarkRows];
-                        updated[index].remark = e.target.value;
-                        setRemarkRows(updated);
-                      }}
-                    />
-                  </div>
-                  {userRole === "admin" && (
-                    <div>
-                      <Label htmlFor={`remarkDeduction-${index}`}>% Deductions</Label>
-                      <Input
-                        id={`remarkDeduction-${index}`}
-                        value={row.deduction}
-                        onChange={(e) => {
-                          const updated = [...remarkRows];
-                          updated[index].deduction = e.target.value;
-                          setRemarkRows(updated);
-                        }}
-                      />
-                    </div>
-                  )}
-                  <div className="flex justify-center">
-                    {remarkRows.length > 1 && (
-                      <Button variant="destructive" size="sm" onClick={() => removeRemarkRow(index)}>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              ))}
+            <div>
+              <Label htmlFor="remarkText" className="text-sm font-medium text-muted-foreground">Remark</Label>
+              <Textarea
+                id="remarkText"
+                value={remarkData.remark}
+                onChange={(e) => setRemarkData({ remark: e.target.value })}
+                placeholder="Enter remarks here..."
+                rows={4}
+              />
             </div>
           </TabsContent>
         </Tabs>

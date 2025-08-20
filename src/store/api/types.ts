@@ -343,5 +343,102 @@ export interface SessionSummary {
   completed_sessions: number;
   failed_sessions: number;
   today_sessions: number;
+}
+
+// Weight Bridge Entry Types
+export interface WeightBridgeEntry {
+  weight_entry_id: string;
+  vehicle_no: string;
+  gross_weight: string | number;
+  tare_weight: string | number;
+  net_weight: string | number;
+  bill_weight: string | number;
+  supplier: {
+    supplier_id: string;
+    name: string;
+    license_no: string;
+    gst_no: string;
+    mandi_samiti_name?: string;
+    address?: string;
+    phone?: string;
+    created_at?: string;
+    updated_at?: string;
+  };
+  entry_time: string;
+  truckout_time?: string;
+  bag_quantity: number;
+  rate: string | number;
+  total_amount?: string | number;
+  total_amt?: string | number;
+  po_no?: string | null;
+  bill_no?: string | null;
+  bill_amount: string | number;
+  truckout: boolean;
+  created_at: string;
+  updated_at: string;
+  deduction?: {
+    deduction_id: string;
+    total_deduction_amount: string | number;
+    final_amount: string | number;
+    op_inop: string;
+  };
+}
+
+export interface WeightBridgeEntryListResponse {
+  count: number;
+  next?: string | null;
+  previous?: string | null;
+  results: WeightBridgeEntry[];
+}
+
+export interface WeightBridgeEntryFilters {
+  vehicle_no?: string;
+  supplier?: string;
+  entry_time?: string;
+  truckout?: boolean;
+  po_no?: string;
+  search?: string;
+  ordering?: string;
+  page?: number;
+}
+
+export interface TodayVehiclesResponse {
+  date: string;
+  vehicle_count: number;
+  vehicles: string[];
+}
+
+export interface VehicleDetailsResponse {
+  vehicle_no: string;
+  total_entries: number;
+  entries: WeightBridgeEntry[];
+}
+
+export interface TodaySummaryResponse {
+  date: string;
+  total_entries: number;
+  entries: {
+    vehicle_no: string;
+    tare_weight: number;
+    bill_weight: number;
+    supplier: string;
+    bag_quantity: number;
+    mandi_samiti_name: string;
+    supplier_license_no: string;
+    rate: number;
+    total_amount: number;
+    entry_time: string;
+    weight_entry_id: string;
+  }[];
+}
+
+export interface TruckOutRequest {
+  vehicle_no: string;
+  tare_weight: number;
+}
+
+export interface TruckOutResponse {
+  message: string;
+  weight_entry: WeightBridgeEntry;
 } 
 

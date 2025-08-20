@@ -10,6 +10,8 @@ import {
 } from "@/components/ui/table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
 import { ScanBillModal } from "@/components/modals/ScanBillModal";
 import { ViewTruckModal } from "@/components/modals/ViewTruckModal";
 import { useNavigate } from "react-router-dom";
@@ -19,25 +21,13 @@ import {
   useCreateOCRSessionMutation,
   useGetOCRSessionsQuery,
   useGetSessionSummaryQuery,
+  useGetWeightBridgeEntriesQuery,
+  useGetTodaySummaryQuery,
   OCRSession,
   ProcessingStatus,
+  WeightBridgeEntry,
 } from "@/store/api";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
-
-interface TruckData {
-  id: string;
-  vehicleNumber: string;
-  supplierName: string;
-  product: string;
-  quantity: number;
-  bag: number;
-  rate: number;
-  grossWeight: number;
-  scannedWeight: number;
-  totalAmount: number;
-  state: string;
-  entryTime: string;
-}
 
 export default function TruckIn() {
   const { show } = useToast();
@@ -45,35 +35,52 @@ export default function TruckIn() {
   
   const [showScanModal, setShowScanModal] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
-  const [selectedTruck, setSelectedTruck] = useState<TruckData | null>(null);
-  const [trucks, setTrucks] = useState<TruckData[]>([]);
+  const [selectedEntry, setSelectedEntry] = useState<WeightBridgeEntry | null>(null);
+  const [statusFilter, setStatusFilter] = useState<string>("all");
   const navigate = useNavigate();
 
   // OCR Processing hooks
   const { data: sessionsData, isLoading: sessionsLoading } = useGetOCRSessionsQuery(undefined);
 
+  // Weight Bridge hooks
+  const { 
+    data: weightBridgeData, 
+    isLoading: weightBridgeLoading, 
+    error: weightBridgeError 
+  } = useGetWeightBridgeEntriesQuery({
+    page: 1,
+    ordering: '-entry_time'
+  });
+
+  const { 
+    data: todaySummaryData, 
+    isLoading: todaySummaryLoading 
+  } = useGetTodaySummaryQuery(undefined);
+
   // Derived data
   const sessions = sessionsData?.data || [];
+  const weightBridgeEntries = weightBridgeData?.results || [];
+  const todaySummary = todaySummaryData;
 
-  useEffect(() => {
-    // Load trucks from localStorage or API
-    const savedTrucks = localStorage.getItem('processedTrucks');
-    if (savedTrucks) {
-      setTrucks(JSON.parse(savedTrucks));
-    }
-  }, []);
+  // Filter entries based on status
+  const filteredEntries = weightBridgeEntries.filter((entry) => {
+    if (statusFilter === "all") return true;
+    if (statusFilter === "completed") return entry.truckout;
+    if (statusFilter === "pending") return !entry.truckout;
+    return true;
+  });
 
-  const handleQAPanel = (truck: TruckData) => {
-    navigate(`/qa-panel/${truck.id}`, { state: { truck } });
+  const handleQAPanel = (entry: WeightBridgeEntry) => {
+    navigate(`/qa-panel/${entry.weight_entry_id}`, { state: { entry } });
   };
 
-  const handleView = (truck: TruckData) => {
-    setSelectedTruck(truck);
+  const handleView = (entry: WeightBridgeEntry) => {
+    setSelectedEntry(entry);
     setShowViewModal(true);
   };
 
-  const handleCompare = (truck: TruckData) => {
-    navigate('/po-comparison', { state: { selectedTruck: truck } });
+  const handleCompare = (entry: WeightBridgeEntry) => {
+    navigate('/po-comparison', { state: { selectedEntry: entry } });
   };
 
   // Check permissions
@@ -83,11 +90,10 @@ export default function TruckIn() {
   console.log('🔍 TruckIn - Current user:', currentUser);
   console.log('🔍 TruckIn - User role:', currentUser?.role);
   console.log('🔍 TruckIn - Can process OCR:', canProcessOCR);
+  console.log('🔍 TruckIn - Weight bridge entries:', weightBridgeEntries);
+  console.log('🔍 TruckIn - Today summary:', todaySummary);
 
-  const handleTruckProcessed = (newTruck: TruckData) => {
-    const updatedTrucks = [...trucks, newTruck];
-    setTrucks(updatedTrucks);
-    localStorage.setItem('processedTrucks', JSON.stringify(updatedTrucks));
+  const handleTruckProcessed = () => {
     show({
       title: "Success",
       description: "Truck In completed successfully.",
@@ -99,7 +105,7 @@ export default function TruckIn() {
     setShowScanModal(true);
   };
 
-  if (sessionsLoading) {
+  if (sessionsLoading || weightBridgeLoading || todaySummaryLoading) {
     return <LoadingSpinner />;
   }
 
@@ -117,177 +123,155 @@ export default function TruckIn() {
 
   return (
     <div className="p-4 md:p-6 min-w-0">
-      {/* Mobile Header */}
-      <div className="md:hidden">
-        <div className="flex flex-col space-y-4 mb-6">
-          <div className="min-w-0">
-            <h1 className="text-2xl font-bold text-foreground truncate">Truck In Process</h1>
-            <p className="text-muted-foreground mt-1 break-words">
-              Manage incoming trucks, scan documents, and process weighing.
+      {/* Header */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl md:text-3xl font-bold text-foreground">Truck In Process</h1>
+          <p className="text-muted-foreground mt-1">
+            Manage incoming trucks, scan documents, and process weighing.
+          </p>
+          <p className="text-sm text-muted-foreground mt-2">
+            Current User: {currentUser?.name} ({currentUser?.role})
+          </p>
+          {todaySummary && (
+            <p className="text-sm text-muted-foreground mt-1">
+              Today's Entries: {todaySummary.total_entries}
             </p>
-            <p className="text-sm text-muted-foreground mt-2">
-              Current User: {currentUser?.name} ({currentUser?.role})
-            </p>
-          </div>
-          <Button 
-            onClick={handleStartScanning} 
-            className="bg-primary hover:bg-primary/90 w-full"
-          >
-            Scan Bill
-          </Button>
+          )}
         </div>
-
-        <div className="space-y-4">
-          {trucks.map((truck) => (
-            <Card key={truck.id}>
-              <CardHeader>
-                <div className="flex justify-between items-start min-w-0">
-                  <div className="min-w-0 flex-1">
-                    <CardTitle className="text-lg truncate">{truck.vehicleNumber}</CardTitle>
-                    <p className="text-sm text-muted-foreground truncate">{truck.supplierName}</p>
-                  </div>
-                  <Badge variant={truck.state === 'Pending QA' ? 'destructive' : 'default'} className="flex-shrink-0 ml-2">
-                    {truck.state}
-                  </Badge>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-2 gap-4 text-sm">
-                  <div className="min-w-0">
-                    <span className="font-medium">Product:</span> 
-                    <span className="truncate block">{truck.product}</span>
-                  </div>
-                  <div>
-                    <span className="font-medium">Quantity:</span> {truck.quantity}
-                  </div>
-                  <div>
-                    <span className="font-medium">Bag:</span> {truck.bag}
-                  </div>
-                  <div>
-                    <span className="font-medium">Rate:</span> ₹{truck.rate}
-                  </div>
-                  <div>
-                    <span className="font-medium">Gross Weight:</span> {truck.grossWeight}kg
-                  </div>
-                  <div>
-                    <span className="font-medium">Scanned Weight:</span> {truck.scannedWeight}kg
-                  </div>
-                  <div className="col-span-2">
-                    <span className="font-medium">Total Amount:</span> ₹{truck.totalAmount}
-                  </div>
-                  <div className="col-span-2">
-                    <span className="font-medium">Entry Time:</span> {truck.entryTime}
-                  </div>
-                </div>
-                <div className="flex space-x-2 mt-4">
-                  <Button 
-                    size="sm" 
-                    variant="outline" 
-                    onClick={() => handleView(truck)}
-                    className="flex-1"
-                  >
-                    View
-                  </Button>
-                  <Button 
-                    size="sm" 
-                    variant="outline" 
-                    onClick={() => handleQAPanel(truck)}
-                    className="flex-1"
-                  >
-                    QA Panel
-                  </Button>
-                  <Button 
-                    size="sm" 
-                    variant="outline" 
-                    onClick={() => handleCompare(truck)}
-                    className="flex-1"
-                  >
-                    Compare
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        <Button 
+          onClick={handleStartScanning} 
+          className="bg-primary hover:bg-primary/90 flex-shrink-0"
+        >
+          Scan Bill
+        </Button>
       </div>
 
-      {/* Desktop Header */}
-      <div className="hidden md:block">
-        <div className="flex justify-between items-center mb-6">
-          <div className="min-w-0">
-            <h1 className="text-3xl font-bold text-foreground">Truck In Process</h1>
-            <p className="text-muted-foreground mt-1">
-              Manage incoming trucks, scan documents, and process weighing.
-            </p>
-            <p className="text-sm text-muted-foreground mt-2">
-              Current User: {currentUser?.name} ({currentUser?.role})
-            </p>
+      {/* Weight Bridge Entries Table */}
+      <Card className="mb-6">
+        <CardHeader>
+          <div className="flex justify-between items-center">
+            <CardTitle>Weight Bridge Entries</CardTitle>
+            <div className="flex items-center space-x-2">
+              <Label htmlFor="status-filter" className="text-sm font-medium">Status:</Label>
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="w-32">
+                  <SelectValue placeholder="All" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All</SelectItem>
+                  <SelectItem value="completed">Completed</SelectItem>
+                  <SelectItem value="pending">Pending</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
-          <Button 
-            onClick={handleStartScanning} 
-            className="bg-primary hover:bg-primary/90 flex-shrink-0"
-          >
-            Scan Bill
-          </Button>
-        </div>
-
-        <div className="bg-card rounded-lg border border-border overflow-hidden">
+          {weightBridgeError && (
+            <p className="text-red-500 text-sm">
+              Error loading data: {JSON.stringify(weightBridgeError)}
+            </p>
+          )}
+        </CardHeader>
+        <CardContent>
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead className="whitespace-nowrap">Vehicle Number</TableHead>
                   <TableHead className="whitespace-nowrap">Supplier Name</TableHead>
-                  <TableHead className="whitespace-nowrap">Product</TableHead>
-                  <TableHead className="whitespace-nowrap">Quantity</TableHead>
-                  <TableHead className="whitespace-nowrap">Bag</TableHead>
-                  <TableHead className="whitespace-nowrap">Rate</TableHead>
-                  <TableHead className="whitespace-nowrap">Gross Weight</TableHead>
-                  <TableHead className="whitespace-nowrap">Scanned Weight</TableHead>
-                  <TableHead className="whitespace-nowrap">Total Amount</TableHead>
-                  <TableHead className="whitespace-nowrap">State</TableHead>
+                  <TableHead className="whitespace-nowrap">Gross Weight (kg)</TableHead>
+                  <TableHead className="whitespace-nowrap">Tare Weight (kg)</TableHead>
+                  <TableHead className="whitespace-nowrap">Net Weight (kg)</TableHead>
+                  <TableHead className="whitespace-nowrap">Bill Weight (kg)</TableHead>
+                  <TableHead className="whitespace-nowrap">Bag Quantity</TableHead>
+                  <TableHead className="whitespace-nowrap">Rate (₹)</TableHead>
+                  <TableHead className="whitespace-nowrap">Total Amount (₹)</TableHead>
+                  <TableHead className="whitespace-nowrap">Status</TableHead>
                   <TableHead className="whitespace-nowrap">Entry Time</TableHead>
                   <TableHead className="whitespace-nowrap">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {trucks.map((truck) => (
-                  <TableRow key={truck.id}>
-                    <TableCell className="font-medium whitespace-nowrap">{truck.vehicleNumber}</TableCell>
-                    <TableCell className="whitespace-nowrap">{truck.supplierName}</TableCell>
-                    <TableCell className="whitespace-nowrap">{truck.product}</TableCell>
-                    <TableCell className="whitespace-nowrap">{truck.quantity}</TableCell>
-                    <TableCell className="whitespace-nowrap">{truck.bag}</TableCell>
-                    <TableCell className="whitespace-nowrap">₹{truck.rate}</TableCell>
-                    <TableCell className="whitespace-nowrap">{truck.grossWeight}kg</TableCell>
-                    <TableCell className="whitespace-nowrap">{truck.scannedWeight}kg</TableCell>
-                    <TableCell className="whitespace-nowrap">₹{truck.totalAmount}</TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      <Badge variant={truck.state === 'Pending QA' ? 'destructive' : 'default'}>
-                        {truck.state}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">{truck.entryTime}</TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      <div className="flex space-x-2">
-                        <Button size="sm" variant="outline" onClick={() => handleView(truck)}>
-                          View
-                        </Button>
-                        <Button size="sm" variant="outline" onClick={() => handleQAPanel(truck)}>
-                          QA Panel
-                        </Button>
-                        <Button size="sm" variant="outline" onClick={() => handleCompare(truck)}>
-                          Compare
-                        </Button>
-                      </div>
+                {filteredEntries.length > 0 ? (
+                  filteredEntries.map((entry) => (
+                    <TableRow key={entry.weight_entry_id}>
+                      <TableCell className="font-medium whitespace-nowrap">
+                        {entry.vehicle_no}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {entry.supplier.name}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {Number(entry.gross_weight).toFixed(2)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {Number(entry.tare_weight).toFixed(2)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {Number(entry.net_weight).toFixed(2)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {Number(entry.bill_weight).toFixed(2)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {entry.bag_quantity}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        ₹{Number(entry.rate).toFixed(2)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        ₹{Number(entry.total_amt ?? entry.total_amount).toFixed(2)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <Badge variant={entry.truckout ? 'default' : 'destructive'}>
+                          {entry.truckout ? 'Completed' : 'Pending'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {new Date(entry.entry_time).toLocaleString()}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <div className="flex space-x-2">
+                          <Button 
+                            size="sm" 
+                            variant="outline" 
+                            onClick={() => handleView(entry)}
+                          >
+                            View
+                          </Button>
+                          <Button 
+                            size="sm" 
+                            variant="outline" 
+                            onClick={() => handleQAPanel(entry)}
+                          >
+                            QA Panel
+                          </Button>
+                          <Button 
+                            size="sm" 
+                            variant="outline" 
+                            onClick={() => handleCompare(entry)}
+                          >
+                            Compare
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={12} className="text-center py-8 text-muted-foreground">
+                      {weightBridgeEntries.length === 0 
+                        ? "No weight bridge entries found" 
+                        : `No entries found with status: ${statusFilter}`
+                      }
                     </TableCell>
                   </TableRow>
-                ))}
+                )}
               </TableBody>
             </Table>
           </div>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
       {/* Recent OCR Sessions */}
       {sessions.length > 0 && (
@@ -321,11 +305,28 @@ export default function TruckIn() {
         onOpenChange={setShowScanModal}
         onTruckProcessed={handleTruckProcessed}
       />
-      {selectedTruck && (
+      {selectedEntry && (
         <ViewTruckModal
           open={showViewModal}
           onOpenChange={setShowViewModal}
-          truck={selectedTruck}
+          truck={{
+            id: selectedEntry.weight_entry_id,
+            vehicleNumber: selectedEntry.vehicle_no,
+            supplierName: selectedEntry.supplier.name,
+            product: 'Product', // This would need to come from OCR or PO data
+            quantity: Number(selectedEntry.net_weight),
+            bag: selectedEntry.bag_quantity,
+            rate: Number(selectedEntry.rate),
+            grossWeight: Number(selectedEntry.gross_weight),
+            scannedWeight: Number(selectedEntry.bill_weight),
+            totalAmount: Number(selectedEntry.total_amt ?? selectedEntry.total_amount ?? 0),
+            state: selectedEntry.truckout ? 'Completed' : 'Pending QA',
+            entryTime: selectedEntry.entry_time,
+            receiverName: 'Agra Rollers',
+            senderGST: selectedEntry.supplier.gst_no,
+            receiverGST: 'GST123456789',
+            hsnCode: '1001',
+          }}
         />
       )}
     </div>

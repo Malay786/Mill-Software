@@ -14,6 +14,7 @@ export { buildSupplierEndpoints } from './supplierApi';
 export { buildProductEndpoints } from './productApi';
 export { buildOrderItemEndpoints, buildPurchaseOrderEndpoints } from './orderApi';
 export { buildOCREndpoints } from './ocrApi';
+export { buildWeightBridgeEndpoints } from './weightBridgeApi';
 
 // Generated hooks
 export {
@@ -33,6 +34,7 @@ export {
   useDeleteSupplierMutation,
   useSearchSuppliersQuery,
   useGetSuppliersDropdownQuery,
+  useGetSupplierByGSTQuery,
   
   // Product management hooks
   useGetProductsQuery,
@@ -87,6 +89,20 @@ export {
 
   // Weight Bridge Integration hooks
   useFinalizeWeightBridgeEntryMutation,
+
+  // Weight Bridge Entry Management hooks
+  useGetWeightBridgeEntriesQuery,
+  useGetWeightBridgeEntryQuery,
+  useCreateWeightBridgeEntryMutation,
+  useUpdateWeightBridgeEntryMutation,
+  useDeleteWeightBridgeEntryMutation,
+  useGetEntriesWithoutDeductionsQuery,
+  useGetTodayVehiclesQuery,
+  useGetVehicleDetailsQuery,
+  useGetTruckoutEntriesQuery,
+  useGetTodaySummaryQuery,
+  useMarkTruckOutMutation,
+  useGetEntryDeductionQuery,
 
   // Utility hooks
   useGetProcessingStatusQuery,

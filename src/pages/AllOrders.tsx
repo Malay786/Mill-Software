@@ -116,7 +116,7 @@ export default function AllOrders() {
               <CardContent>
                 <div className="text-2xl font-bold">{stats.total_items}</div>
                 <p className="text-xs text-muted-foreground">
-                  Total quantity: {stats.total_quantity} tonnes
+                  Total quantity: {stats.total_quantity} quintals
                 </p>
               </CardContent>
             </Card>
@@ -176,7 +176,7 @@ export default function AllOrders() {
                   <TableCell>{orderItem.supplier_name}</TableCell>
                   <TableCell>{new Date(orderItem.po_date).toLocaleDateString()}</TableCell>
                   <TableCell>{orderItem.product_name}</TableCell>
-                  <TableCell>{orderItem.quantity} tonnes</TableCell>
+                  <TableCell>{orderItem.quantity} quintals</TableCell>
                   <TableCell>₹{parseFloat(orderItem.total_value).toLocaleString()}</TableCell>
                   <TableCell>
                     <span className={`px-2 py-1 rounded-full text-xs font-medium ${
