@@ -100,7 +100,7 @@ export const buildOrderItemEndpoints = (builder: EndpointBuilder<any, any, any>)
   }),
 
   // Get order items grouped by purchase order
-  getOrderItemsGroupedByPO: builder.query<ApiResponse<{ count: number; next: string | null; previous: string | null; results: { success: boolean; data: GroupedPurchaseOrder[] } }>, PaginationParams & FilterParams>({
+  getOrderItemsGroupedByPO: builder.query<ApiResponse<GroupedPurchaseOrder[] | { count: number; results: GroupedPurchaseOrder[] }>, PaginationParams & FilterParams>({
     query: ({ 
       page = 1, 
       filters = {}
