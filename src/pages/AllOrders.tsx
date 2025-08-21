@@ -204,9 +204,7 @@ export default function AllOrders() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{groupedCount || 0}</div>
-            <p className="text-xs text-muted-foreground">
-              Unique purchase orders (grouped by PO No)
-            </p>
+            
           </CardContent>
         </Card>
       </div>
