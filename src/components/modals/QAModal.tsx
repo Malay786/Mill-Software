@@ -52,7 +52,6 @@ interface BardanaCountData {
   typeOfBag: string;
   quality: string;
   remark: string;
-  deduction: string;
 }
 
 interface RemarkData {
@@ -80,14 +79,13 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
 
   // Bardana Count Section
   const [bardanaCountData, setBardanaCountData] = useState<BardanaCountData[]>([
-    { numberOfBags: "", typeOfBag: "", quality: "", remark: "", deduction: "" }
+    { numberOfBags: "", typeOfBag: "", quality: "", remark: "" }
   ]);
 
-  // Remark Section - single textarea
-  const [remarkData, setRemarkData] = useState<RemarkData>({
-    remark: "",
-    deduction: ""
-  });
+  // Extra Section - dynamic rows with Remark and % Deduction
+  const [remarkRows, setRemarkRows] = useState<RemarkData[]>([
+    { remark: "", deduction: "" }
+  ]);
 
   if (!truck) {
     return null;
@@ -126,7 +124,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
   };
 
   const addBardanaCountRow = () => {
-    setBardanaCountData([...bardanaCountData, { numberOfBags: "", typeOfBag: "", quality: "", remark: "", deduction: "" }]);
+    setBardanaCountData([...bardanaCountData, { numberOfBags: "", typeOfBag: "", quality: "", remark: "" }]);
   };
 
   const removeBardanaCountRow = (index: number) => {
@@ -142,7 +140,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
       protein: proteinRows,
       moisture: moistureRows,
       bardanaCount: bardanaCountData,
-      remark: remarkData,
+      remark: remarkRows,
       timestamp: new Date().toISOString()
     };
 
@@ -361,7 +359,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
             
             <div className="space-y-4">
               <div className="grid gap-4">
-                <div className="grid gap-4 items-end grid-cols-1 md:grid-cols-2 lg:grid-cols-6">
+                <div className="grid gap-4 items-end grid-cols-1 md:grid-cols-2 lg:grid-cols-5">
                   <div>
                     <Label className="text-sm font-medium text-muted-foreground">Number of Bags</Label>
                   </div>
@@ -374,13 +372,10 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                   <div>
                     <Label className="text-sm font-medium text-muted-foreground">Remark</Label>
                   </div>
-                  <div>
-                    <Label className="text-sm font-medium text-muted-foreground">% Deductions</Label>
-                  </div>
                   
                 </div>
                 {bardanaCountData.map((row, index) => (
-                  <div key={index} className="grid gap-4 items-end grid-cols-1 md:grid-cols-2 lg:grid-cols-6">
+                  <div key={index} className="grid gap-4 items-end grid-cols-1 md:grid-cols-2 lg:grid-cols-5">
                     <div>
                       <Input
                         value={row.numberOfBags}
@@ -442,17 +437,6 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                         placeholder="Enter remark"
                       />
                     </div>
-                    <div>
-                      <Input
-                        value={row.deduction}
-                        onChange={(e) => {
-                          const updated = [...bardanaCountData];
-                          updated[index].deduction = e.target.value;
-                          setBardanaCountData(updated);
-                        }}
-                        placeholder="Enter deduction"
-                      />
-                    </div>
                     <div className="flex justify-center">
                       {bardanaCountData.length > 1 && (
                         <Button variant="destructive" size="sm" onClick={() => removeBardanaCountRow(index)}>
@@ -468,25 +452,58 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
 
           <TabsContent value="remark" className="space-y-4">
             <h3 className="text-lg font-semibold">Extra Section</h3>
+            <div className="flex justify-end mb-4">
+              <Button size="sm" onClick={() => setRemarkRows([...remarkRows, { remark: "", deduction: "" }])}>
+                <Plus className="h-4 w-4 mr-2" />
+                Add Row
+              </Button>
+            </div>
             <div className="space-y-4">
-              <div>
-                <Label htmlFor="remarkText" className="text-sm font-medium text-muted-foreground">Remark</Label>
-                <Textarea
-                  id="remarkText"
-                  value={remarkData.remark}
-                  onChange={(e) => setRemarkData({ ...remarkData, remark: e.target.value })}
-                  placeholder="Enter remarks here..."
-                  rows={4}
-                />
-              </div>
-              <div>
-                <Label htmlFor="deductionText" className="text-sm font-medium text-muted-foreground">% Deduction</Label>
-                <Input
-                  id="deductionText"
-                  value={remarkData.deduction}
-                  onChange={(e) => setRemarkData({ ...remarkData, deduction: e.target.value })}
-                  placeholder="Enter deduction percentage"
-                />
+              <div className="grid gap-4">
+                <div className="grid gap-4 items-end grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+                  <div>
+                    <Label className="text-sm font-medium text-muted-foreground">Remark</Label>
+                  </div>
+                  <div>
+                    <Label className="text-sm font-medium text-muted-foreground">% Deduction</Label>
+                  </div>
+                </div>
+                {remarkRows.map((row, index) => (
+                  <div key={index} className="grid gap-4 items-end grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+                    <div>
+                      <Textarea
+                        id={`extraRemark-${index}`}
+                        value={row.remark}
+                        onChange={(e) => {
+                          const updated = [...remarkRows];
+                          updated[index].remark = e.target.value;
+                          setRemarkRows(updated);
+                        }}
+                        placeholder="Enter remarks here..."
+                        rows={3}
+                      />
+                    </div>
+                    <div>
+                      <Input
+                        id={`extraDeduction-${index}`}
+                        value={row.deduction}
+                        onChange={(e) => {
+                          const updated = [...remarkRows];
+                          updated[index].deduction = e.target.value;
+                          setRemarkRows(updated);
+                        }}
+                        placeholder="Enter deduction percentage"
+                      />
+                    </div>
+                    <div className="flex justify-center">
+                      {remarkRows.length > 1 && (
+                        <Button variant="destructive" size="sm" onClick={() => setRemarkRows(remarkRows.filter((_, i) => i !== index))}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           </TabsContent>
