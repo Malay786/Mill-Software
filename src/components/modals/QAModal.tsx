@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { X, Plus, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAppSelector } from "@/store/hooks";
+import { useCreateOperatorDeductionsMutation } from "@/store/api";
 
 interface QAModalProps {
   open: boolean;
@@ -62,6 +63,7 @@ interface RemarkData {
 export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
   const { user } = useAppSelector((state) => state.auth);
   const { toast } = useToast();
+  const [createOperatorDeductions, { isLoading: isSavingOperator }] = useCreateOperatorDeductionsMutation();
 
   // Log current user role for debugging
   console.log('🔍 QAModal - Current user:', user);
@@ -133,8 +135,79 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
     }
   };
 
-  const handleSave = () => {
-    // Save QA data
+  const handleSave = async () => {
+    // If weight operator, integrate API call
+    if (user?.role === 'WEIGHT_OPERATOR' && truck?.id) {
+      try {
+        const protein_deductions = proteinRows
+          .filter((row) => (row.proteinContent?.trim() || row.remark?.trim()))
+          .map((row, index) => ({
+            stack_no: index + 1,
+            protein_percentage: (row.proteinContent || '').toString(),
+            remark: row.remark || ''
+          }));
+
+        const moisture_deductions = moistureRows
+          .filter((row) => (row.moistureContent?.trim() || row.remark?.trim()))
+          .map((row, index) => ({
+            stack_no: index + 1,
+            moisture_percentage: (row.moistureContent || '').toString(),
+            remark: row.remark || ''
+          }));
+
+        const bardana_deductions = bardanaCountData
+          .filter((row) => row.numberOfBags?.toString().trim())
+          .map((row) => ({
+            number_of_bags: Number(row.numberOfBags) || 0,
+            bag_type: (row.typeOfBag || '').toLowerCase(),
+            quality: (row.quality || '').toLowerCase(),
+            remark: row.remark || ''
+          }));
+
+        const extra_deductions = remarkRows
+          .filter((row) => row.remark?.trim())
+          .map((row) => ({ remark: row.remark }));
+
+        const payload = {
+          weight_entry_id: truck.id,
+          protein_deductions,
+          moisture_deductions,
+          bardana_deductions,
+          extra_deductions
+        };
+
+        await createOperatorDeductions(payload).unwrap();
+
+        toast({ title: 'QA Data Submitted', description: 'Deductions submitted successfully.' });
+        onOpenChange(false);
+        return;
+      } catch (error: any) {
+        // Extract backend errors into a readable string
+        const data = error?.data;
+        let description = 'Could not submit deductions. Please try again.';
+        if (data) {
+          if (typeof data.detail === 'string') {
+            description = data.detail;
+          } else if (typeof data.message === 'string') {
+            description = data.message;
+          } else if (typeof data === 'object') {
+            try {
+              // Flatten field errors like { field: ["msg1", "msg2"], ... }
+              const parts: string[] = [];
+              Object.entries(data).forEach(([key, val]) => {
+                const msgs = Array.isArray(val) ? val.join(', ') : String(val);
+                parts.push(`${key}: ${msgs}`);
+              });
+              if (parts.length) description = parts.join(' | ');
+            } catch {}
+          }
+        }
+        toast({ title: 'Submission failed', description, variant: 'destructive' });
+        return;
+      }
+    }
+
+    // Non-operator fallback: local save
     const qaData = {
       truckId: truck?.id || 'unknown',
       protein: proteinRows,
@@ -144,16 +217,11 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
       timestamp: new Date().toISOString()
     };
 
-    // Store in localStorage (in real app, this would go to backend)
     const existingQAData = JSON.parse(localStorage.getItem('qaData') || '[]');
     existingQAData.push(qaData);
     localStorage.setItem('qaData', JSON.stringify(existingQAData));
 
-    toast({
-      title: "QA Data Saved",
-      description: "Quality assurance data has been saved successfully."
-    });
-
+    toast({ title: 'QA Data Saved', description: 'Quality assurance data has been saved successfully.' });
     onOpenChange(false);
   };
 
@@ -182,7 +250,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
             </div>
             <div className="space-y-4">
               <div className="grid gap-4">
-                <div className="grid gap-4 items-end grid-cols-1 md:grid-cols-2 lg:grid-cols-5">
+                <div className={`grid gap-4 items-end grid-cols-1 md:grid-cols-2 ${user?.role !== 'WEIGHT_OPERATOR' ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}` }>
                   <div>
                     <Label className="text-sm font-medium text-muted-foreground">Stack</Label>
                   </div>
@@ -192,13 +260,15 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                   <div>
                     <Label className="text-sm font-medium text-muted-foreground">Remark</Label>
                   </div>
-                  <div>
-                    <Label className="text-sm font-medium text-muted-foreground">% Deductions</Label>
-                  </div>
+                  {user?.role !== 'WEIGHT_OPERATOR' && (
+                    <div>
+                      <Label className="text-sm font-medium text-muted-foreground">% Deductions</Label>
+                    </div>
+                  )}
                   
                 </div>
                 {proteinRows.map((row, index) => (
-                  <div key={index} className="grid gap-4 items-end grid-cols-1 md:grid-cols-2 lg:grid-cols-5">
+                  <div key={index} className={`grid gap-4 items-end grid-cols-1 md:grid-cols-2 ${user?.role !== 'WEIGHT_OPERATOR' ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}` }>
                     <div>
                       <Input
                         id={`proteinStack-${index}`}
@@ -235,18 +305,20 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                         placeholder="Enter remark"
                       />
                     </div>
-                    <div>
-                      <Input
-                        id={`proteinDeduction-${index}`}
-                        value={row.deduction}
-                        onChange={(e) => {
-                          const updated = [...proteinRows];
-                          updated[index].deduction = e.target.value;
-                          setProteinRows(updated);
-                        }}
-                        placeholder="Enter deduction"
-                      />
-                    </div>
+                    {user?.role !== 'WEIGHT_OPERATOR' && (
+                      <div>
+                        <Input
+                          id={`proteinDeduction-${index}`}
+                          value={row.deduction}
+                          onChange={(e) => {
+                            const updated = [...proteinRows];
+                            updated[index].deduction = e.target.value;
+                            setProteinRows(updated);
+                          }}
+                          placeholder="Enter deduction"
+                        />
+                      </div>
+                    )}
                     <div className="flex justify-center">
                       {proteinRows.length > 1 && (
                         <Button variant="destructive" size="sm" onClick={() => removeProteinRow(index)}>
@@ -270,7 +342,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
             </div>
             <div className="space-y-4">
               <div className="grid gap-4">
-                <div className="grid gap-4 items-end grid-cols-1 md:grid-cols-2 lg:grid-cols-5">
+                <div className={`grid gap-4 items-end grid-cols-1 md:grid-cols-2 ${user?.role !== 'WEIGHT_OPERATOR' ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}` }>
                   <div>
                     <Label className="text-sm font-medium text-muted-foreground">Stack</Label>
                   </div>
@@ -280,13 +352,15 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                   <div>
                     <Label className="text-sm font-medium text-muted-foreground">Remark</Label>
                   </div>
-                  <div>
-                    <Label className="text-sm font-medium text-muted-foreground">% Deductions</Label>
-                  </div>
+                  {user?.role !== 'WEIGHT_OPERATOR' && (
+                    <div>
+                      <Label className="text-sm font-medium text-muted-foreground">% Deductions</Label>
+                    </div>
+                  )}
                     
                 </div>
                 {moistureRows.map((row, index) => (
-                  <div key={index} className="grid gap-4 items-end grid-cols-1 md:grid-cols-2 lg:grid-cols-5">
+                  <div key={index} className={`grid gap-4 items-end grid-cols-1 md:grid-cols-2 ${user?.role !== 'WEIGHT_OPERATOR' ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}` }>
                     <div>
                       <Input
                         id={`moistureStack-${index}`}
@@ -323,18 +397,20 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                         placeholder="Enter remark"
                       />
                     </div>
-                    <div>
-                      <Input
-                        id={`moistureDeduction-${index}`}
-                        value={row.deduction}
-                        onChange={(e) => {
-                          const updated = [...moistureRows];
-                          updated[index].deduction = e.target.value;
-                          setMoistureRows(updated);
-                        }}
-                        placeholder="Enter deduction"
-                      />
-                    </div>
+                    {user?.role !== 'WEIGHT_OPERATOR' && (
+                      <div>
+                        <Input
+                          id={`moistureDeduction-${index}`}
+                          value={row.deduction}
+                          onChange={(e) => {
+                            const updated = [...moistureRows];
+                            updated[index].deduction = e.target.value;
+                            setMoistureRows(updated);
+                          }}
+                          placeholder="Enter deduction"
+                        />
+                      </div>
+                    )}
                     <div className="flex justify-center">
                       {moistureRows.length > 1 && (
                         <Button variant="destructive" size="sm" onClick={() => removeMoistureRow(index)}>
@@ -460,16 +536,18 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
             </div>
             <div className="space-y-4">
               <div className="grid gap-4">
-                <div className="grid gap-4 items-end grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+                <div className={`grid gap-4 items-end grid-cols-1 md:grid-cols-2 ${user?.role !== 'WEIGHT_OPERATOR' ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}` }>
                   <div>
                     <Label className="text-sm font-medium text-muted-foreground">Remark</Label>
                   </div>
-                  <div>
-                    <Label className="text-sm font-medium text-muted-foreground">% Deduction</Label>
-                  </div>
+                  {user?.role !== 'WEIGHT_OPERATOR' && (
+                    <div>
+                      <Label className="text-sm font-medium text-muted-foreground">% Deduction</Label>
+                    </div>
+                  )}
                 </div>
                 {remarkRows.map((row, index) => (
-                  <div key={index} className="grid gap-4 items-end grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+                  <div key={index} className={`grid gap-4 items-end grid-cols-1 md:grid-cols-2 ${user?.role !== 'WEIGHT_OPERATOR' ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}` }>
                     <div>
                       <Textarea
                         id={`extraRemark-${index}`}
@@ -483,18 +561,20 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                         rows={3}
                       />
                     </div>
-                    <div>
-                      <Input
-                        id={`extraDeduction-${index}`}
-                        value={row.deduction}
-                        onChange={(e) => {
-                          const updated = [...remarkRows];
-                          updated[index].deduction = e.target.value;
-                          setRemarkRows(updated);
-                        }}
-                        placeholder="Enter deduction percentage"
-                      />
-                    </div>
+                    {user?.role !== 'WEIGHT_OPERATOR' && (
+                      <div>
+                        <Input
+                          id={`extraDeduction-${index}`}
+                          value={row.deduction}
+                          onChange={(e) => {
+                            const updated = [...remarkRows];
+                            updated[index].deduction = e.target.value;
+                            setRemarkRows(updated);
+                          }}
+                          placeholder="Enter deduction percentage"
+                        />
+                      </div>
+                    )}
                     <div className="flex justify-center">
                       {remarkRows.length > 1 && (
                         <Button variant="destructive" size="sm" onClick={() => setRemarkRows(remarkRows.filter((_, i) => i !== index))}>
@@ -513,7 +593,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
           <Button variant="outline" onClick={() => onOpenChange(false)} className="w-full sm:w-auto">
             Cancel
           </Button>
-          <Button onClick={handleSave} className="w-full sm:w-auto">
+          <Button onClick={handleSave} className="w-full sm:w-auto" disabled={isSavingOperator}>
             Save QA Data
           </Button>
         </div>

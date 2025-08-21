@@ -477,3 +477,42 @@ export interface TruckOutResponse {
   weight_entry: WeightBridgeEntry;
 } 
 
+
+// ==================== DEDUCTIONS - OPERATOR CREATE ====================
+export interface OperatorProteinDeductionItem {
+  stack_no: number;
+  protein_percentage: string;
+  remark?: string;
+}
+
+export interface OperatorMoistureDeductionItem {
+  stack_no: number;
+  moisture_percentage: string;
+  remark?: string;
+}
+
+export interface OperatorBardanaDeductionItem {
+  number_of_bags: number;
+  bag_type: string; // e.g., 'jute', 'plastic', 'paper'
+  quality: string; // normalized lower-case quality
+  remark?: string;
+}
+
+export interface OperatorExtraDeductionItem {
+  remark: string;
+}
+
+export interface OperatorCreateDeductionsRequest {
+  weight_entry_id: string;
+  protein_deductions: OperatorProteinDeductionItem[];
+  moisture_deductions: OperatorMoistureDeductionItem[];
+  bardana_deductions: OperatorBardanaDeductionItem[];
+  extra_deductions: OperatorExtraDeductionItem[];
+}
+
+export interface OperatorCreateDeductionsResponse {
+  success: boolean;
+  message?: string;
+  data?: any;
+}
+

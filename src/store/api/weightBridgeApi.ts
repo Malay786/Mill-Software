@@ -7,6 +7,8 @@ import {
   TodaySummaryResponse,
   TruckOutRequest,
   TruckOutResponse,
+  OperatorCreateDeductionsRequest,
+  OperatorCreateDeductionsResponse,
 } from './types';
 import { EndpointBuilder } from '@reduxjs/toolkit/query';
 
@@ -178,5 +180,15 @@ export const buildWeightBridgeEndpoints = (builder: EndpointBuilder<any, any, an
       { type: 'WeightBridgeEntry', id },
       'WeightBridgeEntry',
     ],
+  }),
+
+  // Operator create deductions
+  createOperatorDeductions: builder.mutation<OperatorCreateDeductionsResponse, OperatorCreateDeductionsRequest>({
+    query: (payload) => ({
+      url: '/weight-bridge/deductions/operator_create/',
+      method: 'POST',
+      body: payload,
+    }),
+    invalidatesTags: ['WeightBridgeEntry'],
   }),
 }); 

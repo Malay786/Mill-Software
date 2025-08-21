@@ -19,6 +19,11 @@ export function Layout() {
     return <Navigate to="/all-orders" replace />;
   }
 
+  // Redirect weight operators to QA Panel if they try to access root
+  if (user?.role === 'WEIGHT_OPERATOR' && location.pathname === '/') {
+    return <Navigate to="/qa-panel" replace />;
+  }
+
   return (
     <div className="flex h-screen bg-background overflow-hidden">
       {/* Desktop Sidebar */}

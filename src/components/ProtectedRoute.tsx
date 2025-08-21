@@ -33,6 +33,14 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     }
   }
 
+  // Weight operator can only access QA Panel routes
+  if (user.role === 'WEIGHT_OPERATOR') {
+    const isQAPanelRoute = location.pathname === '/qa-panel' || location.pathname.startsWith('/qa-panel/');
+    if (!isQAPanelRoute) {
+      return <Navigate to="/qa-panel" replace />;
+    }
+  }
+
   // Check if user role is allowed
   if (allowedRoles && !allowedRoles.includes(user.role)) {
     return <Navigate to="/" replace />;

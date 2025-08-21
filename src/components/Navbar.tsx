@@ -117,14 +117,14 @@ export default function Navbar() {
                   {/* Menu */}
                   <div ref={mobileMenuRef} className="absolute top-16 left-0 right-0 bg-background border-b border-border md:hidden z-50 shadow-lg">
                     <div className="flex flex-col space-y-1 p-4">
-                      <Link to={user?.role === 'BROKER' ? '/all-orders' : '/'} onClick={() => setIsMobileMenuOpen(false)}>
+                      <Link to={user?.role === 'BROKER' ? '/all-orders' : user?.role === 'WEIGHT_OPERATOR' ? '/qa-panel' : '/'} onClick={() => setIsMobileMenuOpen(false)}>
                         <Button variant="ghost" size="sm" className="w-full justify-start">
-                          {user?.role === 'BROKER' ? 'All Orders' : 'Dashboard'}
+                          {user?.role === 'BROKER' ? 'All Orders' : user?.role === 'WEIGHT_OPERATOR' ? 'QA Panel' : 'Dashboard'}
                         </Button>
                       </Link>
                       
-                      {/* Show management links only to non-broker users */}
-                      {user?.role !== 'BROKER' && (
+                      {/* Show management links only to non-broker and non-weight-operator users */}
+                      {user?.role !== 'BROKER' && user?.role !== 'WEIGHT_OPERATOR' && (
                         <>
                           <Link to="/user-management" onClick={() => setIsMobileMenuOpen(false)}>
                             <Button variant="ghost" size="sm" className="w-full justify-start">
@@ -155,14 +155,14 @@ export default function Navbar() {
 
               {/* Desktop Navigation Links */}
               <div className="hidden md:flex items-center space-x-4">
-                <Link to={user?.role === 'BROKER' ? '/all-orders' : '/'}>
+                <Link to={user?.role === 'BROKER' ? '/all-orders' : user?.role === 'WEIGHT_OPERATOR' ? '/qa-panel' : '/'}>
                   <Button variant="ghost" size="sm">
-                    {user?.role === 'BROKER' ? 'All Orders' : 'Dashboard'}
+                    {user?.role === 'BROKER' ? 'All Orders' : user?.role === 'WEIGHT_OPERATOR' ? 'QA Panel' : 'Dashboard'}
                   </Button>
                 </Link>
                 
-                {/* Show management links only to non-broker users */}
-                {user?.role !== 'BROKER' && (
+                {/* Show management links only to non-broker and non-weight-operator users */}
+                {user?.role !== 'BROKER' && user?.role !== 'WEIGHT_OPERATOR' && (
                   <>
                     <Link to="/user-management">
                       <Button variant="ghost" size="sm">

@@ -27,6 +27,18 @@ const getNavigationSections = (userRole: string) => {
     ];
   }
 
+  // Weight Operators can only see QA Panel
+  if (userRole === 'WEIGHT_OPERATOR') {
+    return [
+      {
+        title: "QUALITY CONTROL",
+        items: [
+          { name: "QA Panel", path: "/qa-panel", icon: ClipboardCheck }
+        ]
+      }
+    ];
+  }
+
   // All other roles see full navigation
   return [
     {

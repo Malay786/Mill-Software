@@ -90,6 +90,7 @@ export {
 
   // Weight Bridge Integration hooks
   useFinalizeWeightBridgeEntryMutation,
+  useCreateOperatorDeductionsMutation,
 
   // Weight Bridge Entry Management hooks
   useGetWeightBridgeEntriesQuery,

@@ -66,7 +66,11 @@ const App = () => (
                     <POComparison />
                   </ProtectedRoute>
                 } />
-                <Route path="all-orders" element={<AllOrders />} />
+                <Route path="all-orders" element={
+                  <ProtectedRoute>
+                    <AllOrders />
+                  </ProtectedRoute>
+                } />
                 <Route path="user-management" element={
                   <ProtectedRoute allowedRoles={['ADMIN']}>
                     <UserManagement />
