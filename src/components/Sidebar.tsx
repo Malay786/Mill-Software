@@ -27,9 +27,16 @@ const getNavigationSections = (userRole: string) => {
     ];
   }
 
-  // Weight Operators can only see QA Panel
+  // Weight Operators can see Truck In, Truck Out, and QA Panel
   if (userRole === 'WEIGHT_OPERATOR') {
     return [
+      {
+        title: "SCANNING",
+        items: [
+          { name: "Truck In", path: "/truck-in", icon: Truck },
+          { name: "Truck Out", path: "/truck-out", icon: Truck }
+        ]
+      },
       {
         title: "QUALITY CONTROL",
         items: [

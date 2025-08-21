@@ -19,9 +19,9 @@ export function Layout() {
     return <Navigate to="/all-orders" replace />;
   }
 
-  // Redirect weight operators to QA Panel if they try to access root
+  // Redirect weight operators to Truck In if they try to access root
   if (user?.role === 'WEIGHT_OPERATOR' && location.pathname === '/') {
-    return <Navigate to="/qa-panel" replace />;
+    return <Navigate to="/truck-in" replace />;
   }
 
   return (

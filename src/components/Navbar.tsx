@@ -117,9 +117,9 @@ export default function Navbar() {
                   {/* Menu */}
                   <div ref={mobileMenuRef} className="absolute top-16 left-0 right-0 bg-background border-b border-border md:hidden z-50 shadow-lg">
                     <div className="flex flex-col space-y-1 p-4">
-                      <Link to={user?.role === 'BROKER' ? '/all-orders' : user?.role === 'WEIGHT_OPERATOR' ? '/qa-panel' : '/'} onClick={() => setIsMobileMenuOpen(false)}>
+                      <Link to={user?.role === 'BROKER' ? '/all-orders' : user?.role === 'WEIGHT_OPERATOR' ? '/truck-in' : '/'} onClick={() => setIsMobileMenuOpen(false)}>
                         <Button variant="ghost" size="sm" className="w-full justify-start">
-                          {user?.role === 'BROKER' ? 'All Orders' : user?.role === 'WEIGHT_OPERATOR' ? 'QA Panel' : 'Dashboard'}
+                          {user?.role === 'BROKER' ? 'All Orders' : user?.role === 'WEIGHT_OPERATOR' ? 'Truck In' : 'Dashboard'}
                         </Button>
                       </Link>
                       
@@ -155,9 +155,9 @@ export default function Navbar() {
 
               {/* Desktop Navigation Links */}
               <div className="hidden md:flex items-center space-x-4">
-                <Link to={user?.role === 'BROKER' ? '/all-orders' : user?.role === 'WEIGHT_OPERATOR' ? '/qa-panel' : '/'}>
+                <Link to={user?.role === 'BROKER' ? '/all-orders' : user?.role === 'WEIGHT_OPERATOR' ? '/truck-in' : '/'}>
                   <Button variant="ghost" size="sm">
-                    {user?.role === 'BROKER' ? 'All Orders' : user?.role === 'WEIGHT_OPERATOR' ? 'QA Panel' : 'Dashboard'}
+                    {user?.role === 'BROKER' ? 'All Orders' : user?.role === 'WEIGHT_OPERATOR' ? 'Truck In' : 'Dashboard'}
                   </Button>
                 </Link>
                 

@@ -455,9 +455,9 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                     <Label className="text-sm font-medium text-muted-foreground">Remark</Label>
                   </div>
                   {user?.role !== 'WEIGHT_OPERATOR' && (
-                    <div>
-                      <Label className="text-sm font-medium text-muted-foreground">% Deductions</Label>
-                    </div>
+                  <div>
+                    <Label className="text-sm font-medium text-muted-foreground">% Deductions</Label>
+                  </div>
                   )}
                   
                 </div>
@@ -500,18 +500,18 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                       />
                     </div>
                     {user?.role !== 'WEIGHT_OPERATOR' && (
-                      <div>
-                        <Input
-                          id={`proteinDeduction-${index}`}
-                          value={row.deduction}
-                          onChange={(e) => {
-                            const updated = [...proteinRows];
-                            updated[index].deduction = e.target.value;
-                            setProteinRows(updated);
-                          }}
-                          placeholder="Enter deduction"
-                        />
-                      </div>
+                    <div>
+                      <Input
+                        id={`proteinDeduction-${index}`}
+                        value={row.deduction}
+                        onChange={(e) => {
+                          const updated = [...proteinRows];
+                          updated[index].deduction = e.target.value;
+                          setProteinRows(updated);
+                        }}
+                        placeholder="Enter deduction"
+                      />
+                    </div>
                     )}
                     <div className="flex justify-center">
                       {proteinRows.length > 1 && (
@@ -547,9 +547,9 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                     <Label className="text-sm font-medium text-muted-foreground">Remark</Label>
                   </div>
                   {user?.role !== 'WEIGHT_OPERATOR' && (
-                    <div>
-                      <Label className="text-sm font-medium text-muted-foreground">% Deductions</Label>
-                    </div>
+                  <div>
+                    <Label className="text-sm font-medium text-muted-foreground">% Deductions</Label>
+                  </div>
                   )}
                     
                 </div>
@@ -592,18 +592,18 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                       />
                     </div>
                     {user?.role !== 'WEIGHT_OPERATOR' && (
-                      <div>
-                        <Input
-                          id={`moistureDeduction-${index}`}
-                          value={row.deduction}
-                          onChange={(e) => {
-                            const updated = [...moistureRows];
-                            updated[index].deduction = e.target.value;
-                            setMoistureRows(updated);
-                          }}
-                          placeholder="Enter deduction"
-                        />
-                      </div>
+                    <div>
+                      <Input
+                        id={`moistureDeduction-${index}`}
+                        value={row.deduction}
+                        onChange={(e) => {
+                          const updated = [...moistureRows];
+                          updated[index].deduction = e.target.value;
+                          setMoistureRows(updated);
+                        }}
+                        placeholder="Enter deduction"
+                      />
+                    </div>
                     )}
                     <div className="flex justify-center">
                       {moistureRows.length > 1 && (
@@ -742,8 +742,8 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                 </div>
                 {remarkRows.map((row, index) => (
                   <div key={index} className={`grid gap-4 items-end grid-cols-1 md:grid-cols-2 ${user?.role !== 'WEIGHT_OPERATOR' ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}` }>
-                    <div>
-                      <Textarea
+            <div>
+              <Textarea
                         id={`extraRemark-${index}`}
                         value={row.remark}
                         onChange={(e) => {
@@ -751,7 +751,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                           updated[index].remark = e.target.value;
                           setRemarkRows(updated);
                         }}
-                        placeholder="Enter remarks here..."
+                placeholder="Enter remarks here..."
                         rows={3}
                       />
                     </div>
@@ -793,7 +793,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
         disabled={isSavingOperator || isSavingAdmin || isLoadingDeduction}
       >
         {isSavingOperator ? 'Saving...' : isSavingAdmin ? 'Updating...' : user?.role === 'ADMIN' ? 'Update Deduction Percentages' : 'Save QA Data'}
-      </Button>
+          </Button>
         </div>
       </DialogContent>
     </Dialog>

@@ -33,11 +33,14 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     }
   }
 
-  // Weight operator can only access QA Panel routes
+  // Weight operator can access Truck In, Truck Out, and QA Panel routes
   if (user.role === 'WEIGHT_OPERATOR') {
-    const isQAPanelRoute = location.pathname === '/qa-panel' || location.pathname.startsWith('/qa-panel/');
-    if (!isQAPanelRoute) {
-      return <Navigate to="/qa-panel" replace />;
+    const allowedRoutes = ['/truck-in', '/truck-out', '/qa-panel'];
+    const isAllowedRoute = allowedRoutes.some(route => 
+      location.pathname === route || location.pathname.startsWith(route + '/')
+    );
+    if (!isAllowedRoute) {
+      return <Navigate to="/truck-in" replace />;
     }
   }
 
