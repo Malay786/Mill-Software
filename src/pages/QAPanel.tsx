@@ -102,6 +102,7 @@ export default function QAPanel() {
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead className="whitespace-nowrap">PO No</TableHead>
               <TableHead className="whitespace-nowrap">Vehicle Number</TableHead>
               <TableHead className="whitespace-nowrap">Supplier Name</TableHead>
               <TableHead className="whitespace-nowrap">Gross Weight</TableHead>
@@ -119,7 +120,7 @@ export default function QAPanel() {
           <TableBody>
                          {filteredEntries.length === 0 ? (
                <TableRow>
-                 <TableCell colSpan={12} className="text-center py-8 text-muted-foreground">
+                 <TableCell colSpan={13} className="text-center py-8 text-muted-foreground">
                    {entries.length === 0 
                      ? "No weight bridge entries available for QA" 
                      : `No entries found with status: ${statusFilter}`
@@ -129,6 +130,9 @@ export default function QAPanel() {
             ) : (
               filteredEntries.map((entry) => (
                 <TableRow key={entry.weight_entry_id}>
+                  <TableCell className="whitespace-nowrap">
+                    {entry.po_no || '-'}
+                  </TableCell>
                   <TableCell className="font-medium whitespace-nowrap">
                     {entry.vehicle_no}
                   </TableCell>

@@ -14,7 +14,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { ScanBillModal } from "@/components/modals/ScanBillModal";
 import { ViewTruckModal } from "@/components/modals/ViewTruckModal";
-import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast-redux";
 import { useAppSelector } from "@/store/hooks";
 import {
@@ -37,7 +36,6 @@ export default function TruckIn() {
   const [showViewModal, setShowViewModal] = useState(false);
   const [selectedEntry, setSelectedEntry] = useState<WeightBridgeEntry | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("all");
-  const navigate = useNavigate();
 
   // OCR Processing hooks
   const { data: sessionsData, isLoading: sessionsLoading } = useGetOCRSessionsQuery(undefined);
@@ -70,17 +68,9 @@ export default function TruckIn() {
     return true;
   });
 
-  const handleQAPanel = (entry: WeightBridgeEntry) => {
-    navigate(`/qa-panel/${entry.weight_entry_id}`, { state: { entry } });
-  };
-
   const handleView = (entry: WeightBridgeEntry) => {
     setSelectedEntry(entry);
     setShowViewModal(true);
-  };
-
-  const handleCompare = (entry: WeightBridgeEntry) => {
-    navigate('/po-comparison', { state: { selectedEntry: entry } });
   };
 
   // Check permissions
@@ -231,29 +221,13 @@ export default function TruckIn() {
                         {new Date(entry.entry_time).toLocaleString()}
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
-                        <div className="flex space-x-2">
-                          <Button 
-                            size="sm" 
-                            variant="outline" 
-                            onClick={() => handleView(entry)}
-                          >
-                            View
-                          </Button>
-                          <Button 
-                            size="sm" 
-                            variant="outline" 
-                            onClick={() => handleQAPanel(entry)}
-                          >
-                            QA Panel
-                          </Button>
-                          <Button 
-                            size="sm" 
-                            variant="outline" 
-                            onClick={() => handleCompare(entry)}
-                          >
-                            Compare
-                          </Button>
-                        </div>
+                        <Button 
+                          size="sm" 
+                          variant="outline" 
+                          onClick={() => handleView(entry)}
+                        >
+                          View
+                        </Button>
                       </TableCell>
                     </TableRow>
                   ))

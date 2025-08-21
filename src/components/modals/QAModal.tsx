@@ -57,6 +57,7 @@ interface BardanaCountData {
 
 interface RemarkData {
   remark: string;
+  deduction: string;
 }
 
 export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
@@ -84,7 +85,8 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
 
   // Remark Section - single textarea
   const [remarkData, setRemarkData] = useState<RemarkData>({
-    remark: ""
+    remark: "",
+    deduction: ""
   });
 
   if (!truck) {
@@ -169,7 +171,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
             <TabsTrigger value="protein">Protein</TabsTrigger>
             <TabsTrigger value="moisture">Moisture</TabsTrigger>
             <TabsTrigger value="bardana-count">Bardana Count</TabsTrigger>
-            <TabsTrigger value="remark">Remark</TabsTrigger>
+            <TabsTrigger value="remark">Extra</TabsTrigger>
           </TabsList>
 
           <TabsContent value="protein" className="space-y-4">
@@ -424,7 +426,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                         <SelectContent>
                           <SelectItem value="Very Poor">Very Poor</SelectItem>
                           <SelectItem value="Poor">Poor</SelectItem>
-                          <SelectItem value="Acceptable">Acceptable</SelectItem>
+                          <SelectItem value="IFSC">IFSC</SelectItem>
                           <SelectItem value="Good">Good</SelectItem>
                         </SelectContent>
                       </Select>
@@ -465,16 +467,27 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
           </TabsContent>
 
           <TabsContent value="remark" className="space-y-4">
-            <h3 className="text-lg font-semibold">Remark Section</h3>
-            <div>
-              <Label htmlFor="remarkText" className="text-sm font-medium text-muted-foreground">Remark</Label>
-              <Textarea
-                id="remarkText"
-                value={remarkData.remark}
-                onChange={(e) => setRemarkData({ remark: e.target.value })}
-                placeholder="Enter remarks here..."
-                rows={4}
-              />
+            <h3 className="text-lg font-semibold">Extra Section</h3>
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="remarkText" className="text-sm font-medium text-muted-foreground">Remark</Label>
+                <Textarea
+                  id="remarkText"
+                  value={remarkData.remark}
+                  onChange={(e) => setRemarkData({ ...remarkData, remark: e.target.value })}
+                  placeholder="Enter remarks here..."
+                  rows={4}
+                />
+              </div>
+              <div>
+                <Label htmlFor="deductionText" className="text-sm font-medium text-muted-foreground">% Deduction</Label>
+                <Input
+                  id="deductionText"
+                  value={remarkData.deduction}
+                  onChange={(e) => setRemarkData({ ...remarkData, deduction: e.target.value })}
+                  placeholder="Enter deduction percentage"
+                />
+              </div>
             </div>
           </TabsContent>
         </Tabs>
