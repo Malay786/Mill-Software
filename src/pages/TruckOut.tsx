@@ -31,6 +31,7 @@ export default function TruckOut() {
               <TableHead className="whitespace-nowrap">Bill Wt</TableHead>
               <TableHead className="whitespace-nowrap">Bags</TableHead>
               <TableHead className="whitespace-nowrap">Rate</TableHead>
+              <TableHead className="whitespace-nowrap">Bill Amount</TableHead>
               <TableHead className="whitespace-nowrap">Total Amount</TableHead>
               <TableHead className="whitespace-nowrap">PO No</TableHead>
               <TableHead className="whitespace-nowrap">Bill No</TableHead>
@@ -42,19 +43,19 @@ export default function TruckOut() {
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={14} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={15} className="text-center py-8 text-muted-foreground">
                   Loading...
                 </TableCell>
               </TableRow>
             ) : error ? (
               <TableRow>
-                <TableCell colSpan={14} className="text-center py-8 text-destructive">
+                <TableCell colSpan={15} className="text-center py-8 text-destructive">
                   Failed to load entries
                 </TableCell>
               </TableRow>
             ) : entries.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={14} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={15} className="text-center py-8 text-muted-foreground">
                   No truck-out entries found
                 </TableCell>
               </TableRow>
@@ -69,6 +70,7 @@ export default function TruckOut() {
                   <TableCell className="whitespace-nowrap">{Number(entry.bill_weight).toFixed(2)}</TableCell>
                   <TableCell className="whitespace-nowrap">{entry.bag_quantity}</TableCell>
                   <TableCell className="whitespace-nowrap">₹{Number(entry.rate).toFixed(2)}</TableCell>
+                  <TableCell className="whitespace-nowrap">₹{Number(entry.bill_amount).toFixed(2)}</TableCell>
                   <TableCell className="whitespace-nowrap">₹{Number(entry.total_amt ?? entry.total_amount).toFixed(2)}</TableCell>
                   <TableCell className="whitespace-nowrap">{entry.po_no || '-'}</TableCell>
                   <TableCell className="whitespace-nowrap">{entry.bill_no || '-'}</TableCell>

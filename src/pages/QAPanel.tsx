@@ -111,6 +111,7 @@ export default function QAPanel() {
               <TableHead className="whitespace-nowrap">Bill Weight</TableHead>
               <TableHead className="whitespace-nowrap">Bag Quantity</TableHead>
               <TableHead className="whitespace-nowrap">Rate</TableHead>
+              <TableHead className="whitespace-nowrap">Bill Amount</TableHead>
               <TableHead className="whitespace-nowrap">Total Amount</TableHead>
               <TableHead className="whitespace-nowrap">Status</TableHead>
               <TableHead className="whitespace-nowrap">Entry Time</TableHead>
@@ -120,7 +121,7 @@ export default function QAPanel() {
           <TableBody>
                          {filteredEntries.length === 0 ? (
                <TableRow>
-                 <TableCell colSpan={13} className="text-center py-8 text-muted-foreground">
+                 <TableCell colSpan={14} className="text-center py-8 text-muted-foreground">
                    {entries.length === 0 
                      ? "No trucked out entries pending QA" 
                      : `No entries found with status: ${statusFilter}`
@@ -156,6 +157,9 @@ export default function QAPanel() {
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
                     ₹{Number(entry.rate).toFixed(2)}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    ₹{Number(entry.bill_amount).toFixed(2)}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
                     ₹{Number(entry.total_amt ?? entry.total_amount).toFixed(2)}

@@ -449,6 +449,109 @@ export interface VehicleDetailsResponse {
   entries: WeightBridgeEntry[];
 }
 
+// PO Comparison Types
+export interface ProteinDeduction {
+  id: string;
+  stack_no: number;
+  protein_percentage: number;
+  remark: string;
+  deduction_percentage: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MoistureDeduction {
+  id: string;
+  stack_no: number;
+  moisture_percentage: number;
+  remark: string;
+  deduction_percentage: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BardanaDeduction {
+  id: string;
+  number_of_bags: number;
+  bag_type: string;
+  quality: string;
+  remark: string;
+  deduction_amount: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ExtraDeduction {
+  id: string;
+  remark: string;
+  deduction_percentage: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DeductionData {
+  deduction_id: string;
+  op_inop: string;
+  hecto_litre_weight: number | null;
+  dalali_amount: number;
+  variation: number;
+  variation_deduction_amount: number;
+  labour_amount: number;
+  tds_amount: number;
+  cd1_percentage_amount: number;
+  total_deduction_amount: number;
+  final_amount: number;
+  protein_deductions: ProteinDeduction[];
+  moisture_deductions: MoistureDeduction[];
+  bardana_deductions: BardanaDeduction[];
+  extra_deductions: ExtraDeduction[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface POComparisonEntry {
+  weight_entry_id: string;
+  vehicle_no: string;
+  gross_weight: number;
+  tare_weight: number;
+  net_weight: number;
+  bill_weight: number;
+  supplier: {
+    name: string;
+  };
+  entry_time: string;
+  bill_amount: number;
+  total_amt: number;
+  bag_quantity: number;
+  rate: number;
+  po_no: string;
+  bill_no: string;
+  truckout: boolean;
+  qa_status: boolean;
+  deduction?: DeductionData | null;
+}
+
+export interface POComparisonData {
+  po_no: string;
+  po_total_quantity: number;
+  po_rate: number;
+  delivery_type: string;
+  supplier_name: string;
+  po_date: string;
+  total_delivered_weight: number;
+  total_delivered_amount: number;
+  weight_entries_count: number;
+  completion_percentage: number;
+  weight_entries: POComparisonEntry[];
+}
+
+export interface POComparisonFilters {
+  supplier_id?: string;
+  date_from?: string;
+  date_to?: string;
+  include_details?: boolean;
+}
+
 export interface TodaySummaryResponse {
   date: string;
   total_entries: number;

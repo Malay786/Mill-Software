@@ -157,6 +157,7 @@ export const {
   useGetEntryDeductionQuery,
   useGetQAPanelEntriesQuery,
   useUpdateQAStatusMutation,
+  useGetPOComparisonQuery,
 
   // Utility hooks
   useGetProcessingStatusQuery,

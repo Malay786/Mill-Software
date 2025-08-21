@@ -12,6 +12,8 @@ import {
   DeductionDetailResponse,
   AdminUpdateDeductionRequest,
   AdminUpdateDeductionResponse,
+  POComparisonData,
+  POComparisonFilters,
 } from './types';
 import { EndpointBuilder } from '@reduxjs/toolkit/query';
 
@@ -203,5 +205,33 @@ export const buildWeightBridgeEndpoints = (builder: EndpointBuilder<any, any, an
       body: payload,
     }),
     invalidatesTags: ['WeightBridgeEntry'],
+  }),
+
+  // Get PO comparison data
+  getPOComparison: builder.query<POComparisonData[], POComparisonFilters>({
+    query: (filters) => {
+      const params = new URLSearchParams();
+      
+      // Add filters
+      Object.entries(filters).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== '') {
+          params.append(key, value.toString());
+        }
+      });
+      
+      const url = `/weight-bridge/entries/po_comparison/?${params.toString()}`;
+      console.log('🏗️ Weight Bridge API - getPOComparison query URL:', url);
+      return url;
+    },
+    async onQueryStarted(_: POComparisonFilters, { queryFulfilled }: { queryFulfilled: any }) {
+      try {
+        console.log('🏗️ Weight Bridge API - Fetching PO comparison data...');
+        const { data } = await queryFulfilled;
+        console.log('🏗️ Weight Bridge API - Get PO comparison response:', data);
+      } catch (error) {
+        console.error('🏗️ Weight Bridge API - Get PO comparison error:', error);
+      }
+    },
+    providesTags: ['WeightBridgeEntry'],
   }),
 }); 
