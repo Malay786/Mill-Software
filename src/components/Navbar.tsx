@@ -16,6 +16,16 @@ import { logout } from '@/store/slices/authSlice';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Package, LogIn, UserPlus, Users, LogOut, User, Menu } from 'lucide-react';
 
+// Helper function to get user initials
+const getInitials = (name: string) => {
+  return name
+    .split(' ')
+    .map(word => word.charAt(0))
+    .join('')
+    .toUpperCase()
+    .slice(0, 2);
+};
+
 export default function Navbar() {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
@@ -107,32 +117,37 @@ export default function Navbar() {
                   {/* Menu */}
                   <div ref={mobileMenuRef} className="absolute top-16 left-0 right-0 bg-background border-b border-border md:hidden z-50 shadow-lg">
                     <div className="flex flex-col space-y-1 p-4">
-                      <Link to="/" onClick={() => setIsMobileMenuOpen(false)}>
+                      <Link to={user?.role === 'BROKER' ? '/all-orders' : '/'} onClick={() => setIsMobileMenuOpen(false)}>
                         <Button variant="ghost" size="sm" className="w-full justify-start">
-                          Dashboard
+                          {user?.role === 'BROKER' ? 'All Orders' : 'Dashboard'}
                         </Button>
                       </Link>
                       
-                      <Link to="/user-management" onClick={() => setIsMobileMenuOpen(false)}>
-                        <Button variant="ghost" size="sm" className="w-full justify-start">
-                          <Users className="h-4 w-4 mr-2" />
-                          Users
-                        </Button>
-                      </Link>
-                      
-                      <Link to="/supplier-management" onClick={() => setIsMobileMenuOpen(false)}>
-                        <Button variant="ghost" size="sm" className="w-full justify-start">
-                          <Package className="h-4 w-4 mr-2" />
-                          Suppliers
-                        </Button>
-                      </Link>
-                      
-                      <Link to="/product-management" onClick={() => setIsMobileMenuOpen(false)}>
-                        <Button variant="ghost" size="sm" className="w-full justify-start">
-                          <Package className="h-4 w-4 mr-2" />
-                          Products
-                        </Button>
-                      </Link>
+                      {/* Show management links only to non-broker users */}
+                      {user?.role !== 'BROKER' && (
+                        <>
+                          <Link to="/user-management" onClick={() => setIsMobileMenuOpen(false)}>
+                            <Button variant="ghost" size="sm" className="w-full justify-start">
+                              <Users className="h-4 w-4 mr-2" />
+                              Users
+                            </Button>
+                          </Link>
+                          
+                          <Link to="/supplier-management" onClick={() => setIsMobileMenuOpen(false)}>
+                            <Button variant="ghost" size="sm" className="w-full justify-start">
+                              <Package className="h-4 w-4 mr-2" />
+                              Suppliers
+                            </Button>
+                          </Link>
+                          
+                          <Link to="/product-management" onClick={() => setIsMobileMenuOpen(false)}>
+                            <Button variant="ghost" size="sm" className="w-full justify-start">
+                              <Package className="h-4 w-4 mr-2" />
+                              Products
+                            </Button>
+                          </Link>
+                        </>
+                      )}
                     </div>
                   </div>
                 </>
@@ -140,33 +155,37 @@ export default function Navbar() {
 
               {/* Desktop Navigation Links */}
               <div className="hidden md:flex items-center space-x-4">
-                <Link to="/">
+                <Link to={user?.role === 'BROKER' ? '/all-orders' : '/'}>
                   <Button variant="ghost" size="sm">
-                    Dashboard
+                    {user?.role === 'BROKER' ? 'All Orders' : 'Dashboard'}
                   </Button>
                 </Link>
                 
-                {/* Temporarily show to all users */}
-                <Link to="/user-management">
-                  <Button variant="ghost" size="sm">
-                    <Users className="h-4 w-4 mr-2" />
-                    Users
-                  </Button>
-                </Link>
-                
-                <Link to="/supplier-management">
-                  <Button variant="ghost" size="sm">
-                    <Package className="h-4 w-4 mr-2" />
-                    Suppliers
-                  </Button>
-                </Link>
-                
-                <Link to="/product-management">
-                  <Button variant="ghost" size="sm">
-                    <Package className="h-4 w-4 mr-2" />
-                    Products
-                  </Button>
-                </Link>
+                {/* Show management links only to non-broker users */}
+                {user?.role !== 'BROKER' && (
+                  <>
+                    <Link to="/user-management">
+                      <Button variant="ghost" size="sm">
+                        <Users className="h-4 w-4 mr-2" />
+                        Users
+                      </Button>
+                    </Link>
+                    
+                    <Link to="/supplier-management">
+                      <Button variant="ghost" size="sm">
+                        <Package className="h-4 w-4 mr-2" />
+                        Suppliers
+                      </Button>
+                    </Link>
+                    
+                    <Link to="/product-management">
+                      <Button variant="ghost" size="sm">
+                        <Package className="h-4 w-4 mr-2" />
+                        Products
+                      </Button>
+                    </Link>
+                  </>
+                )}
               </div>
 
               {/* User Menu */}

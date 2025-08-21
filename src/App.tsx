@@ -8,6 +8,7 @@ import { store } from './store';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ReduxToast } from './components/ReduxToast';
 import { Layout } from "./components/Layout";
+import { ProtectedRoute } from "./components/ProtectedRoute";
 import TruckIn from "./pages/TruckIn";
 import TruckOut from "./pages/TruckOut";
 import QAPanel from "./pages/QAPanel";
@@ -35,16 +36,52 @@ const App = () => (
               <Route path="/login" element={<Login />} />
               <Route path="/signup" element={<Signup />} />
               <Route path="/" element={<Layout />}>
-                <Route index element={<TruckIn />} />
-                <Route path="truck-in" element={<TruckIn />} />
-                <Route path="truck-out" element={<TruckOut />} />
-                <Route path="qa-panel" element={<QAPanel />} />
-                <Route path="qa-panel/:truckId" element={<QAPanel />} />
-                <Route path="po-comparison" element={<POComparison />} />
+                <Route index element={
+                  <ProtectedRoute restrictedRoles={['BROKER']}>
+                    <TruckIn />
+                  </ProtectedRoute>
+                } />
+                <Route path="truck-in" element={
+                  <ProtectedRoute restrictedRoles={['BROKER']}>
+                    <TruckIn />
+                  </ProtectedRoute>
+                } />
+                <Route path="truck-out" element={
+                  <ProtectedRoute restrictedRoles={['BROKER']}>
+                    <TruckOut />
+                  </ProtectedRoute>
+                } />
+                <Route path="qa-panel" element={
+                  <ProtectedRoute restrictedRoles={['BROKER']}>
+                    <QAPanel />
+                  </ProtectedRoute>
+                } />
+                <Route path="qa-panel/:truckId" element={
+                  <ProtectedRoute restrictedRoles={['BROKER']}>
+                    <QAPanel />
+                  </ProtectedRoute>
+                } />
+                <Route path="po-comparison" element={
+                  <ProtectedRoute restrictedRoles={['BROKER']}>
+                    <POComparison />
+                  </ProtectedRoute>
+                } />
                 <Route path="all-orders" element={<AllOrders />} />
-                <Route path="user-management" element={<UserManagement />} />
-                <Route path="supplier-management" element={<SupplierManagement />} />
-                <Route path="product-management" element={<ProductManagement />} />
+                <Route path="user-management" element={
+                  <ProtectedRoute allowedRoles={['ADMIN']}>
+                    <UserManagement />
+                  </ProtectedRoute>
+                } />
+                <Route path="supplier-management" element={
+                  <ProtectedRoute allowedRoles={['ADMIN', 'SUPERVISOR']}>
+                    <SupplierManagement />
+                  </ProtectedRoute>
+                } />
+                <Route path="product-management" element={
+                  <ProtectedRoute restrictedRoles={['BROKER']}>
+                    <ProductManagement />
+                  </ProtectedRoute>
+                } />
               </Route>
               <Route path="*" element={<NotFound />} />
             </Routes>

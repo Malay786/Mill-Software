@@ -1,4 +1,4 @@
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation, Navigate } from "react-router-dom";
 import { Sidebar } from "./Sidebar";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useState } from "react";
@@ -6,10 +6,18 @@ import { Button } from "@/components/ui/button";
 import { Menu, X } from "lucide-react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import Navbar from "@/components/Navbar";
+import { useAppSelector } from "@/store/hooks";
 
 export function Layout() {
   const isMobile = useIsMobile();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { user } = useAppSelector((state) => state.auth);
+  const location = useLocation();
+
+  // Redirect brokers to All Orders page if they try to access root
+  if (user?.role === 'BROKER' && location.pathname === '/') {
+    return <Navigate to="/all-orders" replace />;
+  }
 
   return (
     <div className="flex h-screen bg-background overflow-hidden">

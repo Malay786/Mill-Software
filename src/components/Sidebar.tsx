@@ -8,46 +8,67 @@ import {
   ShoppingCart,
   Package
 } from "lucide-react";
+import { useAppSelector } from "@/store/hooks";
 
 interface SidebarProps {
   onNavigate?: () => void;
 }
 
-const navigationSections = [
-  {
-    title: "SCANNING",
-    items: [
-      { name: "Truck In", path: "/truck-in", icon: Truck },
-      { name: "Truck Out", path: "/truck-out", icon: Truck }
-    ]
-  },
-  {
-    title: "QUALITY CONTROL", 
-    items: [
-      { name: "QA Panel", path: "/qa-panel", icon: ClipboardCheck }
-    ]
-  },
-  {
-    title: "ORDERS & REPORT",
-    items: [
-      { name: "All Orders", path: "/all-orders", icon: ShoppingCart },
-      { name: "PO Comparison", path: "/po-comparison", icon: BarChart3 }
-    ]
-  },
-  {
-    title: "MANAGEMENT",
-    items: [
-      { name: "Products", path: "/product-management", icon: Package }
-    ]
+const getNavigationSections = (userRole: string) => {
+  // Brokers can only see All Orders
+  if (userRole === 'BROKER') {
+    return [
+      {
+        title: "ORDERS",
+        items: [
+          { name: "All Orders", path: "/all-orders", icon: ShoppingCart }
+        ]
+      }
+    ];
   }
-];
+
+  // All other roles see full navigation
+  return [
+    {
+      title: "SCANNING",
+      items: [
+        { name: "Truck In", path: "/truck-in", icon: Truck },
+        { name: "Truck Out", path: "/truck-out", icon: Truck }
+      ]
+    },
+    {
+      title: "QUALITY CONTROL", 
+      items: [
+        { name: "QA Panel", path: "/qa-panel", icon: ClipboardCheck }
+      ]
+    },
+    {
+      title: "ORDERS & REPORT",
+      items: [
+        { name: "All Orders", path: "/all-orders", icon: ShoppingCart },
+        { name: "PO Comparison", path: "/po-comparison", icon: BarChart3 }
+      ]
+    },
+    {
+      title: "MANAGEMENT",
+      items: [
+        { name: "Products", path: "/product-management", icon: Package }
+      ]
+    }
+  ];
+};
 
 export function Sidebar({ onNavigate }: SidebarProps) {
+  const { user } = useAppSelector((state) => state.auth);
+  const userRole = user?.role || 'USER';
+  
   const handleNavigation = () => {
     if (onNavigate) {
       onNavigate();
     }
   };
+
+  const navigationSections = getNavigationSections(userRole);
 
   return (
     <div className="w-64 bg-card border-r border-border h-screen flex flex-col">
