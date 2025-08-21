@@ -477,6 +477,70 @@ export interface TruckOutResponse {
   weight_entry: WeightBridgeEntry;
 } 
 
+// ==================== DEDUCTION DETAILED TYPES ====================
+export interface ProteinDeductionItem {
+  id: string;
+  deduction: string;
+  stack_no: number;
+  protein_percentage: string;
+  remark: string;
+  deduction_percentage: string | number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MoistureDeductionItem {
+  id: string;
+  deduction: string;
+  stack_no: number;
+  moisture_percentage: string;
+  remark: string;
+  deduction_percentage: string | number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BardanaDeductionItem {
+  id: string;
+  deduction: string;
+  number_of_bags: number;
+  bag_type: string;
+  quality: string;
+  remark: string;
+  deduction_amount: string | number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ExtraDeductionItem {
+  id: string;
+  deduction: string;
+  remark: string;
+  deduction_percentage: string | number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DeductionDetailResponse {
+  deduction_id: string;
+  weight_entry: WeightBridgeEntry;
+  total_deduction_amount: string | number;
+  final_amount: string | number;
+  op_inop: string;
+  hecto_litre_weight?: string | number;
+  variation?: string | number;
+  variation_deduction_amount?: string | number;
+  dalali_amount: string | number;
+  labour_amount: string | number;
+  tds_amount: string | number;
+  cd1_percentage_amount: string | number;
+  protein_deductions: ProteinDeductionItem[];
+  moisture_deductions: MoistureDeductionItem[];
+  bardana_deductions: BardanaDeductionItem[];
+  extra_deductions: ExtraDeductionItem[];
+  created_at: string;
+  updated_at: string;
+}
 
 // ==================== DEDUCTIONS - OPERATOR CREATE ====================
 export interface OperatorProteinDeductionItem {
@@ -514,5 +578,32 @@ export interface OperatorCreateDeductionsResponse {
   success: boolean;
   message?: string;
   data?: any;
+}
+
+// ==================== DEDUCTIONS - ADMIN UPDATE ====================
+export interface AdminProteinDeductionUpdateItem {
+  id: string;
+  deduction_percentage: number;
+}
+
+export interface AdminMoistureDeductionUpdateItem {
+  id: string;
+  deduction_percentage: number;
+}
+
+export interface AdminExtraDeductionUpdateItem {
+  id: string;
+  deduction_percentage: number;
+}
+
+export interface AdminUpdateDeductionRequest {
+  protein_deductions?: AdminProteinDeductionUpdateItem[];
+  moisture_deductions?: AdminMoistureDeductionUpdateItem[];
+  extra_deductions?: AdminExtraDeductionUpdateItem[];
+}
+
+export interface AdminUpdateDeductionResponse {
+  message: string;
+  deduction: any;
 }
 

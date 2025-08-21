@@ -14,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { QAModal } from "@/components/modals/QAModal";
 import { useParams, useLocation } from "react-router-dom";
-import { useGetWeightBridgeEntriesQuery, WeightBridgeEntry } from "@/store/api";
+import { useGetQAPanelEntriesQuery, WeightBridgeEntry } from "@/store/api";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 
 export default function QAPanel() {
@@ -25,12 +25,12 @@ export default function QAPanel() {
   const location = useLocation();
   const { toast } = useToast();
 
-  // Fetch weight bridge entries from API
+  // Fetch QA panel entries from API
   const { 
     data: weightBridgeData, 
     isLoading: weightBridgeLoading, 
     error: weightBridgeError 
-  } = useGetWeightBridgeEntriesQuery({
+  } = useGetQAPanelEntriesQuery({
     page: 1,
     ordering: '-entry_time'
   });
@@ -40,8 +40,8 @@ export default function QAPanel() {
   // Filter entries based on status
   const filteredEntries = entries.filter((entry) => {
     if (statusFilter === "all") return true;
-    if (statusFilter === "completed") return entry.truckout;
-    if (statusFilter === "pending") return !entry.truckout;
+    if (statusFilter === "completed") return entry.qa_status;
+    if (statusFilter === "pending") return !entry.qa_status;
     return true;
   });
 
@@ -90,8 +90,8 @@ export default function QAPanel() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All</SelectItem>
-                <SelectItem value="completed">Completed</SelectItem>
-                <SelectItem value="pending">Pending</SelectItem>
+                <SelectItem value="completed">QA Completed</SelectItem>
+                <SelectItem value="pending">Pending QA</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -122,7 +122,7 @@ export default function QAPanel() {
                <TableRow>
                  <TableCell colSpan={13} className="text-center py-8 text-muted-foreground">
                    {entries.length === 0 
-                     ? "No weight bridge entries available for QA" 
+                     ? "No trucked out entries pending QA" 
                      : `No entries found with status: ${statusFilter}`
                    }
                  </TableCell>
@@ -161,8 +161,8 @@ export default function QAPanel() {
                     ₹{Number(entry.total_amt ?? entry.total_amount).toFixed(2)}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
-                    <Badge variant={entry.truckout ? 'default' : 'destructive'}>
-                      {entry.truckout ? 'Completed' : 'Pending QA'}
+                    <Badge variant={entry.qa_status ? 'default' : 'destructive'}>
+                      {entry.qa_status ? 'QA Completed' : 'Pending QA'}
                     </Badge>
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
@@ -172,7 +172,7 @@ export default function QAPanel() {
                      <Button
                        size="sm"
                        onClick={() => handleQA(entry)}
-                       disabled={entry.truckout}
+                       disabled={entry.qa_status}
                      >
                        QA
                      </Button>

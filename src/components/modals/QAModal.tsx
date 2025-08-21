@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { X, Plus, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAppSelector } from "@/store/hooks";
-import { useCreateOperatorDeductionsMutation } from "@/store/api";
+import { useCreateOperatorDeductionsMutation, useGetEntryDeductionQuery, useAdminUpdateDeductionMutation } from "@/store/api";
+import { DeductionDetailResponse } from "@/store/api/types";
 
 interface QAModalProps {
   open: boolean;
@@ -64,10 +65,23 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
   const { user } = useAppSelector((state) => state.auth);
   const { toast } = useToast();
   const [createOperatorDeductions, { isLoading: isSavingOperator }] = useCreateOperatorDeductionsMutation();
+  const [adminUpdateDeduction, { isLoading: isSavingAdmin }] = useAdminUpdateDeductionMutation();
+
+  // Fetch existing deduction data if truck ID is available
+  const { data: existingDeduction, isLoading: isLoadingDeduction } = useGetEntryDeductionQuery(
+    truck?.id || '', 
+    { skip: !truck?.id || !open }
+  );
 
   // Log current user role for debugging
   console.log('🔍 QAModal - Current user:', user);
   console.log('🔍 QAModal - User role:', user?.role);
+  console.log('🔍 QAModal - Role comparison:', {
+    isWeightOperator: user?.role === 'WEIGHT_OPERATOR',
+    isAdmin: user?.role === 'ADMIN',
+    roleValue: user?.role
+  });
+  console.log('🔍 QAModal - Existing deduction:', existingDeduction);
 
   // Protein Section - converted to dynamic rows
   const [proteinRows, setProteinRows] = useState<ProteinData[]>([
@@ -88,6 +102,76 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
   const [remarkRows, setRemarkRows] = useState<RemarkData[]>([
     { remark: "", deduction: "" }
   ]);
+
+  // Effect to populate form with existing deduction data or reset to defaults
+  useEffect(() => {
+    if (open) {
+      if (existingDeduction) {
+              // Populate protein deductions
+      if (existingDeduction.protein_deductions && existingDeduction.protein_deductions.length > 0) {
+        const proteinData = existingDeduction.protein_deductions.map(item => ({
+          stackName: `Stack${item.stack_no}`,
+          proteinContent: item.protein_percentage,
+          remark: item.remark,
+          deduction: item.deduction_percentage.toString()
+        }));
+        setProteinRows(proteinData);
+      } else {
+        setProteinRows([{ stackName: "Stack1", proteinContent: "", remark: "", deduction: "" }]);
+      }
+
+      // Populate moisture deductions
+      if (existingDeduction.moisture_deductions && existingDeduction.moisture_deductions.length > 0) {
+        const moistureData = existingDeduction.moisture_deductions.map(item => ({
+          stackName: `Stack${item.stack_no}`,
+          moistureContent: item.moisture_percentage,
+          remark: item.remark,
+          deduction: item.deduction_percentage.toString()
+        }));
+        setMoistureRows(moistureData);
+      } else {
+        setMoistureRows([{ stackName: "Stack1", moistureContent: "", remark: "", deduction: "" }]);
+      }
+
+      // Populate bardana deductions
+      if (existingDeduction.bardana_deductions && existingDeduction.bardana_deductions.length > 0) {
+        const bardanaData = existingDeduction.bardana_deductions.map(item => {
+          const mappedData = {
+            numberOfBags: item.number_of_bags.toString(),
+            typeOfBag: item.bag_type.charAt(0).toUpperCase() + item.bag_type.slice(1).toLowerCase(),
+            quality: item.quality.charAt(0).toUpperCase() + item.quality.slice(1).toLowerCase(),
+            remark: item.remark
+          };
+          console.log('🔍 Bardana mapping:', { 
+            original: { bag_type: item.bag_type, quality: item.quality }, 
+            mapped: { typeOfBag: mappedData.typeOfBag, quality: mappedData.quality } 
+          });
+          return mappedData;
+        });
+        setBardanaCountData(bardanaData);
+      } else {
+        setBardanaCountData([{ numberOfBags: "", typeOfBag: "", quality: "", remark: "" }]);
+      }
+
+      // Populate extra deductions
+      if (existingDeduction.extra_deductions && existingDeduction.extra_deductions.length > 0) {
+        const extraData = existingDeduction.extra_deductions.map(item => ({
+          remark: item.remark,
+          deduction: item.deduction_percentage.toString()
+        }));
+        setRemarkRows(extraData);
+      } else {
+        setRemarkRows([{ remark: "", deduction: "" }]);
+      }
+      } else if (!isLoadingDeduction) {
+        // Reset to default values when no existing data
+        setProteinRows([{ stackName: "Stack1", proteinContent: "", remark: "", deduction: "" }]);
+        setMoistureRows([{ stackName: "Stack1", moistureContent: "", remark: "", deduction: "" }]);
+        setBardanaCountData([{ numberOfBags: "", typeOfBag: "", quality: "", remark: "" }]);
+        setRemarkRows([{ remark: "", deduction: "" }]);
+      }
+    }
+  }, [existingDeduction, open, isLoadingDeduction]);
 
   if (!truck) {
     return null;
@@ -136,8 +220,13 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
   };
 
   const handleSave = async () => {
-    // If weight operator, integrate API call
+    console.log('🔍 handleSave - User role:', user?.role);
+    console.log('🔍 handleSave - Truck ID:', truck?.id);
+    console.log('🔍 handleSave - Existing deduction:', !!existingDeduction);
+    
+    // If weight operator, create deductions
     if (user?.role === 'WEIGHT_OPERATOR' && truck?.id) {
+      console.log('🔍 Taking WEIGHT_OPERATOR path');
       try {
         const protein_deductions = proteinRows
           .filter((row) => (row.proteinContent?.trim() || row.remark?.trim()))
@@ -207,6 +296,102 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
       }
     }
 
+    // If admin, update deduction percentages (only if deduction exists)
+    if (user?.role === 'ADMIN' && truck?.id) {
+      console.log('🔍 Taking ADMIN path');
+      if (!existingDeduction) {
+        toast({ 
+          title: 'No Deduction Found', 
+          description: 'No existing deduction found. Please ask a weight operator to create the initial deduction first.', 
+          variant: 'destructive' 
+        });
+        return;
+      }
+      try {
+        const protein_deductions = proteinRows
+          .filter((row) => row.deduction?.trim())
+          .map((row, index) => {
+            // Find the corresponding deduction ID from existing data
+            const existingProtein = existingDeduction.protein_deductions[index];
+            return {
+              id: existingProtein?.id || '',
+              deduction_percentage: parseFloat(row.deduction) || 0
+            };
+          })
+          .filter(item => item.id); // Only include items with valid IDs
+
+        const moisture_deductions = moistureRows
+          .filter((row) => row.deduction?.trim())
+          .map((row, index) => {
+            const existingMoisture = existingDeduction.moisture_deductions[index];
+            return {
+              id: existingMoisture?.id || '',
+              deduction_percentage: parseFloat(row.deduction) || 0
+            };
+          })
+          .filter(item => item.id);
+
+        const extra_deductions = remarkRows
+          .filter((row) => row.deduction?.trim())
+          .map((row, index) => {
+            const existingExtra = existingDeduction.extra_deductions[index];
+            return {
+              id: existingExtra?.id || '',
+              deduction_percentage: parseFloat(row.deduction) || 0
+            };
+          })
+          .filter(item => item.id);
+
+        const payload = {
+          protein_deductions,
+          moisture_deductions,
+          extra_deductions
+        };
+
+        // Only proceed if there are deductions to update
+        if (protein_deductions.length === 0 && moisture_deductions.length === 0 && extra_deductions.length === 0) {
+          toast({ 
+            title: 'No Changes', 
+            description: 'No deduction percentages to update. Please enter deduction percentages first.', 
+            variant: 'destructive' 
+          });
+          return;
+        }
+
+        console.log('🔍 Admin update payload:', payload);
+        console.log('🔍 Calling adminUpdateDeduction mutation...');
+        const result = await adminUpdateDeduction({ weightEntryId: truck.id, payload }).unwrap();
+        console.log('🔍 Admin update result:', result);
+
+        toast({ title: 'Deduction Percentages Updated', description: 'Deduction percentages updated successfully.' });
+        onOpenChange(false);
+        return;
+      } catch (error: any) {
+        // Extract backend errors into a readable string
+        const data = error?.data;
+        let description = 'Could not update deduction percentages. Please try again.';
+        if (data) {
+          if (typeof data.detail === 'string') {
+            description = data.detail;
+          } else if (typeof data.message === 'string') {
+            description = data.message;
+          } else if (typeof data === 'object') {
+            try {
+              // Flatten field errors like { field: ["msg1", "msg2"], ... }
+              const parts: string[] = [];
+              Object.entries(data).forEach(([key, val]) => {
+                const msgs = Array.isArray(val) ? val.join(', ') : String(val);
+                parts.push(`${key}: ${msgs}`);
+              });
+              if (parts.length) description = parts.join(' | ');
+            } catch {}
+          }
+        }
+        toast({ title: 'Update failed', description, variant: 'destructive' });
+        return;
+      }
+    }
+
     // Non-operator fallback: local save
     const qaData = {
       truckId: truck?.id || 'unknown',
@@ -230,6 +415,15 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
       <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>QA Panel - {truck?.vehicleNumber || 'Unknown Vehicle'}</DialogTitle>
+          {isLoadingDeduction && (
+            <p className="text-sm text-muted-foreground">Loading existing deduction data...</p>
+          )}
+          {existingDeduction && !isLoadingDeduction && (
+            <p className="text-sm text-green-600">✓ Existing deduction data loaded</p>
+          )}
+          {!existingDeduction && !isLoadingDeduction && truck?.id && (
+            <p className="text-sm text-blue-600">No existing deduction data found - enter new data</p>
+          )}
         </DialogHeader>
 
         <Tabs defaultValue="protein" className="w-full">
@@ -593,9 +787,13 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
           <Button variant="outline" onClick={() => onOpenChange(false)} className="w-full sm:w-auto">
             Cancel
           </Button>
-          <Button onClick={handleSave} className="w-full sm:w-auto" disabled={isSavingOperator}>
-            Save QA Data
-          </Button>
+                <Button 
+        onClick={handleSave} 
+        className="w-full sm:w-auto" 
+        disabled={isSavingOperator || isSavingAdmin || isLoadingDeduction}
+      >
+        {isSavingOperator ? 'Saving...' : isSavingAdmin ? 'Updating...' : user?.role === 'ADMIN' ? 'Update Deduction Percentages' : 'Save QA Data'}
+      </Button>
         </div>
       </DialogContent>
     </Dialog>

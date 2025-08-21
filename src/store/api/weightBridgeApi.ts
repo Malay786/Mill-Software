@@ -1,4 +1,4 @@
-import { 
+import {
   WeightBridgeEntry,
   WeightBridgeEntryListResponse,
   WeightBridgeEntryFilters,
@@ -9,6 +9,9 @@ import {
   TruckOutResponse,
   OperatorCreateDeductionsRequest,
   OperatorCreateDeductionsResponse,
+  DeductionDetailResponse,
+  AdminUpdateDeductionRequest,
+  AdminUpdateDeductionResponse,
 } from './types';
 import { EndpointBuilder } from '@reduxjs/toolkit/query';
 
@@ -145,7 +148,7 @@ export const buildWeightBridgeEndpoints = (builder: EndpointBuilder<any, any, an
   }),
 
   // Get deduction for entry
-  getEntryDeduction: builder.query<any, string>({
+  getEntryDeduction: builder.query<DeductionDetailResponse, string>({
     query: (entryId) => `/weight-bridge/entries/${entryId}/deduction/`,
     providesTags: (result: unknown, error: unknown, entryId: string) => [
       { type: 'WeightBridgeEntry', id: entryId }
@@ -187,6 +190,16 @@ export const buildWeightBridgeEndpoints = (builder: EndpointBuilder<any, any, an
     query: (payload) => ({
       url: '/weight-bridge/deductions/operator_create/',
       method: 'POST',
+      body: payload,
+    }),
+    invalidatesTags: ['WeightBridgeEntry'],
+  }),
+
+  // Admin update deduction percentages
+  adminUpdateDeduction: builder.mutation<AdminUpdateDeductionResponse, { weightEntryId: string; payload: AdminUpdateDeductionRequest }>({
+    query: ({ weightEntryId, payload }) => ({
+      url: `/weight-bridge/entries/${weightEntryId}/admin_update_deduction/`,
+      method: 'PATCH',
       body: payload,
     }),
     invalidatesTags: ['WeightBridgeEntry'],

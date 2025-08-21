@@ -140,6 +140,7 @@ export const {
   // Weight Bridge Integration hooks
   useFinalizeWeightBridgeEntryMutation,
   useCreateOperatorDeductionsMutation,
+  useAdminUpdateDeductionMutation,
 
   // Weight Bridge Entry Management hooks
   useGetWeightBridgeEntriesQuery,
