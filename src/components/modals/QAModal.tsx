@@ -40,6 +40,7 @@ interface ProteinData {
   proteinContent: string;
   remark: string;
   deduction: string;
+  noOfBags: string;
 }
 
 interface MoistureData {
@@ -47,6 +48,7 @@ interface MoistureData {
   moistureContent: string;
   remark: string;
   deduction: string;
+  noOfBags: string;
 }
 
 interface BardanaCountData {
@@ -59,6 +61,7 @@ interface BardanaCountData {
 interface RemarkData {
   remark: string;
   deduction: string;
+  noOfBags: string;
 }
 
 export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
@@ -85,12 +88,12 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
 
   // Protein Section - converted to dynamic rows
   const [proteinRows, setProteinRows] = useState<ProteinData[]>([
-    { stackName: "Stack1", proteinContent: "", remark: "", deduction: "" }
+    { stackName: "Stack1", proteinContent: "", remark: "", deduction: "", noOfBags: "" }
   ]);
 
   // Moisture Section - converted to dynamic rows
   const [moistureRows, setMoistureRows] = useState<MoistureData[]>([
-    { stackName: "Stack1", moistureContent: "", remark: "", deduction: "" }
+    { stackName: "Stack1", moistureContent: "", remark: "", deduction: "", noOfBags: "" }
   ]);
 
   // Bardana Count Section
@@ -100,7 +103,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
 
   // Extra Section - dynamic rows with Remark and % Deduction
   const [remarkRows, setRemarkRows] = useState<RemarkData[]>([
-    { remark: "", deduction: "" }
+    { remark: "", deduction: "", noOfBags: "" }
   ]);
 
   // Effect to populate form with existing deduction data or reset to defaults
@@ -113,11 +116,12 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
           stackName: `Stack${item.stack_no}`,
           proteinContent: item.protein_percentage,
           remark: item.remark,
-          deduction: item.deduction_percentage.toString()
+          deduction: item.deduction_percentage.toString(),
+          noOfBags: item.no_of_bags?.toString() || "0"
         }));
         setProteinRows(proteinData);
       } else {
-        setProteinRows([{ stackName: "Stack1", proteinContent: "", remark: "", deduction: "" }]);
+        setProteinRows([{ stackName: "Stack1", proteinContent: "", remark: "", deduction: "", noOfBags: "" }]);
       }
 
       // Populate moisture deductions
@@ -126,11 +130,12 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
           stackName: `Stack${item.stack_no}`,
           moistureContent: item.moisture_percentage,
           remark: item.remark,
-          deduction: item.deduction_percentage.toString()
+          deduction: item.deduction_percentage.toString(),
+          noOfBags: item.no_of_bags?.toString() || "0"
         }));
         setMoistureRows(moistureData);
       } else {
-        setMoistureRows([{ stackName: "Stack1", moistureContent: "", remark: "", deduction: "" }]);
+        setMoistureRows([{ stackName: "Stack1", moistureContent: "", remark: "", deduction: "", noOfBags: "" }]);
       }
 
       // Populate bardana deductions
@@ -138,7 +143,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
         const bardanaData = existingDeduction.bardana_deductions.map(item => {
           const mappedData = {
             numberOfBags: item.number_of_bags.toString(),
-            typeOfBag: item.bag_type.charAt(0).toUpperCase() + item.bag_type.slice(1).toLowerCase(),
+            typeOfBag: item.bag_type, // No case conversion needed for numeric values
             quality: item.quality.charAt(0).toUpperCase() + item.quality.slice(1).toLowerCase(),
             remark: item.remark
           };
@@ -157,18 +162,19 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
       if (existingDeduction.extra_deductions && existingDeduction.extra_deductions.length > 0) {
         const extraData = existingDeduction.extra_deductions.map(item => ({
           remark: item.remark,
-          deduction: item.deduction_percentage.toString()
+          deduction: item.deduction_percentage.toString(),
+          noOfBags: item.no_of_bags?.toString() || "0"
         }));
         setRemarkRows(extraData);
       } else {
-        setRemarkRows([{ remark: "", deduction: "" }]);
+        setRemarkRows([{ remark: "", deduction: "", noOfBags: "" }]);
       }
       } else if (!isLoadingDeduction) {
         // Reset to default values when no existing data
-        setProteinRows([{ stackName: "Stack1", proteinContent: "", remark: "", deduction: "" }]);
-        setMoistureRows([{ stackName: "Stack1", moistureContent: "", remark: "", deduction: "" }]);
+        setProteinRows([{ stackName: "Stack1", proteinContent: "", remark: "", deduction: "", noOfBags: "" }]);
+        setMoistureRows([{ stackName: "Stack1", moistureContent: "", remark: "", deduction: "", noOfBags: "" }]);
         setBardanaCountData([{ numberOfBags: "", typeOfBag: "", quality: "", remark: "" }]);
-        setRemarkRows([{ remark: "", deduction: "" }]);
+        setRemarkRows([{ remark: "", deduction: "", noOfBags: "" }]);
       }
     }
   }, [existingDeduction, open, isLoadingDeduction]);
@@ -180,7 +186,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
   // Protein row controls
   const addProteinRow = () => {
     const nextStackNumber = proteinRows.length + 1;
-    setProteinRows([...proteinRows, { stackName: `Stack${nextStackNumber}`, proteinContent: "", remark: "", deduction: "" }]);
+    setProteinRows([...proteinRows, { stackName: `Stack${nextStackNumber}`, proteinContent: "", remark: "", deduction: "", noOfBags: "" }]);
   };
 
   const removeProteinRow = (index: number) => {
@@ -196,7 +202,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
   // Moisture row controls
   const addMoistureRow = () => {
     const nextStackNumber = moistureRows.length + 1;
-    setMoistureRows([...moistureRows, { stackName: `Stack${nextStackNumber}`, moistureContent: "", remark: "", deduction: "" }]);
+    setMoistureRows([...moistureRows, { stackName: `Stack${nextStackNumber}`, moistureContent: "", remark: "", deduction: "", noOfBags: "" }]);
   };
 
   const removeMoistureRow = (index: number) => {
@@ -233,7 +239,8 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
           .map((row, index) => ({
             stack_no: index + 1,
             protein_percentage: (row.proteinContent || '').toString(),
-            remark: row.remark || ''
+            remark: row.remark || '',
+            no_of_bags: Number(row.noOfBags) || 0
           }));
 
         const moisture_deductions = moistureRows
@@ -241,21 +248,22 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
           .map((row, index) => ({
             stack_no: index + 1,
             moisture_percentage: (row.moistureContent || '').toString(),
-            remark: row.remark || ''
+            remark: row.remark || '',
+            no_of_bags: Number(row.noOfBags) || 0
           }));
 
         const bardana_deductions = bardanaCountData
           .filter((row) => row.numberOfBags?.toString().trim())
           .map((row) => ({
             number_of_bags: Number(row.numberOfBags) || 0,
-            bag_type: (row.typeOfBag || '').toLowerCase(),
+            bag_type: row.typeOfBag || '', // No toLowerCase() needed for numeric values
             quality: (row.quality || '').toLowerCase(),
             remark: row.remark || ''
           }));
 
         const extra_deductions = remarkRows
           .filter((row) => row.remark?.trim())
-          .map((row) => ({ remark: row.remark }));
+          .map((row) => ({ remark: row.remark, no_of_bags: Number(row.noOfBags) || 0 }));
 
         const payload = {
           weight_entry_id: truck.id,
@@ -311,11 +319,11 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
         const protein_deductions = proteinRows
           .filter((row) => row.deduction?.trim())
           .map((row, index) => {
-            // Find the corresponding deduction ID from existing data
-            const existingProtein = existingDeduction.protein_deductions[index];
+            const existingProtein = existingDeduction.protein_deductions?.find(p => p.stack_no === index + 1);
             return {
               id: existingProtein?.id || '',
-              deduction_percentage: parseFloat(row.deduction) || 0
+              deduction_percentage: parseFloat(row.deduction) || 0,
+              no_of_bags: Number(row.noOfBags) || 0
             };
           })
           .filter(item => item.id); // Only include items with valid IDs
@@ -323,10 +331,11 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
         const moisture_deductions = moistureRows
           .filter((row) => row.deduction?.trim())
           .map((row, index) => {
-            const existingMoisture = existingDeduction.moisture_deductions[index];
+            const existingMoisture = existingDeduction.moisture_deductions?.find(m => m.stack_no === index + 1);
             return {
               id: existingMoisture?.id || '',
-              deduction_percentage: parseFloat(row.deduction) || 0
+              deduction_percentage: parseFloat(row.deduction) || 0,
+              no_of_bags: Number(row.noOfBags) || 0
             };
           })
           .filter(item => item.id);
@@ -337,7 +346,8 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
             const existingExtra = existingDeduction.extra_deductions[index];
             return {
               id: existingExtra?.id || '',
-              deduction_percentage: parseFloat(row.deduction) || 0
+              deduction_percentage: parseFloat(row.deduction) || 0,
+              no_of_bags: Number(row.noOfBags) || 0
             };
           })
           .filter(item => item.id);
@@ -444,7 +454,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
             </div>
             <div className="space-y-4">
               <div className="grid gap-4">
-                <div className={`grid gap-4 items-end grid-cols-1 md:grid-cols-2 ${user?.role !== 'WEIGHT_OPERATOR' ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}` }>
+                <div className={`grid gap-4 items-end grid-cols-1 md:grid-cols-2 ${user?.role !== 'WEIGHT_OPERATOR' ? 'lg:grid-cols-6' : 'lg:grid-cols-4'}` }>
                   <div>
                     <Label className="text-sm font-medium text-muted-foreground">Stack</Label>
                   </div>
@@ -459,10 +469,14 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                     <Label className="text-sm font-medium text-muted-foreground">% Deductions</Label>
                   </div>
                   )}
-                  
+                  {user?.role === 'ADMIN' && (
+                  <div>
+                    <Label className="text-sm font-medium text-muted-foreground">No. of Bags</Label>
+                  </div>
+                  )}
                 </div>
                 {proteinRows.map((row, index) => (
-                  <div key={index} className={`grid gap-4 items-end grid-cols-1 md:grid-cols-2 ${user?.role !== 'WEIGHT_OPERATOR' ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}` }>
+                  <div key={index} className={`grid gap-4 items-end grid-cols-1 md:grid-cols-2 ${user?.role !== 'WEIGHT_OPERATOR' ? 'lg:grid-cols-6' : 'lg:grid-cols-4'}` }>
                     <div>
                       <Input
                         id={`proteinStack-${index}`}
@@ -513,6 +527,20 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                       />
                     </div>
                     )}
+                    {user?.role === 'ADMIN' && (
+                    <div>
+                      <Input
+                        id={`proteinBags-${index}`}
+                        value={row.noOfBags}
+                        onChange={(e) => {
+                          const updated = [...proteinRows];
+                          updated[index].noOfBags = e.target.value;
+                          setProteinRows(updated);
+                        }}
+                        placeholder="Enter number of bags"
+                      />
+                    </div>
+                    )}
                     <div className="flex justify-center">
                       {proteinRows.length > 1 && (
                         <Button variant="destructive" size="sm" onClick={() => removeProteinRow(index)}>
@@ -536,7 +564,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
             </div>
             <div className="space-y-4">
               <div className="grid gap-4">
-                <div className={`grid gap-4 items-end grid-cols-1 md:grid-cols-2 ${user?.role !== 'WEIGHT_OPERATOR' ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}` }>
+                <div className={`grid gap-4 items-end grid-cols-1 md:grid-cols-2 ${user?.role !== 'WEIGHT_OPERATOR' ? 'lg:grid-cols-6' : 'lg:grid-cols-4'}` }>
                   <div>
                     <Label className="text-sm font-medium text-muted-foreground">Stack</Label>
                   </div>
@@ -551,10 +579,14 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                     <Label className="text-sm font-medium text-muted-foreground">% Deductions</Label>
                   </div>
                   )}
-                    
+                  {user?.role === 'ADMIN' && (
+                  <div>
+                    <Label className="text-sm font-medium text-muted-foreground">No. of Bags</Label>
+                  </div>
+                  )}
                 </div>
                 {moistureRows.map((row, index) => (
-                  <div key={index} className={`grid gap-4 items-end grid-cols-1 md:grid-cols-2 ${user?.role !== 'WEIGHT_OPERATOR' ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}` }>
+                  <div key={index} className={`grid gap-4 items-end grid-cols-1 md:grid-cols-2 ${user?.role !== 'WEIGHT_OPERATOR' ? 'lg:grid-cols-6' : 'lg:grid-cols-4'}` }>
                     <div>
                       <Input
                         id={`moistureStack-${index}`}
@@ -602,6 +634,20 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                           setMoistureRows(updated);
                         }}
                         placeholder="Enter deduction"
+                      />
+                    </div>
+                    )}
+                    {user?.role === 'ADMIN' && (
+                    <div>
+                      <Input
+                        id={`moistureBags-${index}`}
+                        value={row.noOfBags}
+                        onChange={(e) => {
+                          const updated = [...moistureRows];
+                          updated[index].noOfBags = e.target.value;
+                          setMoistureRows(updated);
+                        }}
+                        placeholder="Enter number of bags"
                       />
                     </div>
                     )}
@@ -670,9 +716,13 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                           <SelectValue placeholder="Select type" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="Jute">Jute</SelectItem>
-                          <SelectItem value="Plastic">Plastic</SelectItem>
-                          <SelectItem value="Paper">Paper</SelectItem>
+                          <SelectItem value="0">0</SelectItem>
+                          <SelectItem value="2">2</SelectItem>
+                          <SelectItem value="3">3</SelectItem>
+                          <SelectItem value="4">4</SelectItem>
+                          <SelectItem value="5">5</SelectItem>
+                          <SelectItem value="6">6</SelectItem>
+                          <SelectItem value="7">7</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -723,27 +773,32 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
           <TabsContent value="remark" className="space-y-4">
             <h3 className="text-lg font-semibold">Extra Section</h3>
             <div className="flex justify-end mb-4">
-              <Button size="sm" onClick={() => setRemarkRows([...remarkRows, { remark: "", deduction: "" }])}>
+              <Button size="sm" onClick={() => setRemarkRows([...remarkRows, { remark: "", deduction: "", noOfBags: "" }])}>
                 <Plus className="h-4 w-4 mr-2" />
                 Add Row
               </Button>
             </div>
             <div className="space-y-4">
               <div className="grid gap-4">
-                <div className={`grid gap-4 items-end grid-cols-1 md:grid-cols-2 ${user?.role !== 'WEIGHT_OPERATOR' ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}` }>
+                <div className={`grid gap-4 items-end grid-cols-1 md:grid-cols-2 ${user?.role !== 'WEIGHT_OPERATOR' ? 'lg:grid-cols-4' : 'lg:grid-cols-2'} ${user?.role === 'ADMIN' ? 'xl:grid-cols-5' : ''}`}>
                   <div>
                     <Label className="text-sm font-medium text-muted-foreground">Remark</Label>
                   </div>
                   {user?.role !== 'WEIGHT_OPERATOR' && (
-                    <div>
-                      <Label className="text-sm font-medium text-muted-foreground">% Deduction</Label>
-                    </div>
+                  <div>
+                    <Label className="text-sm font-medium text-muted-foreground">% Deduction</Label>
+                  </div>
+                  )}
+                  {user?.role === 'ADMIN' && (
+                  <div>
+                    <Label className="text-sm font-medium text-muted-foreground">No. of Bags</Label>
+                  </div>
                   )}
                 </div>
                 {remarkRows.map((row, index) => (
-                  <div key={index} className={`grid gap-4 items-end grid-cols-1 md:grid-cols-2 ${user?.role !== 'WEIGHT_OPERATOR' ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}` }>
-            <div>
-              <Textarea
+                  <div key={index} className={`grid gap-4 items-end grid-cols-1 md:grid-cols-2 ${user?.role !== 'WEIGHT_OPERATOR' ? 'lg:grid-cols-4' : 'lg:grid-cols-2'} ${user?.role === 'ADMIN' ? 'xl:grid-cols-5' : ''}`}>
+                    <div>
+                      <Input
                         id={`extraRemark-${index}`}
                         value={row.remark}
                         onChange={(e) => {
@@ -751,8 +806,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                           updated[index].remark = e.target.value;
                           setRemarkRows(updated);
                         }}
-                placeholder="Enter remarks here..."
-                        rows={3}
+                        placeholder="Enter remark"
                       />
                     </div>
                     {user?.role !== 'WEIGHT_OPERATOR' && (
@@ -765,13 +819,30 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                             updated[index].deduction = e.target.value;
                             setRemarkRows(updated);
                           }}
-                          placeholder="Enter deduction percentage"
+                          placeholder="Enter deduction"
+                        />
+                      </div>
+                    )}
+                    {user?.role === 'ADMIN' && (
+                      <div>
+                        <Input
+                          id={`extraBags-${index}`}
+                          value={row.noOfBags}
+                          onChange={(e) => {
+                            const updated = [...remarkRows];
+                            updated[index].noOfBags = e.target.value;
+                            setRemarkRows(updated);
+                          }}
+                          placeholder="Enter number of bags"
                         />
                       </div>
                     )}
                     <div className="flex justify-center">
                       {remarkRows.length > 1 && (
-                        <Button variant="destructive" size="sm" onClick={() => setRemarkRows(remarkRows.filter((_, i) => i !== index))}>
+                        <Button variant="destructive" size="sm" onClick={() => {
+                          const updated = remarkRows.filter((_, i) => i !== index);
+                          setRemarkRows(updated);
+                        }}>
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       )}

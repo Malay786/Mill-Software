@@ -15,6 +15,7 @@ import QAPanel from "./pages/QAPanel";
 import POComparison from "./pages/POComparison";
 import AllOrders from "./pages/AllOrders";
 import UserManagement from "./pages/UserManagement";
+import BrokerManagement from "./pages/BrokerManagement";
 import SupplierManagement from './pages/SupplierManagement';
 import ProductManagement from './pages/ProductManagement';
 import Login from "./pages/Login";
@@ -74,6 +75,11 @@ const App = () => (
                 <Route path="user-management" element={
                   <ProtectedRoute allowedRoles={['ADMIN']}>
                     <UserManagement />
+                  </ProtectedRoute>
+                } />
+                <Route path="broker-management" element={
+                  <ProtectedRoute allowedRoles={['ADMIN']}>
+                    <BrokerManagement />
                   </ProtectedRoute>
                 } />
                 <Route path="supplier-management" element={

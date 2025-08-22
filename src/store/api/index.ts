@@ -10,6 +10,7 @@ export * from './types';
 // Individual API modules (for advanced usage)
 export { buildAuthEndpoints } from './authApi';
 export { buildUserEndpoints } from './userApi';
+export { buildBrokerEndpoints } from './brokerApi';
 export { buildSupplierEndpoints } from './supplierApi';
 export { buildProductEndpoints } from './productApi';
 export { buildOrderItemEndpoints, buildPurchaseOrderEndpoints } from './orderApi';
@@ -25,6 +26,14 @@ export {
   // User management hooks
   useGetUsersQuery,
   useCreateUserMutation,
+  
+  // Broker management hooks
+  useGetBrokersQuery,
+  useGetBrokerQuery,
+  useCreateBrokerMutation,
+  useUpdateBrokerMutation,
+  useDeleteBrokerMutation,
+  useGetMyBrokerProfileQuery,
   
   // Supplier management hooks
   useGetSuppliersQuery,

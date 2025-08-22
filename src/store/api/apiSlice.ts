@@ -2,6 +2,7 @@ import { createApi } from '@reduxjs/toolkit/query/react';
 import { baseQueryWithReauth } from './baseQuery';
 import { buildAuthEndpoints } from './authApi';
 import { buildUserEndpoints } from './userApi';
+import { buildBrokerEndpoints } from './brokerApi';
 import { buildSupplierEndpoints } from './supplierApi';
 import { buildProductEndpoints } from './productApi';
 import { buildOrderItemEndpoints, buildPurchaseOrderEndpoints } from './orderApi';
@@ -37,13 +38,16 @@ import {
 export const apiSlice = createApi({
   reducerPath: 'api',
   baseQuery: baseQueryWithReauth,
-  tagTypes: ['User', 'Supplier', 'Product', 'OrderItem', 'PurchaseOrder', 'OCRSession', 'WeightBridgeEntry'],
+  tagTypes: ['User', 'Broker', 'Supplier', 'Product', 'OrderItem', 'PurchaseOrder', 'OCRSession', 'WeightBridgeEntry'],
   endpoints: (builder) => ({
     // Authentication endpoints
     ...buildAuthEndpoints(builder),
 
     // User management endpoints
     ...buildUserEndpoints(builder),
+
+    // Broker management endpoints
+    ...buildBrokerEndpoints(builder),
 
     // Supplier management endpoints
     ...buildSupplierEndpoints(builder),
@@ -74,6 +78,14 @@ export const {
   // User management hooks
   useGetUsersQuery,
   useCreateUserMutation,
+  
+  // Broker management hooks
+  useGetBrokersQuery,
+  useGetBrokerQuery,
+  useCreateBrokerMutation,
+  useUpdateBrokerMutation,
+  useDeleteBrokerMutation,
+  useGetMyBrokerProfileQuery,
   
   // Supplier management hooks
   useGetSuppliersQuery,

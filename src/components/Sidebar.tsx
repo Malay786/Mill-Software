@@ -6,7 +6,9 @@ import {
   FileText, 
   BarChart3,
   ShoppingCart,
-  Package
+  Package,
+  Users,
+  Building2
 } from "lucide-react";
 import { useAppSelector } from "@/store/hooks";
 
@@ -46,7 +48,42 @@ const getNavigationSections = (userRole: string) => {
     ];
   }
 
-  // All other roles see full navigation
+  // Admin-specific navigation
+  if (userRole === 'ADMIN') {
+    return [
+      {
+        title: "SCANNING",
+        items: [
+          { name: "Truck In", path: "/truck-in", icon: Truck },
+          { name: "Truck Out", path: "/truck-out", icon: Truck }
+        ]
+      },
+      {
+        title: "QUALITY CONTROL", 
+        items: [
+          { name: "QA Panel", path: "/qa-panel", icon: ClipboardCheck }
+        ]
+      },
+      {
+        title: "ORDERS & REPORT",
+        items: [
+          { name: "All Orders", path: "/all-orders", icon: ShoppingCart },
+          { name: "PO Comparison", path: "/po-comparison", icon: BarChart3 }
+        ]
+      },
+      {
+        title: "ADMIN MANAGEMENT",
+        items: [
+          { name: "Users", path: "/user-management", icon: Users },
+          { name: "Brokers", path: "/broker-management", icon: Building2 },
+          { name: "Suppliers", path: "/supplier-management", icon: Building2 },
+          { name: "Products", path: "/product-management", icon: Package }
+        ]
+      }
+    ];
+  }
+
+  // All other roles see full navigation (without admin management)
   return [
     {
       title: "SCANNING",

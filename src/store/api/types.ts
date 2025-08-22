@@ -62,6 +62,40 @@ export interface CreateUserResponse {
   };
 }
 
+// Broker types
+export interface Broker {
+  broker_id: string;
+  user: string;
+  name: string;
+  cd1_percentage: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BrokerListItem {
+  broker_id: string;
+  name: string;
+  cd1_percentage: number;
+  user_email: string;
+  created_at: string;
+}
+
+export interface CreateBrokerRequest {
+  name: string;
+  cd1_percentage: number;
+}
+
+export interface UpdateBrokerRequest {
+  name?: string;
+  cd1_percentage?: number;
+}
+
+export interface BrokerResponse {
+  success: boolean;
+  message: string;
+  data: Broker;
+}
+
 // Supplier types
 export interface Supplier {
   supplier_id: string;
@@ -456,6 +490,7 @@ export interface ProteinDeduction {
   protein_percentage: number;
   remark: string;
   deduction_percentage: number;
+  no_of_bags?: number;
   created_at: string;
   updated_at: string;
 }
@@ -466,6 +501,7 @@ export interface MoistureDeduction {
   moisture_percentage: number;
   remark: string;
   deduction_percentage: number;
+  no_of_bags?: number;
   created_at: string;
   updated_at: string;
 }
@@ -485,6 +521,7 @@ export interface ExtraDeduction {
   id: string;
   remark: string;
   deduction_percentage: number;
+  no_of_bags?: number;
   created_at: string;
   updated_at: string;
 }
@@ -588,6 +625,7 @@ export interface ProteinDeductionItem {
   protein_percentage: string;
   remark: string;
   deduction_percentage: string | number;
+  no_of_bags?: number;
   created_at: string;
   updated_at: string;
 }
@@ -599,6 +637,7 @@ export interface MoistureDeductionItem {
   moisture_percentage: string;
   remark: string;
   deduction_percentage: string | number;
+  no_of_bags?: number;
   created_at: string;
   updated_at: string;
 }
@@ -620,6 +659,7 @@ export interface ExtraDeductionItem {
   deduction: string;
   remark: string;
   deduction_percentage: string | number;
+  no_of_bags?: number;
   created_at: string;
   updated_at: string;
 }
@@ -687,16 +727,19 @@ export interface OperatorCreateDeductionsResponse {
 export interface AdminProteinDeductionUpdateItem {
   id: string;
   deduction_percentage: number;
+  no_of_bags?: number;
 }
 
 export interface AdminMoistureDeductionUpdateItem {
   id: string;
   deduction_percentage: number;
+  no_of_bags?: number;
 }
 
 export interface AdminExtraDeductionUpdateItem {
   id: string;
   deduction_percentage: number;
+  no_of_bags?: number;
 }
 
 export interface AdminUpdateDeductionRequest {
