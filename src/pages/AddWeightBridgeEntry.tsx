@@ -258,7 +258,7 @@ const AddWeightBridgeEntry: React.FC = () => {
                   </SelectTrigger>
                   <SelectContent>
                     {isLoadingSuppliers ? (
-                      <SelectItem value="" disabled>
+                      <SelectItem value="loading" disabled>
                         Loading suppliers...
                       </SelectItem>
                     ) : suppliersData?.data?.length > 0 ? (
@@ -268,7 +268,7 @@ const AddWeightBridgeEntry: React.FC = () => {
                         </SelectItem>
                       ))
                     ) : (
-                      <SelectItem value="" disabled>
+                      <SelectItem value="no-suppliers" disabled>
                         No suppliers available
                       </SelectItem>
                     )}
