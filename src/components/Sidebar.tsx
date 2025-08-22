@@ -8,7 +8,8 @@ import {
   ShoppingCart,
   Package,
   Users,
-  Building2
+  Building2,
+  Scale
 } from "lucide-react";
 import { useAppSelector } from "@/store/hooks";
 
@@ -40,6 +41,12 @@ const getNavigationSections = (userRole: string) => {
         ]
       },
       {
+        title: "WEIGHT BRIDGE",
+        items: [
+          { name: "Add Entry", path: "/weight-bridge/add", icon: Scale }
+        ]
+      },
+      {
         title: "QUALITY CONTROL",
         items: [
           { name: "QA Panel", path: "/qa-panel", icon: ClipboardCheck }
@@ -56,6 +63,12 @@ const getNavigationSections = (userRole: string) => {
         items: [
           { name: "Truck In", path: "/truck-in", icon: Truck },
           { name: "Truck Out", path: "/truck-out", icon: Truck }
+        ]
+      },
+      {
+        title: "WEIGHT BRIDGE",
+        items: [
+          { name: "Add Entry", path: "/weight-bridge/add", icon: Scale }
         ]
       },
       {
@@ -90,6 +103,12 @@ const getNavigationSections = (userRole: string) => {
       items: [
         { name: "Truck In", path: "/truck-in", icon: Truck },
         { name: "Truck Out", path: "/truck-out", icon: Truck }
+      ]
+    },
+    {
+      title: "WEIGHT BRIDGE",
+      items: [
+        { name: "Add Entry", path: "/weight-bridge/add", icon: Scale }
       ]
     },
     {
