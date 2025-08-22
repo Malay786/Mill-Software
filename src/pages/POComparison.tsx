@@ -10,76 +10,65 @@ import {
 } from "@/components/ui/table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { ChevronDown, ChevronRight, Filter, Download } from "lucide-react";
+import { Filter, Download, Search, RefreshCw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-
-import { useGetPOComparisonQuery, useGetSuppliersDropdownQuery } from "@/store/api";
-import { POComparisonData } from "@/store/api/types";
+import { 
+  useGetAllWeightBridgeEntriesWithDeductionsQuery, 
+  useGetSuppliersDropdownQuery 
+} from "@/store/api";
+import { WeightBridgeComprehensiveEntry } from "@/store/api/types";
 
 export default function POComparison() {
-  const [expandedPOs, setExpandedPOs] = useState<Set<string>>(new Set());
   const [filters, setFilters] = useState({
+    vehicle_no: "",
     supplier_id: "",
+    po_no: "",
     date_from: "",
     date_to: "",
-    include_details: true, // Always include details to show deductions
+    truckout: "all" as string,
+    qa_status: "all" as string,
   });
 
+  const [searchTerm, setSearchTerm] = useState("");
 
-  // Fetch PO comparison data
+  // Fetch comprehensive weight bridge data
   const {
-    data: poData = [],
+    data: weightBridgeData,
     isLoading: loading,
     error,
     refetch,
-  } = useGetPOComparisonQuery(filters, {
+  } = useGetAllWeightBridgeEntriesWithDeductionsQuery(filters, {
     refetchOnMountOrArgChange: true,
   });
+
+  // Debug logging
+  console.log('🔍 PO Comparison - Filters:', filters);
+  console.log('🔍 PO Comparison - Loading:', loading);
+  console.log('🔍 PO Comparison - Error:', error);
+  console.log('🔍 PO Comparison - Data:', weightBridgeData);
 
   // Fetch suppliers
   const { data: suppliersResponse, isLoading: suppliersLoading } = useGetSuppliersDropdownQuery();
   const suppliers = suppliersResponse?.data || [];
 
-  // Debug logging (commented out to prevent issues)
-  // console.log('PO Comparison Data:', poData);
-  // console.log('PO Comparison Loading:', loading);
-  // console.log('PO Comparison Error:', error);
-  // console.log('Suppliers Data:', suppliers);
-  // console.log('Suppliers Loading:', suppliersLoading);
+  const entries = weightBridgeData?.results || [];
 
-
-
-
-
-  const togglePOExpansion = (poNo: string) => {
-    const newExpanded = new Set(expandedPOs);
-    if (newExpanded.has(poNo)) {
-      newExpanded.delete(poNo);
-    } else {
-      newExpanded.add(poNo);
-    }
-    setExpandedPOs(newExpanded);
-  };
-
-  const getDeliveryTypeColor = (deliveryType: string) => {
-    switch (deliveryType) {
-      case 'FULL':
-        return 'bg-green-100 text-green-800';
-      case 'PARTIAL':
-        return 'bg-yellow-100 text-yellow-800';
-      default:
-        return 'bg-gray-100 text-gray-800';
-    }
-  };
-
-  const getCompletionColor = (percentage: number) => {
-    if (percentage >= 100) return 'text-green-600';
-    if (percentage >= 75) return 'text-yellow-600';
-    return 'text-red-600';
-  };
+  // Filter entries based on search term
+  const filteredEntries = entries.filter((entry) => {
+    if (!searchTerm) return true;
+    
+    const searchLower = searchTerm.toLowerCase();
+    return (
+      entry.vehicle_no.toLowerCase().includes(searchLower) ||
+      entry.supplier.name.toLowerCase().includes(searchLower) ||
+      entry.po_no?.toLowerCase().includes(searchLower) ||
+      entry.bill_no?.toLowerCase().includes(searchLower) ||
+      entry.supplier.license_no.toLowerCase().includes(searchLower)
+    );
+  });
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-IN');
@@ -89,24 +78,73 @@ export default function POComparison() {
     return new Date(dateString).toLocaleString('en-IN');
   };
 
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      minimumFractionDigits: 2,
+    }).format(amount);
+  };
+
+  const formatNumber = (num: number) => {
+    return new Intl.NumberFormat('en-IN').format(num);
+  };
+
+  const getBagType = (entry: WeightBridgeComprehensiveEntry) => {
+    if (!entry.deduction?.bardana_deductions?.length) return "-";
+    const bardana = entry.deduction.bardana_deductions[0];
+    return `${bardana.bag_type} (${bardana.quality})`;
+  };
+
+  const getBroker = (entry: WeightBridgeComprehensiveEntry) => {
+    if (!entry.purchase_order?.broker_name) return "-";
+    return entry.purchase_order.broker_name;
+  };
+
+  const getVehicleType = (vehicleNo: string) => {
+    if (!vehicleNo) return "-";
+    return vehicleNo.toUpperCase().startsWith('UP') ? 'UP' : 'Non-UP';
+  };
+
   const exportToCSV = () => {
     const headers = [
-      'PO Number', 'Supplier', 'PO Date', 'Total Quantity', 'PO Rate', 
-      'Delivery Type', 'Delivered Weight', 'Delivered Amount', 
-      'Completion %', 'Entries Count'
+      'Sr.No', 'Party Name', 'Vehicle No', 'Bags', 'Bill Wt', 'Bill No', 'Bill Amount',
+      'Bag Type', 'Gross', 'Tare', 'Var', 'PO Date', 'PO No', 'PO Rate', 'Bill Rate',
+      'PO Rate * Bill Wt', 'Bill Extra', 'Bar', 'Bar Ded', 'Labour', 'Var Ded',
+      'Bal Sauda', 'QualityDed', 'Dalali', 'Total Ded', 'Broker', 'TDS', 'OP/INOP', 'CD 1%', 'UP/Non-UP'
     ];
     
-    const csvData = poData.map(po => [
-      po.po_no,
-      po.supplier_name,
-      formatDate(po.po_date),
-      po.po_total_quantity,
-      po.po_rate,
-      po.delivery_type,
-      po.total_delivered_weight,
-      po.total_delivered_amount,
-      po.completion_percentage,
-      po.weight_entries_count
+    const csvData = filteredEntries.map((entry, index) => [
+      index + 1,
+      entry.supplier.name,
+      entry.vehicle_no,
+      entry.bag_quantity,
+      entry.bill_weight,
+      entry.bill_no || "-",
+      entry.bill_amount,
+      getBagType(entry),
+      entry.gross_weight,
+      entry.tare_weight,
+      entry.deduction?.variation || 0,
+      entry.purchase_order?.po_date ? formatDate(entry.purchase_order.po_date) : "-",
+      entry.po_no || "-",
+      entry.po_rate,
+      entry.rate,
+      entry.total_amt,
+      entry.deduction?.bill_extra || 0,
+      entry.bag_quantity,
+      entry.deduction?.bardana_deduction || 0,
+      entry.deduction?.labour_amount || 0,
+      entry.deduction?.variation_deduction_amount || 0,
+      entry.deduction?.bal_sauda || 0,
+      entry.deduction?.quality_deduction || 0,
+      entry.deduction?.dalali_amount || 0,
+      entry.deduction?.total_deduction_amount || 0,
+      getBroker(entry),
+      entry.deduction?.tds_amount || 0,
+      entry.deduction?.op_inop || "-",
+      entry.deduction?.cd1_percentage_amount || 0,
+      getVehicleType(entry.vehicle_no)
     ]);
     
     const csvContent = [headers, ...csvData]
@@ -117,65 +155,103 @@ export default function POComparison() {
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `po_comparison_${new Date().toISOString().split('T')[0]}.csv`;
+    a.download = `po_comparison_comprehensive_${new Date().toISOString().split('T')[0]}.csv`;
     a.click();
     window.URL.revokeObjectURL(url);
+  };
+
+  const clearFilters = () => {
+    setFilters({
+      vehicle_no: "",
+      supplier_id: "",
+      po_no: "",
+      date_from: "",
+      date_to: "",
+      truckout: "all",
+      qa_status: "all",
+    });
+    setSearchTerm("");
   };
 
   return (
     <div className="p-4 md:p-6 min-w-0">
       {/* Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-          <div className="min-w-0">
-          <h1 className="text-2xl md:text-3xl font-bold text-foreground">PO Comparison</h1>
+        <div className="min-w-0">
+          <h1 className="text-2xl md:text-3xl font-bold text-foreground">PO Comparison - Comprehensive View</h1>
           <p className="text-muted-foreground mt-1">
-            Compare purchase orders with delivered weight bridge entries.
+            Detailed comparison of purchase orders with weight bridge entries and deductions.
           </p>
         </div>
-        <Button onClick={exportToCSV} className="flex items-center gap-2">
-          <Download className="h-4 w-4" />
-          Export CSV
-        </Button>
+        <div className="flex gap-2">
+          <Button onClick={() => refetch()} variant="outline" className="flex items-center gap-2">
+            <RefreshCw className="h-4 w-4" />
+            Refresh
+          </Button>
+          <Button onClick={exportToCSV} className="flex items-center gap-2">
+            <Download className="h-4 w-4" />
+            Export CSV
+          </Button>
         </div>
+      </div>
 
       {/* Filters */}
       <Card className="mb-6">
-              <CardHeader>
+        <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Filter className="h-5 w-5" />
             Filters
           </CardTitle>
-              </CardHeader>
-              <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                  <div>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 mb-4">
+            <div>
+              <Label htmlFor="vehicle_no">Vehicle No</Label>
+              <Input
+                id="vehicle_no"
+                placeholder="Search vehicle number..."
+                value={filters.vehicle_no}
+                onChange={(e) => setFilters(prev => ({ ...prev, vehicle_no: e.target.value }))}
+              />
+            </div>
+            
+            <div>
               <Label htmlFor="supplier">Supplier</Label>
               {suppliersLoading ? (
                 <div className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
                   Loading suppliers...
-                  </div>
+                </div>
               ) : (
-                <select 
-                  value={filters.supplier_id || ""} 
-                  onChange={(e) => setFilters(prev => ({ ...prev, supplier_id: e.target.value }))}
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                <Select 
+                  value={filters.supplier_id || "all"} 
+                  onValueChange={(value) => setFilters(prev => ({ ...prev, supplier_id: value === "all" ? "" : value }))}
                 >
-                  <option value="">All suppliers</option>
-                  {suppliers && suppliers.length > 0 ? (
-                    suppliers.map((supplier) => (
-                      <option key={supplier.supplier_id} value={supplier.supplier_id}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="All suppliers" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All suppliers</SelectItem>
+                    {suppliers.map((supplier) => (
+                      <SelectItem key={supplier.supplier_id} value={supplier.supplier_id}>
                         {supplier.name}
-                      </option>
-                    ))
-                  ) : (
-                    <option value="" disabled>
-                      No suppliers available
-                    </option>
-                  )}
-                </select>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               )}
-                  </div>
-                  <div>
+            </div>
+
+            <div>
+              <Label htmlFor="po_no">PO Number</Label>
+              <Input
+                id="po_no"
+                placeholder="Search PO number..."
+                value={filters.po_no}
+                onChange={(e) => setFilters(prev => ({ ...prev, po_no: e.target.value }))}
+              />
+            </div>
+
+            <div>
               <Label htmlFor="date_from">Date From</Label>
               <Input
                 id="date_from"
@@ -183,8 +259,9 @@ export default function POComparison() {
                 value={filters.date_from}
                 onChange={(e) => setFilters(prev => ({ ...prev, date_from: e.target.value }))}
               />
-                  </div>
-                  <div>
+            </div>
+
+            <div>
               <Label htmlFor="date_to">Date To</Label>
               <Input
                 id="date_to"
@@ -192,16 +269,68 @@ export default function POComparison() {
                 value={filters.date_to}
                 onChange={(e) => setFilters(prev => ({ ...prev, date_to: e.target.value }))}
               />
-                  </div>
-            <div className="flex items-end">
-                  <Button 
-                onClick={() => setFilters({ supplier_id: "", date_from: "", date_to: "", include_details: true })}
-                    variant="outline" 
-                className="w-full"
+            </div>
+
+            <div>
+              <Label htmlFor="truckout">Truck Status</Label>
+              <Select 
+                value={filters.truckout || "all"} 
+                onValueChange={(value) => setFilters(prev => ({ 
+                  ...prev, 
+                  truckout: value === "all" ? "" : value
+                }))}
               >
+                <SelectTrigger>
+                  <SelectValue placeholder="All statuses" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All statuses</SelectItem>
+                  <SelectItem value="true">Truck Out</SelectItem>
+                  <SelectItem value="false">Truck In</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <Label htmlFor="qa_status">QA Status</Label>
+              <Select 
+                value={filters.qa_status || "all"} 
+                onValueChange={(value) => setFilters(prev => ({ 
+                  ...prev, 
+                  qa_status: value === "all" ? "" : value
+                }))}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="All QA statuses" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All QA statuses</SelectItem>
+                  <SelectItem value="true">QA Passed</SelectItem>
+                  <SelectItem value="false">QA Pending</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex items-end">
+              <Button onClick={clearFilters} variant="outline" className="w-full">
                 Clear Filters
-                  </Button>
-                </div>
+              </Button>
+            </div>
+          </div>
+
+          {/* Search */}
+          <div>
+            <Label htmlFor="search">Search</Label>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                id="search"
+                placeholder="Search by vehicle, supplier, PO, bill number, or license..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10"
+              />
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -213,14 +342,12 @@ export default function POComparison() {
         </div>
       )}
 
-
-
       {/* Error Display */}
       {error && (
         <Card className="mb-6">
           <CardContent className="flex flex-col items-center justify-center py-8">
             <h2 className="text-xl font-semibold mb-4">Something went wrong</h2>
-            <p className="text-muted-foreground mb-4">Failed to load PO comparison data</p>
+            <p className="text-muted-foreground mb-4">Failed to load weight bridge data</p>
             <Button onClick={() => refetch()} variant="outline">
               Try Again
             </Button>
@@ -228,183 +355,146 @@ export default function POComparison() {
         </Card>
       )}
 
-      {/* PO Comparison Data */}
+      {/* Summary Stats */}
       {!loading && !error && (
-        <div className="space-y-4">
-          {poData.length === 0 ? (
-            <Card>
-              <CardContent className="flex justify-center items-center py-8">
-                <p className="text-muted-foreground">No PO comparison data available</p>
-              </CardContent>
-            </Card>
-          ) : (
-            poData.map((po) => (
-              <Card key={po.po_no}>
-                <Collapsible 
-                  open={expandedPOs.has(po.po_no)}
-                  onOpenChange={() => togglePOExpansion(po.po_no)}
-                >
-                  <CollapsibleTrigger asChild>
-                    <CardHeader className="cursor-pointer hover:bg-muted/50 transition-colors">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-4">
-                          {expandedPOs.has(po.po_no) ? (
-                            <ChevronDown className="h-5 w-5" />
-                          ) : (
-                            <ChevronRight className="h-5 w-5" />
-                          )}
-                          <div>
-                            <CardTitle className="text-lg">{po.po_no}</CardTitle>
-                            <p className="text-sm text-muted-foreground">{po.supplier_name}</p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-4 text-sm">
-                          <div className="text-right">
-                            <p className="font-medium">Completion</p>
-                            <p className={getCompletionColor(Number(po.completion_percentage) || 0)}>
-                              {(Number(po.completion_percentage) || 0).toFixed(1)}%
-                            </p>
-                          </div>
-                          <Badge className={getDeliveryTypeColor(po.delivery_type)}>
-                            {po.delivery_type}
-                          </Badge>
-        </div>
-      </div>
-                    </CardHeader>
-                  </CollapsibleTrigger>
-                  
-                  <CollapsibleContent>
-                    <CardContent>
-                      {/* PO Summary */}
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 p-4 bg-muted/30 rounded-lg">
-                        <div>
-                          <p className="text-sm font-medium text-muted-foreground">PO Date</p>
-                          <p className="font-medium">{formatDate(po.po_date)}</p>
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium text-muted-foreground">Total Quantity</p>
-                          <p className="font-medium">{Number(po.po_total_quantity) || 0} kg</p>
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium text-muted-foreground">PO Rate</p>
-                          <p className="font-medium">₹{Number(po.po_rate) || 0}</p>
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium text-muted-foreground">Delivered Weight</p>
-                          <p className="font-medium">{Number(po.total_delivered_weight) || 0} kg</p>
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium text-muted-foreground">Delivered Amount</p>
-                          <p className="font-medium">₹{Number(po.total_delivered_amount) || 0}</p>
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium text-muted-foreground">Entries Count</p>
-                          <p className="font-medium">{po.weight_entries_count}</p>
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium text-muted-foreground">Total Deductions</p>
-                          <p className="font-medium text-red-600">
-                            ₹{(po.weight_entries?.reduce((total, entry) => 
-                              total + (Number(entry.deduction?.total_deduction_amount) || 0), 0
-                            ) || 0).toFixed(2)}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium text-muted-foreground">Final Amount</p>
-                          <p className="font-medium text-green-600">
-                            ₹{(po.weight_entries?.reduce((total, entry) => 
-                              total + (Number(entry.deduction?.final_amount) || Number(entry.total_amt) || 0), 0
-                            ) || 0).toFixed(2)}
-            </p>
-          </div>
-        </div>
+        <Card className="mb-6">
+          <CardContent className="p-4">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+              <div>
+                <p className="text-2xl font-bold text-primary">{filteredEntries.length}</p>
+                <p className="text-sm text-muted-foreground">Total Entries</p>
+              </div>
+              <div>
+                <p className="text-2xl font-bold text-green-600">
+                  {formatCurrency(filteredEntries.reduce((sum, entry) => sum + entry.total_amt, 0))}
+                </p>
+                <p className="text-sm text-muted-foreground">Total Bill Amount</p>
+              </div>
+              <div>
+                <p className="text-2xl font-bold text-red-600">
+                  {formatCurrency(filteredEntries.reduce((sum, entry) => 
+                    sum + (entry.deduction?.total_deduction_amount || 0), 0
+                  ))}
+                </p>
+                <p className="text-sm text-muted-foreground">Total Deductions</p>
+              </div>
+              <div>
+                <p className="text-2xl font-bold text-blue-600">
+                  {formatCurrency(filteredEntries.reduce((sum, entry) => 
+                    sum + entry.total_amt - (entry.deduction?.total_deduction_amount || 0), 0
+                  ))}
+                </p>
+                <p className="text-sm text-muted-foreground">Net Amount</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
-                      {/* Weight Bridge Entries Table */}
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                              <TableHead>Vehicle No</TableHead>
-                              <TableHead>Entry Time</TableHead>
-                              <TableHead>Gross Weight</TableHead>
-                              <TableHead>Tare Weight</TableHead>
-                              <TableHead>Net Weight</TableHead>
-                              <TableHead>Bill Weight</TableHead>
-                              <TableHead>Rate</TableHead>
-                              <TableHead>Total Amount</TableHead>
-                              <TableHead>Deductions</TableHead>
-                              <TableHead>Final Amount</TableHead>
-                              <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                            {po.weight_entries && po.weight_entries.length > 0 ? (
-                              po.weight_entries.map((entry) => (
-                                <TableRow key={entry.weight_entry_id}>
-                                <TableCell className="font-medium">{entry.vehicle_no}</TableCell>
-                                <TableCell>{formatDateTime(entry.entry_time)}</TableCell>
-                                <TableCell>{Number(entry.gross_weight) || 0} kg</TableCell>
-                                <TableCell>{Number(entry.tare_weight) || 0} kg</TableCell>
-                                <TableCell>{Number(entry.net_weight) || 0} kg</TableCell>
-                                <TableCell>{Number(entry.bill_weight) || 0} kg</TableCell>
-                                <TableCell>₹{Number(entry.rate) || 0}</TableCell>
-                                <TableCell>₹{Number(entry.total_amt) || 0}</TableCell>
-                                <TableCell>
-                                  {entry.deduction ? (
-                                    <div className="text-sm">
-                                      <div>Total: ₹{Number(entry.deduction.total_deduction_amount) || 0}</div>
-                                      <div className="text-muted-foreground">
-                                        Dalali: ₹{Number(entry.deduction.dalali_amount) || 0}
-                                      </div>
-                                      <div className="text-muted-foreground">
-                                        Labour: ₹{Number(entry.deduction.labour_amount) || 0}
-                                      </div>
-                                      {(Number(entry.deduction.tds_amount) || 0) > 0 && (
-                                        <div className="text-muted-foreground">
-                                          TDS: ₹{Number(entry.deduction.tds_amount) || 0}
-                                        </div>
-                                      )}
-                                    </div>
-                                  ) : (
-                                    <span className="text-muted-foreground">No deductions</span>
-                                  )}
-                    </TableCell>
-                                <TableCell>
-                                  {entry.deduction ? (
-                                    <span className="font-medium">₹{Number(entry.deduction.final_amount) || 0}</span>
-                                  ) : (
-                                    <span className="text-muted-foreground">-</span>
-                                  )}
-                                </TableCell>
-                                <TableCell>
-                                  <div className="flex flex-col gap-1">
-                                    <Badge variant={entry.truckout ? "default" : "secondary"}>
-                                      {entry.truckout ? "Truck Out" : "Truck In"}
-                                    </Badge>
-                                    <Badge variant={entry.qa_status ? "default" : "destructive"}>
-                                      {entry.qa_status ? "QA Passed" : "QA Pending"}
-                        </Badge>
-                        </div>
+      {/* Comprehensive Table */}
+      {!loading && !error && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Weight Bridge Entries with Deductions</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-12">Sr.No</TableHead>
+                    <TableHead>Party Name</TableHead>
+                    <TableHead>Vehicle No</TableHead>
+                    <TableHead>Bags</TableHead>
+                    <TableHead>Bill Wt</TableHead>
+                    <TableHead>Bill No</TableHead>
+                    <TableHead>Bill Amount</TableHead>
+                    <TableHead>Bag Type</TableHead>
+                    <TableHead>Gross</TableHead>
+                    <TableHead>Tare</TableHead>
+                    <TableHead>Var</TableHead>
+                    <TableHead>PO Date</TableHead>
+                    <TableHead>PO No</TableHead>
+                    <TableHead>PO Rate</TableHead>
+                    <TableHead>Bill Rate</TableHead>
+                    <TableHead>PO Rate * Bill Wt</TableHead>
+                    <TableHead>Bill Extra</TableHead>
+                    <TableHead>Bar</TableHead>
+                    <TableHead>Bar Ded</TableHead>
+                    <TableHead>Labour</TableHead>
+                    <TableHead>Var Ded</TableHead>
+                    <TableHead>Bal Sauda</TableHead>
+                    <TableHead>QualityDed</TableHead>
+                    <TableHead>Dalali</TableHead>
+                    <TableHead>Total Ded</TableHead>
+                    <TableHead>Broker</TableHead>
+                    <TableHead>TDS</TableHead>
+                    <TableHead>OP/INOP</TableHead>
+                    <TableHead>CD 1%</TableHead>
+                    <TableHead>UP/Non-UP</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredEntries.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={33} className="text-center py-8 text-muted-foreground">
+                        No weight bridge entries found
                       </TableCell>
                     </TableRow>
-                  ))
-                            ) : (
-                              <TableRow>
-                                <TableCell colSpan={11} className="text-center py-8 text-muted-foreground">
-                                  No weight bridge entries found for this PO
-                                </TableCell>
-                              </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-                    </CardContent>
-                  </CollapsibleContent>
-                </Collapsible>
-              </Card>
-            ))
-          )}
-        </div>
+                  ) : (
+                    filteredEntries.map((entry, index) => (
+                      <TableRow key={entry.weight_entry_id}>
+                        <TableCell className="font-medium">{index + 1}</TableCell>
+                        <TableCell>
+                          <div>
+                            <div className="font-medium">{entry.supplier.name}</div>
+                            <div className="text-sm text-muted-foreground">{entry.supplier.license_no}</div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="font-medium">{entry.vehicle_no}</TableCell>
+                        <TableCell>{formatNumber(entry.bag_quantity)}</TableCell>
+                        <TableCell>{formatNumber(entry.bill_weight)}</TableCell>
+                        <TableCell>{entry.bill_no || "-"}</TableCell>
+                        <TableCell>{formatCurrency(entry.bill_amount)}</TableCell>
+                        <TableCell>{getBagType(entry)}</TableCell>
+                        <TableCell>{formatNumber(entry.gross_weight)}</TableCell>
+                        <TableCell>{formatNumber(entry.tare_weight)}</TableCell>
+                        <TableCell>{formatNumber(entry.deduction?.variation || 0)}</TableCell>
+                        <TableCell>
+                          {entry.purchase_order?.po_date ? formatDate(entry.purchase_order.po_date) : "-"}
+                        </TableCell>
+                        <TableCell>{entry.po_no || "-"}</TableCell>
+                        <TableCell>{formatCurrency(entry.po_rate)}</TableCell>
+                        <TableCell>{formatCurrency(entry.rate)}</TableCell>
+                        <TableCell>{formatCurrency(entry.total_amt)}</TableCell>
+                        <TableCell>{formatCurrency(entry.deduction?.bill_extra || 0)}</TableCell>
+                        <TableCell>{formatNumber(entry.bag_quantity)}</TableCell>
+                        <TableCell>{formatCurrency(entry.deduction?.bardana_deduction || 0)}</TableCell>
+                        <TableCell>{formatCurrency(entry.deduction?.labour_amount || 0)}</TableCell>
+                        <TableCell>{formatCurrency(entry.deduction?.variation_deduction_amount || 0)}</TableCell>
+                        <TableCell>{formatCurrency(entry.deduction?.bal_sauda || 0)}</TableCell>
+                        <TableCell>{formatCurrency(entry.deduction?.quality_deduction || 0)}</TableCell>
+                        <TableCell>{formatCurrency(entry.deduction?.dalali_amount || 0)}</TableCell>
+                        <TableCell className="font-medium text-red-600">
+                          {formatCurrency(entry.deduction?.total_deduction_amount || 0)}
+                        </TableCell>
+                        <TableCell>{getBroker(entry)}</TableCell>
+                        <TableCell>{formatCurrency(entry.deduction?.tds_amount || 0)}</TableCell>
+                        <TableCell>
+                          <Badge variant={entry.deduction?.op_inop === 'op' ? 'default' : 'secondary'}>
+                            {entry.deduction?.op_inop?.toUpperCase() || "-"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>{formatCurrency(entry.deduction?.cd1_percentage_amount || 0)}</TableCell>
+                        <TableCell>{getVehicleType(entry.vehicle_no)}</TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
       )}
     </div>
   );

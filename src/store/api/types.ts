@@ -68,6 +68,7 @@ export interface Broker {
   user: string;
   name: string;
   cd1_percentage: number;
+  dalali_factor: number;
   created_at: string;
   updated_at: string;
 }
@@ -76,6 +77,7 @@ export interface BrokerListItem {
   broker_id: string;
   name: string;
   cd1_percentage: number;
+  dalali_factor: number;
   user_email: string;
   created_at: string;
 }
@@ -83,11 +85,13 @@ export interface BrokerListItem {
 export interface CreateBrokerRequest {
   name: string;
   cd1_percentage: number;
+  dalali_factor: number;
 }
 
 export interface UpdateBrokerRequest {
   name?: string;
   cd1_percentage?: number;
+  dalali_factor?: number;
 }
 
 export interface BrokerResponse {
@@ -589,6 +593,127 @@ export interface POComparisonFilters {
   include_details?: boolean;
 }
 
+// ==================== COMPREHENSIVE WEIGHT BRIDGE TYPES ====================
+export interface WeightBridgeComprehensiveEntry {
+  weight_entry_id: string;
+  vehicle_no: string;
+  gross_weight: number;
+  tare_weight: number;
+  net_weight: number;
+  bill_weight: number;
+  bill_amount: number;
+  total_amt: number;
+  bag_quantity: number;
+  rate: number;
+  po_no: string;
+  bill_no: string;
+  truckout: boolean;
+  qa_status: boolean;
+  entry_time: string;
+  created_at: string;
+  updated_at: string;
+  supplier: {
+    supplier_id: string;
+    name: string;
+    license_no: string;
+    gst_no: string;
+    mandi_samiti_name: string;
+  };
+  purchase_order: {
+    po_id: string;
+    po_no: string;
+    po_date: string | null;
+    delivery_date: string | null;
+    status: string;
+    delivery_type: string;
+    total_quantity: number;
+    total_amount: number;
+    supplier_name: string | null;
+    created_by: string | null;
+    broker_name: string | null;
+    order_items: Array<{
+      product_name: string | null;
+      quantity: number;
+      rate: number;
+      total_value: number;
+    }>;
+  } | null;
+  po_rate: number;
+  deduction: {
+    deduction_id: string;
+    op_inop: string;
+    hecto_litre_weight: number | null;
+    dalali_amount: number;
+    variation: number;
+    variation_deduction_amount: number;
+    labour_amount: number;
+    tds_amount: number;
+    cd1_percentage_amount: number;
+    quality_deduction: number;
+    bardana_deduction: number;
+    bal_sauda: number;
+    bill_extra: number;
+    total_deduction_amount: number;
+    created_at: string;
+    updated_at: string;
+    protein_deductions: Array<{
+      id: string;
+      stack_no: string;
+      protein_percentage: number;
+      deduction_percentage: number;
+      no_of_bags: number;
+      deduction_amount: number;
+      remark: string;
+      created_at: string;
+    }>;
+    moisture_deductions: Array<{
+      id: string;
+      stack_no: string;
+      moisture_percentage: number;
+      deduction_percentage: number;
+      no_of_bags: number;
+      deduction_amount: number;
+      remark: string;
+      created_at: string;
+    }>;
+    bardana_deductions: Array<{
+      id: string;
+      number_of_bags: number;
+      bag_type: string;
+      quality: string;
+      deduction_amount: number;
+      remark: string;
+      created_at: string;
+    }>;
+    extra_deductions: Array<{
+      id: string;
+      remark: string;
+      deduction_percentage: number;
+      no_of_bags: number;
+      deduction_amount: number;
+      created_at: string;
+    }>;
+  } | null;
+}
+
+export interface WeightBridgeComprehensiveResponse {
+  count: number;
+  next?: string;
+  previous?: string;
+  results: WeightBridgeComprehensiveEntry[];
+}
+
+export interface WeightBridgeComprehensiveFilters {
+  vehicle_no?: string;
+  supplier_id?: string;
+  po_no?: string;
+  date_from?: string;
+  date_to?: string;
+  truckout?: string;
+  qa_status?: string;
+  page?: number;
+}
+
 export interface TodaySummaryResponse {
   date: string;
   total_entries: number;
@@ -746,6 +871,7 @@ export interface AdminUpdateDeductionRequest {
   protein_deductions?: AdminProteinDeductionUpdateItem[];
   moisture_deductions?: AdminMoistureDeductionUpdateItem[];
   extra_deductions?: AdminExtraDeductionUpdateItem[];
+  op_inop?: string;
 }
 
 export interface AdminUpdateDeductionResponse {

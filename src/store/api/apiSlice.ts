@@ -170,6 +170,7 @@ export const {
   useGetQAPanelEntriesQuery,
   useUpdateQAStatusMutation,
   useGetPOComparisonQuery,
+  useGetAllWeightBridgeEntriesWithDeductionsQuery,
 
   // Utility hooks
   useGetProcessingStatusQuery,

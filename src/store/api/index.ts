@@ -118,6 +118,7 @@ export {
   useGetQAPanelEntriesQuery,
   useUpdateQAStatusMutation,
   useGetPOComparisonQuery,
+  useGetAllWeightBridgeEntriesWithDeductionsQuery,
 
   // Utility hooks
   useGetProcessingStatusQuery,

@@ -14,6 +14,8 @@ import {
   AdminUpdateDeductionResponse,
   POComparisonData,
   POComparisonFilters,
+  WeightBridgeComprehensiveResponse,
+  WeightBridgeComprehensiveFilters,
 } from './types';
 import { EndpointBuilder } from '@reduxjs/toolkit/query';
 
@@ -230,6 +232,34 @@ export const buildWeightBridgeEndpoints = (builder: EndpointBuilder<any, any, an
         console.log('🏗️ Weight Bridge API - Get PO comparison response:', data);
       } catch (error) {
         console.error('🏗️ Weight Bridge API - Get PO comparison error:', error);
+      }
+    },
+    providesTags: ['WeightBridgeEntry'],
+  }),
+
+  // Get all weight bridge entries with deductions and PO data for comprehensive table
+  getAllWeightBridgeEntriesWithDeductions: builder.query<WeightBridgeComprehensiveResponse, WeightBridgeComprehensiveFilters>({
+    query: (filters) => {
+      const params = new URLSearchParams();
+      
+      // Add filters, excluding "all" values
+      Object.entries(filters).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== '' && value !== 'all') {
+          params.append(key, value.toString());
+        }
+      });
+      
+      const url = `/weight-bridge/entries/all_with_deductions_and_po/?${params.toString()}`;
+      console.log('🏗️ Weight Bridge API - getAllWeightBridgeEntriesWithDeductions query URL:', url);
+      return url;
+    },
+    async onQueryStarted(_: WeightBridgeComprehensiveFilters, { queryFulfilled }: { queryFulfilled: any }) {
+      try {
+        console.log('🏗️ Weight Bridge API - Fetching comprehensive weight bridge data...');
+        const { data } = await queryFulfilled;
+        console.log('🏗️ Weight Bridge API - Get comprehensive weight bridge response:', data);
+      } catch (error) {
+        console.error('🏗️ Weight Bridge API - Get comprehensive weight bridge error:', error);
       }
     },
     providesTags: ['WeightBridgeEntry'],

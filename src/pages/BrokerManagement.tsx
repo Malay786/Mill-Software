@@ -64,7 +64,8 @@ const BrokerManagement: React.FC = () => {
   const [deletingBroker, setDeletingBroker] = useState<BrokerListItem | null>(null);
   const [editFormData, setEditFormData] = useState<UpdateBrokerRequest>({
     name: '',
-    cd1_percentage: 0
+    cd1_percentage: 0,
+    dalali_factor: 6.00
   });
 
   // API hooks
@@ -89,7 +90,8 @@ const BrokerManagement: React.FC = () => {
     setEditingBroker(broker);
     setEditFormData({
       name: broker.name,
-      cd1_percentage: broker.cd1_percentage
+      cd1_percentage: broker.cd1_percentage,
+      dalali_factor: broker.dalali_factor
     });
   };
 
@@ -105,7 +107,7 @@ const BrokerManagement: React.FC = () => {
 
       toast.success('Broker updated successfully');
       setEditingBroker(null);
-      setEditFormData({ name: '', cd1_percentage: 0 });
+      setEditFormData({ name: '', cd1_percentage: 0, dalali_factor: 6.00 });
     } catch (error) {
       console.error('Failed to update broker:', error);
       toast.error('Failed to update broker');
@@ -159,7 +161,7 @@ const BrokerManagement: React.FC = () => {
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Broker Management</h1>
           <p className="text-gray-600 mt-2">
-            Manage broker accounts and CD1 percentages
+            Manage broker accounts, CD1 percentages, and dalali factors
           </p>
         </div>
         <Button onClick={handleRefresh} disabled={isLoading}>
@@ -212,6 +214,7 @@ const BrokerManagement: React.FC = () => {
                     <TableHead>Name</TableHead>
                     <TableHead>Email</TableHead>
                     <TableHead>CD1 Percentage</TableHead>
+                    <TableHead>Dalali Factor</TableHead>
                     <TableHead>Created</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -226,6 +229,11 @@ const BrokerManagement: React.FC = () => {
                       <TableCell>
                         <Badge variant="secondary">
                           {broker.cd1_percentage}%
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline">
+                          {broker.dalali_factor}
                         </Badge>
                       </TableCell>
                       <TableCell>
@@ -248,7 +256,7 @@ const BrokerManagement: React.FC = () => {
                               <DialogHeader>
                                 <DialogTitle>Edit Broker</DialogTitle>
                                 <DialogDescription>
-                                  Update broker information and CD1 percentage.
+                                  Update broker information, CD1 percentage, and dalali factor.
                                 </DialogDescription>
                               </DialogHeader>
                               <div className="space-y-4">
@@ -280,6 +288,21 @@ const BrokerManagement: React.FC = () => {
                                     placeholder="0.00"
                                   />
                                 </div>
+                                <div>
+                                  <Label htmlFor="dalali_factor">Dalali Factor</Label>
+                                  <Input
+                                    id="dalali_factor"
+                                    type="number"
+                                    step="0.01"
+                                    min="0"
+                                    value={editFormData.dalali_factor}
+                                    onChange={(e) => setEditFormData({
+                                      ...editFormData,
+                                      dalali_factor: parseFloat(e.target.value) || 0
+                                    })}
+                                    placeholder="6.00"
+                                  />
+                                </div>
                               </div>
                               <DialogFooter>
                                 <Button
@@ -298,7 +321,7 @@ const BrokerManagement: React.FC = () => {
                             </DialogContent>
                           </Dialog>
 
-                          {/* Delete Alert Dialog */}
+                          {/* Delete Dialog */}
                           <AlertDialog>
                             <AlertDialogTrigger asChild>
                               <Button
@@ -306,7 +329,7 @@ const BrokerManagement: React.FC = () => {
                                 size="sm"
                                 onClick={() => setDeletingBroker(broker)}
                               >
-                                <Trash2 className="h-4 w-4 text-red-500" />
+                                <Trash2 className="h-4 w-4" />
                               </Button>
                             </AlertDialogTrigger>
                             <AlertDialogContent>
@@ -318,11 +341,13 @@ const BrokerManagement: React.FC = () => {
                                 </AlertDialogDescription>
                               </AlertDialogHeader>
                               <AlertDialogFooter>
-                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogCancel onClick={() => setDeletingBroker(null)}>
+                                  Cancel
+                                </AlertDialogCancel>
                                 <AlertDialogAction
                                   onClick={handleDeleteConfirm}
-                                  className="bg-red-600 hover:bg-red-700"
                                   disabled={isDeleting}
+                                  className="bg-red-600 hover:bg-red-700"
                                 >
                                   {isDeleting ? 'Deleting...' : 'Delete'}
                                 </AlertDialogAction>
@@ -346,11 +371,9 @@ const BrokerManagement: React.FC = () => {
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div className="text-sm text-gray-600">
-                Showing {((currentPage - 1) * 10) + 1} to{' '}
-                {Math.min(currentPage * 10, brokersData.count)} of{' '}
-                {brokersData.count} brokers
+                Showing {((currentPage - 1) * 10) + 1} to {Math.min(currentPage * 10, brokersData.count)} of {brokersData.count} brokers
               </div>
-              <div className="flex items-center space-x-2">
+              <div className="flex space-x-2">
                 <Button
                   variant="outline"
                   size="sm"
@@ -359,14 +382,11 @@ const BrokerManagement: React.FC = () => {
                 >
                   Previous
                 </Button>
-                <span className="text-sm text-gray-600">
-                  Page {currentPage} of {Math.ceil(brokersData.count / 10)}
-                </span>
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => handlePageChange(currentPage + 1)}
-                  disabled={currentPage >= Math.ceil(brokersData.count / 10)}
+                  disabled={currentPage * 10 >= brokersData.count}
                 >
                   Next
                 </Button>
@@ -380,4 +400,3 @@ const BrokerManagement: React.FC = () => {
 };
 
 export default BrokerManagement;
-
