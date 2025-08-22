@@ -724,6 +724,12 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                         onValueChange={(value) => {
                           const updated = [...bardanaCountData];
                           updated[index].typeOfBag = value;
+                          
+                          // Reset quality to "0" if changing to plastic and current quality is not 0 or 7
+                          if (value === 'plastic' && !['0', '7'].includes(updated[index].quality)) {
+                            updated[index].quality = '0';
+                          }
+                          
                           setBardanaCountData(updated);
                         }}
                       >
@@ -749,13 +755,22 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                           <SelectValue placeholder="Select quality" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="0">0</SelectItem>
-                          <SelectItem value="2">2</SelectItem>
-                          <SelectItem value="3">3</SelectItem>
-                          <SelectItem value="4">4</SelectItem>
-                          <SelectItem value="5">5</SelectItem>
-                          <SelectItem value="6">6</SelectItem>
-                          <SelectItem value="7">7</SelectItem>
+                          {row.typeOfBag === 'plastic' ? (
+                            <>
+                              <SelectItem value="0">0</SelectItem>
+                              <SelectItem value="7">7</SelectItem>
+                            </>
+                          ) : (
+                            <>
+                              <SelectItem value="0">0</SelectItem>
+                              <SelectItem value="2">2</SelectItem>
+                              <SelectItem value="3">3</SelectItem>
+                              <SelectItem value="4">4</SelectItem>
+                              <SelectItem value="5">5</SelectItem>
+                              <SelectItem value="6">6</SelectItem>
+                              <SelectItem value="7">7</SelectItem>
+                            </>
+                          )}
                         </SelectContent>
                       </Select>
                     </div>
