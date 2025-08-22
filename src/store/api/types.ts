@@ -879,3 +879,13 @@ export interface AdminUpdateDeductionResponse {
   deduction: any;
 }
 
+// ==================== BAL SAUDA UPDATE ====================
+export interface UpdateBalSaudaRequest {
+  bal_sauda: number;
+}
+
+export interface UpdateBalSaudaResponse {
+  message: string;
+  deduction: any;
+}
+

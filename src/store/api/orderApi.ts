@@ -207,4 +207,15 @@ export const buildPurchaseOrderEndpoints = (builder: EndpointBuilder<any, any, a
     }),
     invalidatesTags: ['PurchaseOrder', 'OrderItem'],
   }),
+
+  completePurchaseOrder: builder.mutation<ApiResponse<{ po_id: string; po_no: string; status: string }>, string>({
+    query: (poId) => ({
+      url: `/purchase-orders/${poId}/complete/`,
+      method: 'PATCH',
+    }),
+    invalidatesTags: (result: any, error: any, poId: string) => [
+      { type: 'PurchaseOrder', id: poId },
+      'PurchaseOrder',
+    ],
+  }),
 }); 

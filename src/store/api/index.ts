@@ -69,6 +69,7 @@ export {
   useGetPurchaseOrderQuery,
   useUpdatePurchaseOrderMutation,
   useDeletePurchaseOrderMutation,
+  useCompletePurchaseOrderMutation,
 
   // OCR Session Management hooks
   useCreateOCRSessionMutation,
@@ -101,6 +102,7 @@ export {
   useFinalizeWeightBridgeEntryMutation,
   useCreateOperatorDeductionsMutation,
   useAdminUpdateDeductionMutation,
+  useUpdateBalSaudaMutation,
 
   // Weight Bridge Entry Management hooks
   useGetWeightBridgeEntriesQuery,

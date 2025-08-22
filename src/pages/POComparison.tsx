@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Filter, Download, Search, RefreshCw } from "lucide-react";
+import { Filter, Download, Search, RefreshCw, Scale } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -20,6 +20,7 @@ import {
   useGetSuppliersDropdownQuery 
 } from "@/store/api";
 import { WeightBridgeComprehensiveEntry } from "@/store/api/types";
+import { POMatchModal } from "@/components/modals/POMatchModal";
 
 export default function POComparison() {
   const [filters, setFilters] = useState({
@@ -33,6 +34,8 @@ export default function POComparison() {
   });
 
   const [searchTerm, setSearchTerm] = useState("");
+  const [poMatchModalOpen, setPoMatchModalOpen] = useState(false);
+  const [selectedEntry, setSelectedEntry] = useState<WeightBridgeComprehensiveEntry | null>(null);
 
   // Fetch comprehensive weight bridge data
   const {
@@ -49,6 +52,14 @@ export default function POComparison() {
   console.log('🔍 PO Comparison - Loading:', loading);
   console.log('🔍 PO Comparison - Error:', error);
   console.log('🔍 PO Comparison - Data:', weightBridgeData);
+  
+  // Debug first entry if available
+  if (weightBridgeData?.results?.length > 0) {
+    const firstEntry = weightBridgeData.results[0];
+    console.log('🔍 PO Comparison - First entry:', firstEntry);
+    console.log('🔍 PO Comparison - First entry PO data:', firstEntry.purchase_order);
+    console.log('🔍 PO Comparison - First entry PO total_quantity:', firstEntry.purchase_order?.total_quantity);
+  }
 
   // Fetch suppliers
   const { data: suppliersResponse, isLoading: suppliersLoading } = useGetSuppliersDropdownQuery();
@@ -432,12 +443,13 @@ export default function POComparison() {
                     <TableHead>OP/INOP</TableHead>
                     <TableHead>CD 1%</TableHead>
                     <TableHead>UP/Non-UP</TableHead>
+                    <TableHead>Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredEntries.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={33} className="text-center py-8 text-muted-foreground">
+                      <TableCell colSpan={34} className="text-center py-8 text-muted-foreground">
                         No weight bridge entries found
                       </TableCell>
                     </TableRow>
@@ -487,6 +499,20 @@ export default function POComparison() {
                         </TableCell>
                         <TableCell>{formatCurrency(entry.deduction?.cd1_percentage_amount || 0)}</TableCell>
                         <TableCell>{getVehicleType(entry.vehicle_no)}</TableCell>
+                        <TableCell>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setSelectedEntry(entry);
+                              setPoMatchModalOpen(true);
+                            }}
+                            className="flex items-center gap-1"
+                          >
+                            <Scale className="h-3 w-3" />
+                            Match PO
+                          </Button>
+                        </TableCell>
                       </TableRow>
                     ))
                   )}
@@ -496,6 +522,13 @@ export default function POComparison() {
           </CardContent>
         </Card>
       )}
+
+      {/* PO Match Modal */}
+      <POMatchModal
+        open={poMatchModalOpen}
+        onOpenChange={setPoMatchModalOpen}
+        entry={selectedEntry}
+      />
     </div>
   );
 }

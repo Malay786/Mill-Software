@@ -12,6 +12,8 @@ import {
   DeductionDetailResponse,
   AdminUpdateDeductionRequest,
   AdminUpdateDeductionResponse,
+  UpdateBalSaudaRequest,
+  UpdateBalSaudaResponse,
   POComparisonData,
   POComparisonFilters,
   WeightBridgeComprehensiveResponse,
@@ -203,6 +205,16 @@ export const buildWeightBridgeEndpoints = (builder: EndpointBuilder<any, any, an
   adminUpdateDeduction: builder.mutation<AdminUpdateDeductionResponse, { weightEntryId: string; payload: AdminUpdateDeductionRequest }>({
     query: ({ weightEntryId, payload }) => ({
       url: `/weight-bridge/entries/${weightEntryId}/admin_update_deduction/`,
+      method: 'PATCH',
+      body: payload,
+    }),
+    invalidatesTags: ['WeightBridgeEntry'],
+  }),
+
+  // Update bal sauda
+  updateBalSauda: builder.mutation<UpdateBalSaudaResponse, { weightEntryId: string; payload: UpdateBalSaudaRequest }>({
+    query: ({ weightEntryId, payload }) => ({
+      url: `/weight-bridge/entries/${weightEntryId}/update_bal_sauda/`,
       method: 'PATCH',
       body: payload,
     }),

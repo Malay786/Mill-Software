@@ -121,6 +121,7 @@ export const {
   useGetPurchaseOrderQuery,
   useUpdatePurchaseOrderMutation,
   useDeletePurchaseOrderMutation,
+  useCompletePurchaseOrderMutation,
 
   // OCR Session Management hooks
   useCreateOCRSessionMutation,
@@ -153,6 +154,7 @@ export const {
   useFinalizeWeightBridgeEntryMutation,
   useCreateOperatorDeductionsMutation,
   useAdminUpdateDeductionMutation,
+  useUpdateBalSaudaMutation,
 
   // Weight Bridge Entry Management hooks
   useGetWeightBridgeEntriesQuery,
