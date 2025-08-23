@@ -166,7 +166,7 @@ const AddWeightBridgeEntry: React.FC = () => {
       await createEntry(payload).unwrap();
       
       toast.success('Weight bridge entry created successfully!');
-      navigate('/weight-bridge');
+      navigate('/');
       
     } catch (error: any) {
       console.error('Error creating weight bridge entry:', error);
@@ -478,7 +478,7 @@ const AddWeightBridgeEntry: React.FC = () => {
           <Button
             type="button"
             variant="outline"
-            onClick={() => navigate('/weight-bridge')}
+            onClick={() => navigate('/')}
           >
             Cancel
           </Button>

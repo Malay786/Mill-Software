@@ -33,9 +33,9 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     }
   }
 
-  // Weight operator can access Truck In, Truck Out, and QA Panel routes
-  if (user.role === 'WEIGHT_OPERATOR') {
-    const allowedRoutes = ['/truck-in', '/truck-out', '/qa-panel'];
+  // Weight operator and Data Entry can access Truck In, Truck Out, QA Panel, and Weight Bridge routes
+  if (user.role === 'WEIGHT_OPERATOR' || user.role === 'DATA_ENTRY') {
+    const allowedRoutes = ['/truck-in', '/truck-out', '/qa-panel', '/weight-bridge'];
     const isAllowedRoute = allowedRoutes.some(route => 
       location.pathname === route || location.pathname.startsWith(route + '/')
     );

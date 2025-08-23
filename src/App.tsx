@@ -94,7 +94,7 @@ const App = () => (
                   </ProtectedRoute>
                 } />
                 <Route path="weight-bridge/add" element={
-                  <ProtectedRoute restrictedRoles={['BROKER']}>
+                  <ProtectedRoute allowedRoles={['ADMIN', 'WEIGHT_OPERATOR', 'DATA_ENTRY']}>
                     <AddWeightBridgeEntry />
                   </ProtectedRoute>
                 } />
