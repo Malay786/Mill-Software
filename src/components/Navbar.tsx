@@ -14,7 +14,8 @@ import { useToast } from '@/hooks/use-toast-redux';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { logout } from '@/store/slices/authSlice';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { Package, LogIn, UserPlus, Users, LogOut, User, Menu } from 'lucide-react';
+import { Package, LogIn, UserPlus, Users, LogOut, User, Menu, Settings } from 'lucide-react';
+import { ProfileModal } from './modals/ProfileModal';
 
 // Helper function to get user initials
 const getInitials = (name: string) => {
@@ -32,6 +33,7 @@ export default function Navbar() {
   const { show } = useToast();
   const { user, isAuthenticated } = useAppSelector((state) => state.auth);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
   const isMobile = useIsMobile();
 
@@ -208,6 +210,10 @@ export default function Navbar() {
                     </div>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => setShowProfileModal(true)}>
+                    <Settings className="mr-2 h-4 w-4" />
+                    <span>Profile</span>
+                  </DropdownMenuItem>
                   <DropdownMenuItem onClick={handleLogout}>
                     <LogOut className="mr-2 h-4 w-4" />
                     <span>Log out</span>
@@ -233,6 +239,12 @@ export default function Navbar() {
           )}
         </div>
       </div>
+      
+      {/* Profile Modal */}
+      <ProfileModal 
+        open={showProfileModal} 
+        onOpenChange={setShowProfileModal} 
+      />
     </nav>
   );
 } 

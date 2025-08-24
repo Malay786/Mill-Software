@@ -18,7 +18,7 @@ import UserManagement from "./pages/UserManagement";
 import BrokerManagement from "./pages/BrokerManagement";
 import SupplierManagement from './pages/SupplierManagement';
 import ProductManagement from './pages/ProductManagement';
-import AddWeightBridgeEntry from './pages/AddWeightBridgeEntry';
+
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import NotFound from "./pages/NotFound";
@@ -93,11 +93,7 @@ const App = () => (
                     <ProductManagement />
                   </ProtectedRoute>
                 } />
-                <Route path="weight-bridge/add" element={
-                  <ProtectedRoute allowedRoles={['ADMIN', 'WEIGHT_OPERATOR', 'DATA_ENTRY']}>
-                    <AddWeightBridgeEntry />
-                  </ProtectedRoute>
-                } />
+                
               </Route>
               <Route path="*" element={<NotFound />} />
             </Routes>

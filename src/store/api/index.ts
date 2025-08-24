@@ -24,8 +24,16 @@ export {
   useRefreshTokenMutation,
   
   // User management hooks
+  useGetProfileQuery,
   useGetUsersQuery,
   useCreateUserMutation,
+  useChangePasswordMutation,
+  useUpdateProfileMutation,
+  useUpdateUserMutation,
+  useAdminChangePasswordMutation,
+  useActivateUserMutation,
+  useDeactivateUserMutation,
+  useDeleteUserMutation,
   
   // Broker management hooks
   useGetBrokersQuery,
