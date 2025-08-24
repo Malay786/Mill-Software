@@ -380,8 +380,16 @@ export interface ValidationRequest {
 export interface WeightBridgeEntryRequest {
   session_id: string;
   gross_weight: number;
-  tare_weight: number;
+  tare_weight?: number;
   supplier_id?: string;
+  vehicle_no?: string;
+  bill_weight?: number;
+  bill_amount?: number;
+  bag_quantity?: number;
+  rate?: number;
+  po_no?: string;
+  bill_no?: string;
+  entry_time?: string;
 }
 
 // Validation Results

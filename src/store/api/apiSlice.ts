@@ -122,6 +122,8 @@ export const {
   useUpdatePurchaseOrderMutation,
   useDeletePurchaseOrderMutation,
   useCompletePurchaseOrderMutation,
+  useGetSupplierByPOQuery,
+  useValidatePOAndGetSupplierMutation,
 
   // OCR Session Management hooks
   useCreateOCRSessionMutation,

@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
 import { ScanGatePassModal } from "./ScanGatePassModal";
 import { Upload, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast-redux";
@@ -28,11 +28,13 @@ interface Scan9HourModalProps {
 interface NineHourData {
   supplierName: string;
   receiverName: string;
+  productName: string;
   rate: string;
   totalAmount: string;
   senderMandiLicense: string;
   receiverMandiLicense: string;
   weight: string;
+  nineHourNo: string;
 }
 
 export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcessed, initialData, sessionId }: Scan9HourModalProps) {
@@ -54,11 +56,13 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
   const [nineHourData, setNineHourData] = useState<NineHourData>({
     supplierName: initialData?.supplierName || "",
     receiverName: initialData?.receiverName || "Agra Rollers",
+    productName: initialData?.productName || "",
     rate: initialData?.rate || "",
     totalAmount: initialData?.totalAmount || "",
     senderMandiLicense: initialData?.senderMandiLicense || "",
     receiverMandiLicense: initialData?.receiverMandiLicense || "ML123456",
-    weight: initialData?.weight || ""
+    weight: initialData?.weight || "",
+    nineHourNo: initialData?.nineHourNo || ""
   });
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -90,10 +94,12 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
           setNineHourData(prev => ({
             ...prev,
             supplierName: extractedData?.supplier_name || "Sample Supplier",
+            productName: extractedData?.product_name || "",
             rate: extractedData?.rate || "2500",
             totalAmount: extractedData?.total_amount || "250000",
             weight: extractedData?.weight || "100000",
             senderMandiLicense: extractedData?.sender_mandi_license || "ML123456",
+            nineHourNo: extractedData?.nine_hour_no || "",
           }));
           
           show({
@@ -143,9 +149,11 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
         validation_data: {
           supplier_name: nineHourData.supplierName,
           receiver_name: nineHourData.receiverName,
+          product_name: nineHourData.productName,
           rate: nineHourData.rate,
           total_amount: nineHourData.totalAmount,
-          weight: nineHourData.weight
+          weight: nineHourData.weight,
+          nine_hour_no: nineHourData.nineHourNo
         }
       }).unwrap();
       
@@ -157,9 +165,11 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
           extracted_data: {
             supplier_name: nineHourData.supplierName,
             receiver_name: nineHourData.receiverName,
+            product_name: nineHourData.productName,
             rate: nineHourData.rate,
             total_amount: nineHourData.totalAmount,
-            weight: nineHourData.weight
+            weight: nineHourData.weight,
+            nine_hour_no: nineHourData.nineHourNo
           },
           confidence_score: 92.0
         }).unwrap();
@@ -172,11 +182,13 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
             nine_hour_data: {
               supplier_name: nineHourData.supplierName,
               receiver_name: nineHourData.receiverName,
+              product_name: nineHourData.productName,
               rate: nineHourData.rate,
               total_amount: nineHourData.totalAmount,
               weight: nineHourData.weight,
               sender_mandi_license: nineHourData.senderMandiLicense,
-              receiver_mandi_license: nineHourData.receiverMandiLicense
+              receiver_mandi_license: nineHourData.receiverMandiLicense,
+              nine_hour_no: nineHourData.nineHourNo
             }
           };
           
@@ -257,15 +269,12 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="supplierName">Supplier Name</Label>
-                <Select value={nineHourData.supplierName} onValueChange={(value) => setNineHourData(prev => ({...prev, supplierName: value}))}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select supplier" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Sample Supplier">Sample Supplier</SelectItem>
-                    <SelectItem value="ABC Corp">ABC Corp</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Input
+                  id="supplierName"
+                  value={nineHourData.supplierName}
+                  onChange={(e) => setNineHourData(prev => ({...prev, supplierName: e.target.value}))}
+                  placeholder="Enter supplier name"
+                />
               </div>
 
               <div>
@@ -275,6 +284,16 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
                   value={nineHourData.receiverName}
                   readOnly
                   className="bg-muted"
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="productName">Product Name</Label>
+                <Input
+                  id="productName"
+                  value={nineHourData.productName}
+                  onChange={(e) => setNineHourData(prev => ({...prev, productName: e.target.value}))}
+                  placeholder="Enter product name"
                 />
               </div>
 
@@ -298,15 +317,12 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
 
               <div>
                 <Label htmlFor="senderMandiLicense">Sender Mandi License</Label>
-                <Select value={nineHourData.senderMandiLicense} onValueChange={(value) => setNineHourData(prev => ({...prev, senderMandiLicense: value}))}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select license" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ML001">ML001</SelectItem>
-                    <SelectItem value="ML002">ML002</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Input
+                  id="senderMandiLicense"
+                  value={nineHourData.senderMandiLicense}
+                  onChange={(e) => setNineHourData(prev => ({...prev, senderMandiLicense: e.target.value}))}
+                  placeholder="Enter sender mandi license"
+                />
               </div>
 
               <div>
@@ -319,7 +335,17 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
                 />
               </div>
 
-              <div className="col-span-2">
+              <div>
+                <Label htmlFor="nineHourNo">Serial Number/Kram Sankhya</Label>
+                <Input
+                  id="nineHourNo"
+                  value={nineHourData.nineHourNo}
+                  onChange={(e) => setNineHourData(prev => ({...prev, nineHourNo: e.target.value}))}
+                  placeholder="Enter serial number"
+                />
+              </div>
+
+              <div>
                 <Label htmlFor="weight">Weight</Label>
                 <Input
                   id="weight"

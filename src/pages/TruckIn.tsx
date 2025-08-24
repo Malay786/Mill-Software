@@ -172,8 +172,7 @@ export default function TruckIn() {
                   <TableHead className="whitespace-nowrap">PO Number</TableHead>
                   <TableHead className="whitespace-nowrap">Gross Weight (kg)</TableHead>
                   <TableHead className="whitespace-nowrap">Tare Weight (kg)</TableHead>
-                  <TableHead className="whitespace-nowrap">Net Weight (kg)</TableHead>
-                  <TableHead className="whitespace-nowrap">Bill Weight (kg)</TableHead>
+                  <TableHead className="whitespace-nowrap">Bill Weight (quintal)</TableHead>
                   <TableHead className="whitespace-nowrap">Bag Quantity</TableHead>
                   <TableHead className="whitespace-nowrap">Rate (₹)</TableHead>
                   <TableHead className="whitespace-nowrap">Bill Amount (₹)</TableHead>
@@ -201,9 +200,6 @@ export default function TruckIn() {
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
                         {Number(entry.tare_weight).toFixed(2)}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {Number(entry.net_weight).toFixed(2)}
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
                         {Number(entry.bill_weight).toFixed(2)}
@@ -241,7 +237,7 @@ export default function TruckIn() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={14} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={13} className="text-center py-8 text-muted-foreground">
                       {weightBridgeEntries.length === 0 
                         ? "No weight bridge entries found" 
                         : `No entries found with status: ${statusFilter}`

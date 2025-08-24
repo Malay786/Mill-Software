@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
 import { WeightBridgeComparisonModal } from "./WeightBridgeComparisonModal";
 import { Upload, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast-redux";
@@ -33,6 +33,7 @@ interface GatePassData {
   vehicleNumber: string;
   weight: string;
   bag: string;
+  gatePassNo: string;
 }
 
 export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProcessed, sessionId }: ScanGatePassModalProps) {
@@ -59,7 +60,8 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
     product: "",
     vehicleNumber: "",
     weight: "",
-    bag: ""
+    bag: "",
+    gatePassNo: ""
   });
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -96,7 +98,8 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
             product: extractedData?.product_name || "Wheat",
             vehicleNumber: extractedData?.vehicle_number || "UP80AB1234",
             weight: extractedData?.weight || "100000",
-            bag: extractedData?.bag_count || "50"
+            bag: extractedData?.bag_count || "50",
+            gatePassNo: extractedData?.gate_pass_no || ""
           }));
           
           show({
@@ -149,7 +152,8 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
           rate: gatePassData.rate,
           total_amount: gatePassData.totalAmount,
           weight: gatePassData.weight,
-          product_name: gatePassData.product
+          product_name: gatePassData.product,
+          gate_pass_no: gatePassData.gatePassNo
         }
       } as any).unwrap();
       
@@ -164,7 +168,8 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
             rate: gatePassData.rate,
             total_amount: gatePassData.totalAmount,
             weight: gatePassData.weight,
-            product_name: gatePassData.product
+            product_name: gatePassData.product,
+            gate_pass_no: gatePassData.gatePassNo
           },
           confidence_score: 88.5
         } as any).unwrap();
@@ -182,7 +187,8 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
               weight: gatePassData.weight,
               product_name: gatePassData.product,
               vehicle_number: gatePassData.vehicleNumber,
-              bag_count: gatePassData.bag
+              bag_count: gatePassData.bag,
+              gate_pass_no: gatePassData.gatePassNo
             }
           };
           
@@ -263,15 +269,12 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="supplierName">Supplier Name</Label>
-                <Select value={gatePassData.supplierName} onValueChange={(value) => setGatePassData(prev => ({...prev, supplierName: value}))}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select supplier" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Sample Supplier">Sample Supplier</SelectItem>
-                    <SelectItem value="ABC Corp">ABC Corp</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Input
+                  id="supplierName"
+                  value={gatePassData.supplierName}
+                  onChange={(e) => setGatePassData(prev => ({...prev, supplierName: e.target.value}))}
+                  placeholder="Enter supplier name"
+                />
               </div>
 
               <div>
@@ -304,15 +307,12 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
 
               <div>
                 <Label htmlFor="product">Product</Label>
-                <Select value={gatePassData.product} onValueChange={(value) => setGatePassData(prev => ({...prev, product: value}))}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select product" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Wheat">Wheat</SelectItem>
-                    <SelectItem value="Rice">Rice</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Input
+                  id="product"
+                  value={gatePassData.product}
+                  onChange={(e) => setGatePassData(prev => ({...prev, product: e.target.value}))}
+                  placeholder="Enter product name"
+                />
               </div>
 
               <div>
@@ -339,6 +339,16 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
                   id="bag"
                   value={gatePassData.bag}
                   onChange={(e) => setGatePassData(prev => ({...prev, bag: e.target.value}))}
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="gatePassNo">Gate Pass Number</Label>
+                <Input
+                  id="gatePassNo"
+                  value={gatePassData.gatePassNo}
+                  onChange={(e) => setGatePassData(prev => ({...prev, gatePassNo: e.target.value}))}
+                  placeholder="Enter gate pass number"
                 />
               </div>
             </div>

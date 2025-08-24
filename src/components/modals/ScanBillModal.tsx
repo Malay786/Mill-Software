@@ -1,17 +1,18 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Check, X, Upload } from "lucide-react";
+
 import { Scan9HourModal } from "./Scan9HourModal";
 import { ScanAnugyaPatraModal } from "./ScanAnugyaPatraModal";
-import { Upload, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast-redux";
 import { useAppSelector } from "@/store/hooks";
 import {
   useScanBillDocumentMutation,
   useValidateBillDocumentMutation,
+  useValidatePOAndGetSupplierMutation,
   DocumentUploadRequest,
   ValidationRequest,
 } from "@/store/api";
@@ -25,7 +26,10 @@ interface ScanBillModalProps {
 
 interface BillData {
   supplierName: string;
+  supplierId: string;
   receiverName: string;
+  billNo: string;
+  poNo: string;
   bag: string;
   hsnCode: string;
   rate: string;
@@ -36,6 +40,9 @@ interface BillData {
   receiverGST: string;
   state: string;
   scannedWeight: string;
+  nineHourNo: string;
+  gatePassNo: string;
+  anugyaPatraNo: string;
 }
 
 export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialData }: ScanBillModalProps) {
@@ -49,14 +56,15 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
   const [isScanning, setIsScanning] = useState(false);
   const [isValidating, setIsValidating] = useState(false);
   const [currentSessionId, setCurrentSessionId] = useState<string>("");
-
-  // OCR Processing hooks
-  const [scanBill, { isLoading: isScanningBill }] = useScanBillDocumentMutation();
-  const [validateBill, { isLoading: isValidatingBill }] = useValidateBillDocumentMutation();
+  const [isPOValidated, setIsPOValidated] = useState(false);
+  const [localSupplierData, setLocalSupplierData] = useState<any>(null);
 
   const [billData, setBillData] = useState<BillData>({
     supplierName: initialData?.supplierName || "",
+    supplierId: initialData?.supplierId || "",
     receiverName: initialData?.receiverName || "Agra Rollers",
+    billNo: initialData?.billNo || "",
+    poNo: initialData?.poNo || "",
     bag: initialData?.bag || "",
     hsnCode: initialData?.hsnCode || "",
     rate: initialData?.rate || "",
@@ -66,8 +74,97 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
     senderGST: initialData?.senderGST || "",
     receiverGST: initialData?.receiverGST || "09AABCA1234E1Z5",
     state: initialData?.state || "",
-    scannedWeight: initialData?.scannedWeight || ""
+    scannedWeight: initialData?.scannedWeight || "",
+    nineHourNo: initialData?.nineHourNo || "",
+    gatePassNo: initialData?.gatePassNo || "",
+    anugyaPatraNo: initialData?.anugyaPatraNo || ""
   });
+
+  // OCR Processing hooks
+  const [scanBill, { isLoading: isScanningBill }] = useScanBillDocumentMutation();
+  const [validateBill, { isLoading: isValidatingBill }] = useValidateBillDocumentMutation();
+
+  // Supplier lookup by PO number - only fetch when explicitly requested
+  const [validatePOAndGetSupplier, { isLoading: isLoadingSupplier }] = useValidatePOAndGetSupplierMutation();
+
+  // Handle PO validation button click
+  const handlePOValidation = async () => {
+    console.log("🔍 PO Validation clicked with PO number:", billData.poNo);
+    if (billData.poNo && billData.poNo.length >= 3) {
+      // Reset validation state before making the API call
+      setIsPOValidated(false);
+      console.log("🔍 Calling API for PO:", billData.poNo);
+      
+      try {
+        const result = await validatePOAndGetSupplier(billData.poNo).unwrap();
+        console.log("🔍 API result:", result);
+        
+        if (result.success && result.data) {
+          console.log("🔍 Supplier found:", result.data);
+          setLocalSupplierData(result);
+          setBillData(prev => ({
+            ...prev,
+            supplierName: result.data.supplier_name,
+            supplierId: result.data.supplier_id,
+            senderGST: result.data.gst_no
+          }));
+          setIsPOValidated(true);
+        } else {
+          console.log("🔍 Supplier not found for PO");
+          setLocalSupplierData(result);
+          setIsPOValidated(false);
+        }
+      } catch (error) {
+        console.error("🔍 Error fetching supplier:", error);
+        show({
+          title: "Error",
+          description: "Failed to validate PO number. Please try again.",
+          variant: 'destructive',
+        });
+      }
+    } else {
+      show({
+        title: "Invalid PO Number",
+        description: "Please enter a valid PO number (at least 3 characters)",
+        variant: 'destructive',
+      });
+    }
+  };
+
+  // Reset all form data
+  const resetFormData = () => {
+    setBillData({
+      supplierName: "",
+      supplierId: "",
+      receiverName: "Agra Rollers",
+      billNo: "",
+      poNo: "",
+      bag: "",
+      hsnCode: "",
+      rate: "",
+      valueOfSupply: "",
+      product: "",
+      vehicleNumber: "",
+      senderGST: "",
+      receiverGST: "09AABCA1234E1Z5",
+      state: "",
+      scannedWeight: "",
+      nineHourNo: "",
+      gatePassNo: "",
+      anugyaPatraNo: ""
+    });
+    setUploadedFile(null);
+    setStateError("");
+    setIsScanning(false);
+    setIsValidating(false);
+    setCurrentSessionId("");
+    setIsPOValidated(false);
+    setShowNextModal(false);
+    setModalType("9hour");
+    setLocalSupplierData(null); // Clear local supplier data
+  };
+
+
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -101,34 +198,50 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
           console.log("vehicle number: ", extractedData?.vehicle_number);
           console.log("state: ", extractedData?.state);
           console.log("is_up_vehicle: ", extractedData?.is_up_vehicle);
+          console.log("nine_hour_no: ", extractedData?.nine_hour_no);
+          console.log("gate_pass_no: ", extractedData?.gate_pass_no);
+          console.log("anugya_patra_no: ", extractedData?.anugya_patra_no);
           
           // Store session ID for validation
           if (sessionId) {
             setCurrentSessionId(sessionId);
           }
           
-          // Determine state based on is_up_vehicle field
+          // Determine state based on vehicle number (if starts with UP) or is_up_vehicle field
           let autoSelectedState = "";
-          if (extractedData?.is_up_vehicle === true) {
+          const vehicleNumber = extractedData?.vehicle_number || "";
+          
+          // Priority: Vehicle number check first, then OCR field
+          if (vehicleNumber.toUpperCase().startsWith('UP')) {
+            autoSelectedState = "UP";
+          } else if (vehicleNumber && !vehicleNumber.toUpperCase().startsWith('UP')) {
+            autoSelectedState = "xUP";
+          } else if (extractedData?.is_up_vehicle === true) {
             autoSelectedState = "UP";
           } else if (extractedData?.is_up_vehicle === false) {
             autoSelectedState = "xUP";
           }
           
           console.log("Auto-selected state: ", autoSelectedState);
+          console.log("Vehicle number: ", vehicleNumber);
           
           setBillData(prev => ({
             ...prev,
             supplierName: extractedData?.supplier_name || "Sample Supplier",
+            billNo: extractedData?.bill_no || "",
+            poNo: extractedData?.po_no || "",
             scannedWeight: extractedData?.quantity || "", // Use quantity as scanned weight
             bag: extractedData?.bag_count || "",
             rate: extractedData?.rate || "",
             product: extractedData?.product || "",
-            vehicleNumber: extractedData?.vehicle_number || "",
+            vehicleNumber: vehicleNumber,
             hsnCode: extractedData?.hsn_code || "",
             valueOfSupply: extractedData?.value_of_supply || "",
             senderGST: extractedData?.sender_gst || "",
-            state: autoSelectedState, // Auto-select state based on is_up_vehicle
+            state: autoSelectedState, // Auto-select state based on vehicle number or is_up_vehicle
+            nineHourNo: extractedData?.nine_hour_no || "",
+            gatePassNo: extractedData?.gate_pass_no || "",
+            anugyaPatraNo: extractedData?.anugya_patra_no || ""
           }));
           
           show({
@@ -181,7 +294,10 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
         validated_by: currentUser?.user_id || "",
         validation_data: {
           supplier_name: billData.supplierName,
+          supplier_id: billData.supplierId,
           receiver_name: billData.receiverName,
+          bill_no: billData.billNo,
+          po_no: billData.poNo,
           vehicle_number: billData.vehicleNumber,
           product_name: billData.product,
           quantity: billData.scannedWeight,
@@ -191,7 +307,10 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
           hsn_code: billData.hsnCode,
           sender_gst: billData.senderGST,
           receiver_gst: billData.receiverGST,
-          state: billData.state
+          state: billData.state,
+          nine_hour_no: billData.nineHourNo,
+          gate_pass_no: billData.gatePassNo,
+          anugya_patra_no: billData.anugyaPatraNo
         }
       };
 
@@ -207,6 +326,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
           session_id: currentSessionId,
           bill_data: {
             supplier_name: billData.supplierName,
+            supplier_id: billData.supplierId,
             receiver_name: billData.receiverName,
             vehicle_number: billData.vehicleNumber,
             product_name: billData.product,
@@ -217,13 +337,20 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
             hsn_code: billData.hsnCode,
             sender_gst: billData.senderGST,
             receiver_gst: billData.receiverGST,
-            state: billData.state
+            state: billData.state,
+            bill_no: billData.billNo,
+            po_no: billData.poNo,
+            nine_hour_no: billData.nineHourNo,
+            gate_pass_no: billData.gatePassNo,
+            anugya_patra_no: billData.anugyaPatraNo
           },
           timestamp: new Date().toISOString()
         };
         
         localStorage.setItem('sessionData', JSON.stringify(sessionData));
         console.log("🔍 Session data saved to localStorage:", sessionData);
+        console.log("🔍 Bill nine_hour_no in session:", sessionData.bill_data.nine_hour_no);
+        console.log("🔍 Bill gate_pass_no in session:", sessionData.bill_data.gate_pass_no);
         
         show({
           title: "Validation Successful",
@@ -281,23 +408,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
   };
 
   const handleModalClose = () => {
-    setBillData({
-      supplierName: "",
-      receiverName: "Agra Rollers",
-      bag: "",
-      hsnCode: "",
-      rate: "",
-      valueOfSupply: "",
-      product: "",
-      vehicleNumber: "",
-      senderGST: "",
-      receiverGST: "09AABCA1234E1Z5",
-      state: "",
-      scannedWeight: ""
-    });
-    setUploadedFile(null);
-    setStateError("");
-    setCurrentSessionId("");
+    resetFormData();
     onOpenChange(false);
   };
 
@@ -350,15 +461,12 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="supplierName">Supplier Name</Label>
-                <Select value={billData.supplierName} onValueChange={(value) => setBillData(prev => ({...prev, supplierName: value}))}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select supplier" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Sample Supplier">Sample Supplier</SelectItem>
-                    <SelectItem value="ABC Corp">ABC Corp</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Input
+                  id="supplierName"
+                  value={billData.supplierName}
+                  onChange={(e) => setBillData(prev => ({...prev, supplierName: e.target.value}))}
+                  placeholder="Enter supplier name"
+                />
               </div>
 
               <div>
@@ -368,6 +476,96 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
                   value={billData.receiverName}
                   readOnly
                   className="bg-muted"
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="billNo">Bill No</Label>
+                <Input
+                  id="billNo"
+                  value={billData.billNo}
+                  onChange={(e) => setBillData(prev => ({...prev, billNo: e.target.value}))}
+                  placeholder="Enter bill number"
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="poNo">PO No</Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="poNo"
+                    value={billData.poNo}
+                    onChange={(e) => {
+                      setBillData(prev => ({...prev, poNo: e.target.value}));
+                    }}
+                    placeholder="Enter PO number"
+                    className="flex-1"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handlePOValidation}
+                    disabled={!billData.poNo || billData.poNo.length < 3 || isLoadingSupplier}
+                    className="px-3"
+                  >
+                    {isLoadingSupplier ? (
+                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                    ) : isPOValidated ? (
+                      <Check className="h-4 w-4 text-green-600" />
+                    ) : (
+                      <Check className="h-4 w-4" />
+                    )}
+                  </Button>
+                </div>
+                {isLoadingSupplier && (
+                  <p className="text-sm text-blue-600 mt-1">🔍 Validating PO number...</p>
+                )}
+                {localSupplierData?.success && (
+                  <p className="text-sm text-green-600 mt-1">✓ Supplier found: {localSupplierData.data.supplier_name}</p>
+                )}
+                {localSupplierData && !localSupplierData.success && (
+                  <p className="text-sm text-red-600 mt-1">✗ PO number not found</p>
+                )}
+              </div>
+
+              <div>
+                <Label htmlFor="supplierId">Supplier ID</Label>
+                <Input
+                  id="supplierId"
+                  value={billData.supplierId}
+                  readOnly
+                  className="bg-muted"
+                  placeholder="Auto-filled from PO number"
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="vehicleNo">Vehicle No</Label>
+                <Input
+                  id="vehicleNo"
+                  value={billData.vehicleNumber}
+                  onChange={(e) => {
+                    const vehicleNo = e.target.value;
+                    setBillData(prev => {
+                      let newState = prev.state;
+                      
+                      // Auto-detect state based on vehicle number
+                      if (vehicleNo.toUpperCase().startsWith('UP')) {
+                        newState = 'UP';
+                      } else if (vehicleNo && !vehicleNo.toUpperCase().startsWith('UP')) {
+                        // If vehicle number is provided but doesn't start with UP, set to xUP
+                        newState = 'xUP';
+                      }
+                      // If vehicle number is empty, keep the current state
+                      
+                      return {
+                        ...prev, 
+                        vehicleNumber: vehicleNo,
+                        state: newState
+                      };
+                    });
+                  }}
+                  placeholder="Enter vehicle number"
                 />
               </div>
 
@@ -384,15 +582,12 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
 
               <div>
                 <Label htmlFor="hsnCode">HSN Code</Label>
-                <Select value={billData.hsnCode} onValueChange={(value) => setBillData(prev => ({...prev, hsnCode: value}))}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select HSN code" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="1001">1001 - Wheat</SelectItem>
-                    <SelectItem value="1006">1006 - Rice</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Input
+                  id="hsnCode"
+                  value={billData.hsnCode}
+                  onChange={(e) => setBillData(prev => ({...prev, hsnCode: e.target.value}))}
+                  placeholder="Enter HSN code"
+                />
               </div>
 
               <div>
@@ -415,37 +610,24 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
 
               <div>
                 <Label htmlFor="product">Product</Label>
-                <Select value={billData.product} onValueChange={(value) => setBillData(prev => ({...prev, product: value}))}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select product" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Wheat">Wheat</SelectItem>
-                    <SelectItem value="Rice">Rice</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div>
-                <Label htmlFor="vehicleNumber">Vehicle Number</Label>
                 <Input
-                  id="vehicleNumber"
-                  value={billData.vehicleNumber}
-                  onChange={(e) => setBillData(prev => ({...prev, vehicleNumber: e.target.value}))}
+                  id="product"
+                  value={billData.product}
+                  onChange={(e) => setBillData(prev => ({...prev, product: e.target.value}))}
+                  placeholder="Enter product name"
                 />
               </div>
 
+
+
               <div>
                 <Label htmlFor="senderGST">Sender GST</Label>
-                <Select value={billData.senderGST} onValueChange={(value) => setBillData(prev => ({...prev, senderGST: value}))}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select GST" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="09AABCA1234E1Z1">09AABCA1234E1Z1</SelectItem>
-                    <SelectItem value="27AABCA1234E1Z2">27AABCA1234E1Z2</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Input
+                  id="senderGST"
+                  value={billData.senderGST}
+                  onChange={(e) => setBillData(prev => ({...prev, senderGST: e.target.value}))}
+                  placeholder="Enter sender GST number"
+                />
               </div>
 
               <div>
@@ -460,15 +642,13 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
 
               <div>
                 <Label htmlFor="state">State</Label>
-                <Select value={billData.state} onValueChange={(value) => setBillData(prev => ({...prev, state: value}))}>
-                  <SelectTrigger className={stateError ? "border-destructive" : ""}>
-                    <SelectValue placeholder="Select state" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="UP">UP</SelectItem>
-                    <SelectItem value="xUP">xUP</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Input
+                  id="state"
+                  value={billData.state}
+                  onChange={(e) => setBillData(prev => ({...prev, state: e.target.value}))}
+                  placeholder="Enter state (UP or xUP)"
+                  className={stateError ? "border-destructive" : ""}
+                />
                 {stateError && (
                   <p className="text-sm text-destructive mt-1">{stateError}</p>
                 )}
@@ -482,6 +662,36 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
                   onChange={(e) => setBillData(prev => ({...prev, scannedWeight: e.target.value}))}
                 />
               </div>
+
+              <div>
+                <Label htmlFor="nineHourNo">9R Number</Label>
+                <Input
+                  id="nineHourNo"
+                  value={billData.nineHourNo}
+                  onChange={(e) => setBillData(prev => ({...prev, nineHourNo: e.target.value}))}
+                  placeholder="Enter 9R number"
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="gatePassNo">Gate Pass Number</Label>
+                <Input
+                  id="gatePassNo"
+                  value={billData.gatePassNo}
+                  onChange={(e) => setBillData(prev => ({...prev, gatePassNo: e.target.value}))}
+                  placeholder="Enter gate pass number"
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="anugyaPatraNo">Anugya Patra Number</Label>
+                <Input
+                  id="anugyaPatraNo"
+                  value={billData.anugyaPatraNo}
+                  onChange={(e) => setBillData(prev => ({...prev, anugyaPatraNo: e.target.value}))}
+                  placeholder="Enter Anugya Patra number"
+                />
+              </div>
             </div>
 
             <div className="flex justify-between items-center">
@@ -492,7 +702,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
               )}
               <Button 
                 onClick={handleValidateAndSave}
-                disabled={isValidating || !currentSessionId}
+                disabled={isValidating || !currentSessionId || !isPOValidated}
               >
                 {isValidating ? 'Validating...' : 'Validate and Continue'}
               </Button>

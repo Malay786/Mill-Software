@@ -342,7 +342,9 @@ export const buildOCREndpoints = (builder: EndpointBuilder<any, any, any>) => ({
       const formData = new FormData();
       formData.append('session_id', entryData.session_id);
       formData.append('gross_weight', entryData.gross_weight.toString());
-      formData.append('tare_weight', entryData.tare_weight.toString());
+      if (entryData.tare_weight !== undefined) {
+        formData.append('tare_weight', entryData.tare_weight.toString());
+      }
       if (entryData.supplier_id) {
         formData.append('supplier_id', entryData.supplier_id);
       }

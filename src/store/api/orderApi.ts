@@ -209,13 +209,22 @@ export const buildPurchaseOrderEndpoints = (builder: EndpointBuilder<any, any, a
   }),
 
   completePurchaseOrder: builder.mutation<ApiResponse<{ po_id: string; po_no: string; status: string }>, string>({
-    query: (poId) => ({
-      url: `/purchase-orders/${poId}/complete/`,
+    query: (poNo) => ({
+      url: `/purchase-orders/complete/${poNo}/`,
       method: 'PATCH',
     }),
-    invalidatesTags: (result: any, error: any, poId: string) => [
-      { type: 'PurchaseOrder', id: poId },
+    invalidatesTags: (result: any, error: any, poNo: string) => [
+      { type: 'PurchaseOrder', id: poNo },
       'PurchaseOrder',
     ],
+  }),
+
+  getSupplierByPO: builder.query<ApiResponse<{ supplier_id: string; supplier_name: string; license_no: string; gst_no: string; po_no: string }>, string>({
+    query: (poNo) => `/purchase-orders/supplier-by-po/${poNo}/`,
+    providesTags: ['PurchaseOrder'],
+  }),
+
+  validatePOAndGetSupplier: builder.mutation<ApiResponse<{ supplier_id: string; supplier_name: string; license_no: string; gst_no: string; po_no: string }>, string>({
+    query: (poNo) => `/purchase-orders/supplier-by-po/${poNo}/`,
   }),
 }); 

@@ -8,8 +8,8 @@ import { X, CheckCircle, AlertCircle, Scale, FileText } from "lucide-react";
 import { useToast } from "@/hooks/use-toast-redux";
 import { useAppSelector } from "@/store/hooks";
 import {
-  useFinalizeWeightBridgeEntryMutation,
-  WeightBridgeEntryRequest,
+  useCreateWeightBridgeEntryMutation,
+  useGetSuppliersDropdownQuery,
 } from "@/store/api";
 import {
   AlertDialog,
@@ -45,21 +45,15 @@ interface WeightBridgeComparisonModalProps {
 
 interface ComparisonData {
   supplierName: string;
-  receiverName: string;
+  supplierId: string;
   product: string;
-  quantity: string;
   bag: string;
-  hsnCode: string;
   rate: string;
-  totalAmount: string;
   scannedWeight: string;
   grossWeight: string;
   vehicleNumber: string;
-  senderGST: string;
-  receiverGST: string;
-  state: string;
-  senderMandiLicense: string;
-  receiverMandiLicense: string;
+  poNo: string;
+  billNo: string;
 }
 
 interface WeightBridgeData {
@@ -98,21 +92,15 @@ export function WeightBridgeComparisonModal({
   
   const [comparisonData, setComparisonData] = useState<ComparisonData>({
     supplierName: "",
-    receiverName: "Agra Rollers",
+    supplierId: "",
     product: "",
-    quantity: "",
     bag: "",
-    hsnCode: "",
     rate: "",
-    totalAmount: "",
     scannedWeight: "",
     grossWeight: "",
     vehicleNumber: "",
-    senderGST: "",
-    receiverGST: "09AABCA1234E1Z5",
-    state: "",
-    senderMandiLicense: "",
-    receiverMandiLicense: "ML123456"
+    poNo: "",
+    billNo: ""
   });
 
   const [currentSessionId, setCurrentSessionId] = useState<string>(sessionId || "");
@@ -121,15 +109,44 @@ export function WeightBridgeComparisonModal({
   const [warnings, setWarnings] = useState<string[]>([]);
   const [fieldMismatches, setFieldMismatches] = useState<FieldMismatch[]>([]);
   const [isComparing, setIsComparing] = useState(false);
-  const [isFinalizing, setIsFinalizing] = useState(false);
   const [hasMismatch, setHasMismatch] = useState(false);
   const [documentsCompared, setDocumentsCompared] = useState(false);
   const [showConfirmFinalize, setShowConfirmFinalize] = useState(false);
   const [documentComparisons, setDocumentComparisons] = useState<DocumentComparison[]>([]);
   const [activeTab, setActiveTab] = useState("comparison");
+  const [selectedData, setSelectedData] = useState<Record<string, string>>({}); // Track which document's data is selected for each field
 
   // API hooks
-  const [finalizeWeightBridgeEntry, { isLoading: isFinalizingEntry }] = useFinalizeWeightBridgeEntryMutation();
+  const [createWeightBridgeEntry, { isLoading: isCreatingEntry }] = useCreateWeightBridgeEntryMutation();
+  const { data: suppliersData, isLoading: isLoadingSuppliers } = useGetSuppliersDropdownQuery();
+
+  // Update form data when selections change
+  useEffect(() => {
+    if (documentComparisons.length > 0 && Object.keys(selectedData).length > 0) {
+      updateFormDataFromSelections();
+    }
+  }, [selectedData, documentComparisons]);
+
+  // Populate PO and Bill numbers from Bill document when available
+  useEffect(() => {
+    if (documentComparisons.length > 0) {
+      const billDocument = documentComparisons.find(doc => doc.documentType === 'Bill');
+      console.log('🔍 Found bill document:', billDocument);
+      if (billDocument) {
+        const billPoNo = billDocument.data?.po_no || '';
+        const billBillNo = billDocument.data?.bill_no || '';
+        console.log('🔍 Bill PO number:', billPoNo);
+        console.log('🔍 Bill Bill number:', billBillNo);
+        console.log('🔍 Bill full data:', billDocument.data);
+        
+        setComparisonData(prev => ({
+          ...prev,
+          poNo: billPoNo,
+          billNo: billBillNo,
+        }));
+      }
+    }
+  }, [documentComparisons]);
 
   useEffect(() => {
     const billData = localStorage.getItem('billData');
@@ -144,25 +161,36 @@ export function WeightBridgeComparisonModal({
 
   const hasFieldMismatch = (fieldName: string): boolean => {
     return fieldMismatches.some(mismatch => 
-      mismatch.field.toLowerCase() === fieldName.toLowerCase()
+      mismatch.field.toLowerCase() === fieldName.toLowerCase() ||
+      (fieldName === 'quantity/weight' && mismatch.field === 'quantity/weight') ||
+      (fieldName === 'total_amount' && mismatch.field === 'total_amount') ||
+      (fieldName === 'po_no' && mismatch.field === 'po_no') ||
+      (fieldName === 'bill_no' && mismatch.field === 'bill_no') ||
+      (fieldName === '9r_number' && mismatch.field === '9r_number') ||
+      (fieldName === 'gate_pass_number' && mismatch.field === 'gate_pass_number')
     );
   };
 
   const isAnyRequiredFieldEmpty = (): boolean => {
     const required = [
-      comparisonData.supplierName,
-      comparisonData.product,
-      comparisonData.quantity,
-      comparisonData.rate,
       comparisonData.grossWeight,
-      comparisonData.vehicleNumber
+      comparisonData.vehicleNumber,
+      comparisonData.supplierId
     ];
     return required.some(v => !v || String(v).trim() === '');
   };
 
   const getComparisonStatus = (field: string): 'match' | 'mismatch' | 'warning' => {
-    if (hasFieldMismatch(field)) return 'mismatch';
-    if (warnings.some(w => w.toLowerCase().includes(field.toLowerCase()))) return 'warning';
+    // Handle special field mappings
+    const fieldToCheck = field === 'quantity/weight' ? 'quantity/weight' : 
+                        field === 'total_amount' ? 'total_amount' :
+                        field === 'po_no' ? 'po_no' :
+                        field === 'bill_no' ? 'bill_no' :
+                        field === '9r_number' ? '9r_number' :
+                        field === 'gate_pass_number' ? 'gate_pass_number' : field;
+    
+    if (hasFieldMismatch(fieldToCheck)) return 'mismatch';
+    if (warnings.some(w => w.toLowerCase().includes(fieldToCheck.toLowerCase()))) return 'warning';
     return 'match';
   };
 
@@ -175,6 +203,60 @@ export function WeightBridgeComparisonModal({
       case 'warning':
         return <AlertCircle className="h-4 w-4 text-yellow-500" />;
     }
+  };
+
+  // Handle data selection for each field
+  const handleDataSelection = (field: string, documentType: string) => {
+    setSelectedData(prev => ({
+      ...prev,
+      [field]: documentType
+    }));
+  };
+
+  // Get the selected value for a field
+  const getSelectedValue = (field: string) => {
+    const selectedDoc = selectedData[field];
+    if (!selectedDoc) return null;
+    
+    const doc = documentComparisons.find(d => d.documentType === selectedDoc);
+    if (!doc) return null;
+
+    // Handle special field mappings
+    if (field === 'quantity/weight') {
+      return doc.data.quantity || doc.data.weight || null;
+    } else if (field === 'total_amount') {
+      return doc.data.value_of_supply || doc.data.total_amount || null;
+    } else if (field === 'po_no') {
+      return doc.data.po_no || null;
+    } else if (field === 'bill_no') {
+      return doc.data.bill_no || null;
+    } else if (field === '9r_number') {
+      return doc.data.nine_hour_no || null;
+    } else if (field === 'gate_pass_number') {
+      return doc.data.gate_pass_no || null;
+    } else {
+      return doc.data[field] || null;
+    }
+  };
+
+  // Update form data based on selected data
+  const updateFormDataFromSelections = () => {
+    // Get PO and Bill numbers from the Bill document in comparison data
+    const billDocument = documentComparisons.find(doc => doc.documentType === 'Bill');
+    const billPoNo = billDocument?.data?.po_no || '';
+    const billBillNo = billDocument?.data?.bill_no || '';
+
+    setComparisonData(prev => ({
+      ...prev,
+      // Use selected data for these fields
+      product: getSelectedValue('product_name') || prev.product,
+      rate: getSelectedValue('rate') || prev.rate,
+      bag: getSelectedValue('bag_count') || prev.bag,
+      scannedWeight: getSelectedValue('quantity/weight') || prev.scannedWeight,
+      // Always use scanned Bill data for PO and Bill numbers
+      poNo: billPoNo,
+      billNo: billBillNo,
+    }));
   };
 
   const handleCompareDocuments = () => {
@@ -193,6 +275,12 @@ export function WeightBridgeComparisonModal({
       }
 
       const session = JSON.parse(sessionData);
+      console.log('🔍 Session data from localStorage:', session);
+      console.log('🔍 Raw sessionData string:', sessionData);
+      console.log('🔍 Session keys:', Object.keys(session));
+      if (session.bill_data) {
+        console.log('🔍 Bill data keys:', Object.keys(session.bill_data));
+      }
       
       // Create document comparisons for display
       const comparisons: DocumentComparison[] = [];
@@ -202,6 +290,17 @@ export function WeightBridgeComparisonModal({
 
       // Add Bill document if available
       if (session.bill_data) {
+        console.log('🔍 Bill data:', session.bill_data);
+        console.log('🔍 Bill PO number:', session.bill_data.po_no);
+        console.log('🔍 Bill Bill number:', session.bill_data.bill_no);
+        console.log('🔍 Bill 9R number:', session.bill_data.nine_hour_no);
+        console.log('🔍 Bill gate pass number:', session.bill_data.gate_pass_no);
+        console.log('🔍 Bill data keys:', Object.keys(session.bill_data));
+        console.log('🔍 Bill nine_hour_no type:', typeof session.bill_data.nine_hour_no);
+        console.log('🔍 Bill nine_hour_no value:', session.bill_data.nine_hour_no);
+        console.log('🔍 Bill nine_hour_no === undefined:', session.bill_data.nine_hour_no === undefined);
+        console.log('🔍 Bill nine_hour_no === null:', session.bill_data.nine_hour_no === null);
+        console.log('🔍 Bill nine_hour_no === "":', session.bill_data.nine_hour_no === "");
         comparisons.push({
           documentType: 'Bill',
           data: session.bill_data,
@@ -211,6 +310,8 @@ export function WeightBridgeComparisonModal({
 
       // Add 9-Hour document if available
       if (session.nine_hour_data) {
+        console.log('🔍 9-Hour data:', session.nine_hour_data);
+        console.log('🔍 9-Hour 9R number:', session.nine_hour_data.nine_hour_no);
         comparisons.push({
           documentType: '9-Hour Document',
           data: session.nine_hour_data,
@@ -220,6 +321,8 @@ export function WeightBridgeComparisonModal({
 
       // Add Gate Pass document if available
       if (session.gate_pass_data) {
+        console.log('🔍 Gate Pass data:', session.gate_pass_data);
+        console.log('🔍 Gate Pass gate pass number:', session.gate_pass_data.gate_pass_no);
         comparisons.push({
           documentType: 'Gate Pass',
           data: session.gate_pass_data,
@@ -228,14 +331,151 @@ export function WeightBridgeComparisonModal({
       }
 
       // Frontend comparison logic
-      if (comparisons.length >= 2) {
+      if (comparisons.length >= 1) {
         const fieldsToCompare = [
           'supplier_name', 'vehicle_number', 'product_name', 
-          'quantity', 'bag_count', 'rate', 'value_of_supply'
+          'bag_count', 'rate'
         ];
 
+        // Special handling for quantity/weight comparison
+        const quantityValues = comparisons.map(doc => {
+          // Bill uses 'quantity', others use 'weight'
+          const value = doc.data.quantity || doc.data.weight;
+          console.log(`🔍 ${doc.documentType} quantity/weight:`, value);
+          return value;
+        }).filter(val => val !== undefined && val !== null && val !== '');
+        
+        console.log('🔍 All quantity/weight values:', quantityValues);
+        
+        if (quantityValues.length > 1) {
+          const uniqueQuantityValues = [...new Set(quantityValues)];
+          console.log('🔍 Unique quantity/weight values:', uniqueQuantityValues);
+          if (uniqueQuantityValues.length > 1) {
+            mismatches.push({
+              field: 'quantity/weight',
+              documents: comparisons.map(doc => doc.documentType.toUpperCase()),
+              values: comparisons.reduce((acc, doc) => {
+                acc[doc.documentType] = doc.data.quantity || doc.data.weight;
+                return acc;
+              }, {} as Record<string, any>)
+            });
+            errors.push('Quantity/weight mismatch detected across documents');
+          }
+        }
+
+        // Special handling for total amount comparison
+        const totalAmountValues = comparisons.map(doc => {
+          // Bill uses 'value_of_supply', others use 'total_amount'
+          const value = doc.data.value_of_supply || doc.data.total_amount;
+          console.log(`🔍 ${doc.documentType} total amount:`, value);
+          return value;
+        }).filter(val => val !== undefined && val !== null && val !== '');
+        
+        console.log('🔍 All total amount values:', totalAmountValues);
+        
+        if (totalAmountValues.length > 1) {
+          const uniqueTotalAmountValues = [...new Set(totalAmountValues)];
+          console.log('🔍 Unique total amount values:', uniqueTotalAmountValues);
+          if (uniqueTotalAmountValues.length > 1) {
+            mismatches.push({
+              field: 'total_amount',
+              documents: comparisons.map(doc => doc.documentType.toUpperCase()),
+              values: comparisons.reduce((acc, doc) => {
+                acc[doc.documentType] = doc.data.value_of_supply || doc.data.total_amount;
+                return acc;
+              }, {} as Record<string, any>)
+            });
+            errors.push('Total amount mismatch detected across documents');
+          }
+        }
+
+        // Special handling for 9R number comparison (Bill vs 9-Hour)
+        console.log('🔍 Starting 9R number comparison...');
+        const nineHourNumbers = comparisons.map(doc => {
+          // Both Bill and 9-Hour use 'nine_hour_no'
+          const value = doc.data.nine_hour_no;
+          console.log(`🔍 ${doc.documentType} 9R number:`, value);
+          console.log(`🔍 ${doc.documentType} full data:`, doc.data);
+          console.log(`🔍 ${doc.documentType} 9R number type:`, typeof value);
+          console.log(`🔍 ${doc.documentType} 9R number === undefined:`, value === undefined);
+          console.log(`🔍 ${doc.documentType} 9R number === null:`, value === null);
+          console.log(`🔍 ${doc.documentType} 9R number === "":`, value === "");
+          return value;
+        }).filter(val => {
+          console.log(`🔍 Filtering 9R value:`, val, `type:`, typeof val);
+          const shouldKeep = val !== undefined && val !== null && val !== '';
+          console.log(`🔍 Should keep 9R value:`, shouldKeep);
+          return shouldKeep;
+        });
+        
+        console.log('🔍 All 9R number values:', nineHourNumbers);
+        console.log('🔍 Number of 9R values found:', nineHourNumbers.length);
+        
+        // Always add 9R numbers to the comparison data for display
+        comparisons.forEach(doc => {
+          if (doc.data.nine_hour_no) {
+            console.log(`🔍 Adding 9R number for ${doc.documentType}:`, doc.data.nine_hour_no);
+          }
+        });
+        
+        if (nineHourNumbers.length > 1) {
+          const uniqueNineHourNumbers = [...new Set(nineHourNumbers)];
+          console.log('🔍 Unique 9R number values:', uniqueNineHourNumbers);
+          if (uniqueNineHourNumbers.length > 1) {
+            mismatches.push({
+              field: '9r_number',
+              documents: comparisons.map(doc => doc.documentType.toUpperCase()),
+              values: comparisons.reduce((acc, doc) => {
+                acc[doc.documentType] = doc.data.nine_hour_no;
+                return acc;
+              }, {} as Record<string, any>)
+            });
+            errors.push('9R number mismatch detected between Bill and 9-Hour documents');
+          }
+        }
+
+        // Special handling for gate pass number comparison (Bill vs Gate Pass)
+        console.log('🔍 Starting gate pass number comparison...');
+        const gatePassNumbers = comparisons.map(doc => {
+          // Bill uses 'gate_pass_no', Gate Pass uses 'gate_pass_no'
+          const value = doc.data.gate_pass_no;
+          console.log(`🔍 ${doc.documentType} gate pass number:`, value);
+          console.log(`🔍 ${doc.documentType} full data:`, doc.data);
+          return value;
+        }).filter(val => val !== undefined && val !== null && val !== '');
+        
+        console.log('🔍 All gate pass number values:', gatePassNumbers);
+        console.log('🔍 Number of gate pass values found:', gatePassNumbers.length);
+        
+        // Always add gate pass numbers to the comparison data for display
+        comparisons.forEach(doc => {
+          if (doc.data.gate_pass_no) {
+            console.log(`🔍 Adding gate pass number for ${doc.documentType}:`, doc.data.gate_pass_no);
+          }
+        });
+        
+        if (gatePassNumbers.length > 1) {
+          const uniqueGatePassNumbers = [...new Set(gatePassNumbers)];
+          console.log('🔍 Unique gate pass number values:', uniqueGatePassNumbers);
+          if (uniqueGatePassNumbers.length > 1) {
+            mismatches.push({
+              field: 'gate_pass_number',
+              documents: comparisons.map(doc => doc.documentType.toUpperCase()),
+              values: comparisons.reduce((acc, doc) => {
+                acc[doc.documentType] = doc.data.gate_pass_no;
+                return acc;
+              }, {} as Record<string, any>)
+            });
+            errors.push('Gate pass number mismatch detected between Bill and Gate Pass documents');
+          }
+        }
+
+        // Compare other fields
         fieldsToCompare.forEach(field => {
           const values = comparisons.map(doc => doc.data[field]).filter(val => val !== undefined && val !== null && val !== '');
+          
+          // Always log the field values for debugging
+          console.log(`🔍 Field ${field} values:`, values);
           
           if (values.length > 1) {
             const uniqueValues = [...new Set(values)];
@@ -281,14 +521,24 @@ export function WeightBridgeComparisonModal({
       // Extract common data for weight bridge entry
       const commonData = {
         supplierName: comparisons.find(doc => doc.data.supplier_name)?.data.supplier_name || '',
+        supplierId: '', // Will need to be resolved from supplier name
         vehicleNumber: comparisons.find(doc => doc.data.vehicle_number)?.data.vehicle_number || '',
         product: comparisons.find(doc => doc.data.product_name)?.data.product_name || '',
-        quantity: comparisons.find(doc => doc.data.quantity)?.data.quantity?.toString() || '',
         bag: comparisons.find(doc => doc.data.bag_count)?.data.bag_count || '',
         rate: comparisons.find(doc => doc.data.rate)?.data.rate?.toString() || '',
-        totalAmount: comparisons.find(doc => doc.data.value_of_supply)?.data.value_of_supply?.toString() || '',
-        scannedWeight: comparisons.find(doc => doc.data.quantity)?.data.quantity?.toString() || '',
+        scannedWeight: comparisons.find(doc => doc.data.quantity || doc.data.weight)?.data.quantity || comparisons.find(doc => doc.data.weight)?.data.weight || '',
+        grossWeight: '', // Will be filled by user input
+        poNo: comparisons.find(doc => doc.data.po_no)?.data.po_no || '',
+        billNo: comparisons.find(doc => doc.data.bill_no)?.data.bill_no || ''
       };
+      
+      console.log('🔍 Common data extracted:', commonData);
+
+      // Debug: Show all available fields for each document
+      comparisons.forEach(doc => {
+        console.log(`🔍 ${doc.documentType} all fields:`, Object.keys(doc.data));
+        console.log(`🔍 ${doc.documentType} all values:`, doc.data);
+      });
 
       setDocumentComparisons(comparisons);
       setComparisonData(prev => ({
@@ -336,53 +586,54 @@ export function WeightBridgeComparisonModal({
 
   const finalizeEntry = async () => {
     const grossWeight = parseFloat(comparisonData.grossWeight);
-    const netWeight = parseFloat(comparisonData.scannedWeight || "0");
-    const tareWeight = grossWeight - netWeight;
 
-    if (tareWeight < 0) {
+    if (grossWeight <= 0) {
       show({
         title: "Invalid Weight",
-        description: "Gross weight cannot be less than scanned weight.",
+        description: "Gross weight must be greater than 0.",
         variant: 'destructive',
       });
       return;
     }
 
-    const finalizeRequest: WeightBridgeEntryRequest = {
-      session_id: currentSessionId,
+    const createRequest = {
+      vehicle_no: comparisonData.vehicleNumber,
       gross_weight: grossWeight,
-      tare_weight: tareWeight,
-      supplier_id: weightBridgeData?.supplier_id
+      supplier_id: comparisonData.supplierId,
+      entry_time: new Date().toISOString(),
+      bill_weight: parseFloat(comparisonData.scannedWeight) || undefined,
+      bill_amount: parseFloat(comparisonData.scannedWeight) * parseFloat(comparisonData.rate) || undefined,
+      bag_quantity: parseInt(comparisonData.bag) || 0,
+      rate: parseFloat(comparisonData.rate) || undefined,
+      po_no: comparisonData.poNo || undefined,
+      bill_no: comparisonData.billNo || undefined,
     };
 
-    const result = await finalizeWeightBridgeEntry(finalizeRequest).unwrap();
+    const result = await createWeightBridgeEntry(createRequest).unwrap();
 
-    if (result.success) {
-      const truckEntry = {
-        id: result.data.weight_bridge_entry_id,
-        vehicleNumber: result.data.vehicle_no,
-        supplierName: result.data.supplier_name,
-        product: result.data.product_name,
-        quantity: result.data.net_weight,
-        bag: result.data.bag_quantity,
-        rate: result.data.rate,
-        totalAmount: result.data.total_amt,
-        entryTime: new Date().toISOString(),
-        grossWeight: grossWeight,
-        tareWeight: tareWeight,
-        netWeight: result.data.net_weight
-      };
+    const truckEntry = {
+      id: result.weight_entry_id,
+      vehicleNumber: result.vehicle_no,
+      supplierName: result.supplier.name,
+      product: comparisonData.product,
+      quantity: result.net_weight,
+      bag: result.bag_quantity,
+      rate: result.rate,
+      totalAmount: result.total_amt,
+      entryTime: result.entry_time,
+      grossWeight: grossWeight,
+      netWeight: result.net_weight
+    };
 
-      localStorage.removeItem('billData');
-      onTruckProcessed(truckEntry);
-      show({
-        title: "Success",
-        description: "Weight bridge entry created successfully.",
-        variant: 'success',
-      });
-      onOpenChange(false);
-      onComplete();
-    }
+    localStorage.removeItem('billData');
+    onTruckProcessed(truckEntry);
+    show({
+      title: "Success",
+      description: "Weight bridge entry created successfully.",
+      variant: 'success',
+    });
+    onOpenChange(false);
+    onComplete();
   };
 
   const handleFinalSave = async () => {
@@ -401,16 +652,13 @@ export function WeightBridgeComparisonModal({
     }
 
     try {
-      setIsFinalizing(true);
       await finalizeEntry();
     } catch (error: any) {
       show({
-        title: "Finalization Failed",
-        description: error.data?.error || "Failed to create weight bridge entry",
+        title: "Creation Failed",
+        description: error.data?.detail || error.data?.error || "Failed to create weight bridge entry",
         variant: 'destructive',
       });
-    } finally {
-      setIsFinalizing(false);
     }
   };
 
@@ -499,6 +747,7 @@ export function WeightBridgeComparisonModal({
                             </TableHead>
                           ))}
                           <TableHead className="text-center">Status</TableHead>
+                          <TableHead className="text-center">Selected Data</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -506,17 +755,49 @@ export function WeightBridgeComparisonModal({
                           { key: 'supplier_name', label: 'Supplier Name' },
                           { key: 'vehicle_number', label: 'Vehicle Number' },
                           { key: 'product_name', label: 'Product' },
-                          { key: 'quantity', label: 'Quantity' },
+                          { key: 'quantity/weight', label: 'Quantity/Weight' },
                           { key: 'bag_count', label: 'Bag Count' },
                           { key: 'rate', label: 'Rate' },
-                          { key: 'value_of_supply', label: 'Total Amount' },
+                          { key: 'total_amount', label: 'Total Amount' },
+                          { key: 'po_no', label: 'PO Number' },
+                          { key: 'bill_no', label: 'Bill Number' },
+                          { key: '9r_number', label: '9R Number' },
+                          { key: 'gate_pass_number', label: 'Gate Pass Number' },
                         ].map(({ key, label }) => (
                           <TableRow key={key}>
                             <TableCell className="font-medium">{label}</TableCell>
                             {documentComparisons.map((doc, index) => (
                               <TableCell key={index} className="text-center">
                                 <div className="flex flex-col items-center">
-                                  <span>{doc.data[key] || '-'}</span>
+                                  <span>
+                                    {(() => {
+                                      let value;
+                                      if (key === 'quantity/weight') {
+                                        value = doc.data.quantity || doc.data.weight || '-';
+                                      } else if (key === 'total_amount') {
+                                        value = doc.data.value_of_supply || doc.data.total_amount || '-';
+                                      } else if (key === 'po_no') {
+                                        value = doc.data.po_no || '-';
+                                        console.log(`🔍 Table: ${doc.documentType} PO number value:`, value);
+                                        console.log(`🔍 Table: ${doc.documentType} full data for PO:`, doc.data);
+                                      } else if (key === 'bill_no') {
+                                        value = doc.data.bill_no || '-';
+                                        console.log(`🔍 Table: ${doc.documentType} Bill number value:`, value);
+                                        console.log(`🔍 Table: ${doc.documentType} full data for Bill:`, doc.data);
+                                      } else if (key === '9r_number') {
+                                        value = doc.data.nine_hour_no || '-';
+                                        console.log(`🔍 Table: ${doc.documentType} 9R number value:`, value);
+                                        console.log(`🔍 Table: ${doc.documentType} full data for 9R:`, doc.data);
+                                        console.log(`🔍 Table: ${doc.documentType} nine_hour_no field:`, doc.data.nine_hour_no);
+                                      } else if (key === 'gate_pass_number') {
+                                        value = doc.data.gate_pass_no || '-';
+                                        console.log(`🔍 Table: ${doc.documentType} gate pass number value:`, value);
+                                      } else {
+                                        value = doc.data[key] || '-';
+                                      }
+                                      return value;
+                                    })()}
+                                  </span>
                                   {fieldMismatches.some(m => m.field === key && m.values[doc.documentType]) && (
                                     <Badge variant="destructive" className="text-xs mt-1">
                                       {doc.documentType}
@@ -535,6 +816,30 @@ export function WeightBridgeComparisonModal({
                                 {getComparisonStatus(key) === 'match' ? 'Match' :
                                  getComparisonStatus(key) === 'warning' ? 'Warning' : 'Mismatch'}
                               </Badge>
+                            </TableCell>
+                            <TableCell className="text-center">
+                              <div className="flex flex-col items-center gap-2">
+                                <Select
+                                  value={selectedData[key] || ''}
+                                  onValueChange={(value) => handleDataSelection(key, value)}
+                                >
+                                  <SelectTrigger className="w-32 h-8 text-xs">
+                                    <SelectValue placeholder="Select" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {documentComparisons.map((doc) => (
+                                      <SelectItem key={doc.documentType} value={doc.documentType}>
+                                        {doc.documentType}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                                {selectedData[key] && (
+                                  <div className="text-xs text-green-600 font-medium">
+                                    {getSelectedValue(key) || 'No data'}
+                                  </div>
+                                )}
+                              </div>
                             </TableCell>
                           </TableRow>
                         ))}
@@ -566,104 +871,6 @@ export function WeightBridgeComparisonModal({
                 <CardContent>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <Label htmlFor="supplierName">Supplier Name *</Label>
-                      <Select 
-                        value={comparisonData.supplierName} 
-                        onValueChange={(value) => setComparisonData(prev => ({...prev, supplierName: value}))}
-                      >
-                        <SelectTrigger className={hasFieldMismatch('supplier_name') ? "border-destructive" : ""}>
-                          <SelectValue placeholder="Select supplier" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="Sample Supplier">Sample Supplier</SelectItem>
-                          <SelectItem value="ABC Corp">ABC Corp</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      {hasFieldMismatch('supplier_name') && (
-                        <p className="text-destructive text-xs mt-1">
-                          Mismatch detected in supplier name across documents
-                        </p>
-                      )}
-                    </div>
-
-                    <div>
-                      <Label htmlFor="receiverName">Receiver Name</Label>
-                      <Input
-                        id="receiverName"
-                        value={comparisonData.receiverName}
-                        onChange={(e) => setComparisonData(prev => ({...prev, receiverName: e.target.value}))}
-                        className={hasFieldMismatch('receiver_name') ? "border-destructive" : ""}
-                      />
-                    </div>
-
-                    <div>
-                      <Label htmlFor="product">Product *</Label>
-                      <Select 
-                        value={comparisonData.product} 
-                        onValueChange={(value) => setComparisonData(prev => ({...prev, product: value}))}
-                      >
-                        <SelectTrigger className={hasFieldMismatch('product_name') ? "border-destructive" : ""}>
-                          <SelectValue placeholder="Select product" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="Wheat">Wheat</SelectItem>
-                          <SelectItem value="Rice">Rice</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-
-                    <div>
-                      <Label htmlFor="quantity">Quantity (Net Weight) *</Label>
-                      <Input
-                        id="quantity"
-                        value={comparisonData.quantity}
-                        onChange={(e) => setComparisonData(prev => ({...prev, quantity: e.target.value}))}
-                        className={hasFieldMismatch('quantity') ? "border-destructive" : ""}
-                      />
-                    </div>
-
-                    <div>
-                      <Label htmlFor="bag">Bag Count</Label>
-                      <Input
-                        id="bag"
-                        value={comparisonData.bag}
-                        onChange={(e) => setComparisonData(prev => ({...prev, bag: e.target.value}))}
-                        className={hasFieldMismatch('bag_count') ? "border-destructive" : ""}
-                      />
-                    </div>
-
-                    <div>
-                      <Label htmlFor="rate">Rate *</Label>
-                      <Input
-                        id="rate"
-                        value={comparisonData.rate}
-                        onChange={(e) => setComparisonData(prev => ({...prev, rate: e.target.value}))}
-                        className={hasFieldMismatch('rate') ? "border-destructive" : ""}
-                      />
-                    </div>
-
-                    <div>
-                      <Label htmlFor="totalAmount">Total Amount</Label>
-                      <Input
-                        id="totalAmount"
-                        value={comparisonData.totalAmount}
-                        onChange={(e) => setComparisonData(prev => ({...prev, totalAmount: e.target.value}))}
-                        className={hasFieldMismatch('value_of_supply') ? "border-destructive" : ""}
-                      />
-                    </div>
-
-                    <div>
-                      <Label htmlFor="scannedWeight">Scanned Weight (Net Weight)</Label>
-                      <Input
-                        id="scannedWeight"
-                        value={comparisonData.scannedWeight}
-                        onChange={(e) => setComparisonData(prev => ({...prev, scannedWeight: e.target.value}))}
-                        readOnly
-                        className="bg-muted"
-                      />
-                    </div>
-
-                    <div>
                       <Label htmlFor="grossWeight">Gross Weight of Truck *</Label>
                       <Input
                         id="grossWeight"
@@ -673,6 +880,8 @@ export function WeightBridgeComparisonModal({
                       />
                     </div>
 
+
+
                     <div>
                       <Label htmlFor="vehicleNumber">Vehicle Number *</Label>
                       <Input
@@ -680,33 +889,115 @@ export function WeightBridgeComparisonModal({
                         value={comparisonData.vehicleNumber}
                         onChange={(e) => setComparisonData(prev => ({...prev, vehicleNumber: e.target.value}))}
                         className={hasFieldMismatch('vehicle_number') ? "border-destructive" : ""}
+                        placeholder="Enter vehicle number"
                       />
                     </div>
 
                     <div>
-                      <Label htmlFor="state">State</Label>
+                      <Label htmlFor="supplierId">Supplier *</Label>
                       <Select 
-                        value={comparisonData.state} 
-                        onValueChange={(value) => setComparisonData(prev => ({...prev, state: value}))}
+                        value={comparisonData.supplierId} 
+                        onValueChange={(value) => setComparisonData(prev => ({...prev, supplierId: value}))}
+                        disabled={isLoadingSuppliers}
                       >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select state" />
+                        <SelectTrigger className={hasFieldMismatch('supplier_name') ? "border-destructive" : ""}>
+                          <SelectValue placeholder={isLoadingSuppliers ? "Loading suppliers..." : "Select supplier"} />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="UP">UP</SelectItem>
-                          <SelectItem value="xUP">xUP</SelectItem>
+                          {isLoadingSuppliers ? (
+                            <SelectItem value="loading" disabled>
+                              Loading suppliers...
+                            </SelectItem>
+                          ) : suppliersData?.data?.length > 0 ? (
+                            suppliersData.data.map((supplier) => (
+                              <SelectItem key={supplier.supplier_id} value={supplier.supplier_id}>
+                                {supplier.name}
+                              </SelectItem>
+                            ))
+                          ) : (
+                            <SelectItem value="no-suppliers" disabled>
+                              No suppliers available
+                            </SelectItem>
+                          )}
                         </SelectContent>
                       </Select>
+                      {hasFieldMismatch('supplier_name') && (
+                        <p className="text-destructive text-xs mt-1">
+                          Mismatch detected in supplier name across documents
+                        </p>
+                      )}
+                    </div>
+                    </div>
+
+                  <div className="grid grid-cols-2 gap-4 mt-4">
+                    <div>
+                      <Label htmlFor="product">Product</Label>
+                      <Input
+                        id="product"
+                        value={comparisonData.product}
+                        onChange={(e) => setComparisonData(prev => ({...prev, product: e.target.value}))}
+                        placeholder="Enter product name"
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="rate">Rate</Label>
+                      <Input
+                        id="rate"
+                        value={comparisonData.rate}
+                        onChange={(e) => setComparisonData(prev => ({...prev, rate: e.target.value}))}
+                        placeholder="Enter rate"
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="bag">Bag Count</Label>
+                      <Input
+                        id="bag"
+                        value={comparisonData.bag}
+                        onChange={(e) => setComparisonData(prev => ({...prev, bag: e.target.value}))}
+                        placeholder="Enter bag count"
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="scannedWeight">Bill Weight</Label>
+                      <Input
+                        id="scannedWeight"
+                        value={comparisonData.scannedWeight}
+                        onChange={(e) => setComparisonData(prev => ({...prev, scannedWeight: e.target.value}))}
+                        placeholder="Enter bill weight"
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="poNo">PO Number</Label>
+                      <Input
+                        id="poNo"
+                        value={comparisonData.poNo}
+                        onChange={(e) => setComparisonData(prev => ({...prev, poNo: e.target.value}))}
+                        placeholder="Enter PO number"
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="billNo">Bill Number</Label>
+                      <Input
+                        id="billNo"
+                        value={comparisonData.billNo}
+                        onChange={(e) => setComparisonData(prev => ({...prev, billNo: e.target.value}))}
+                        placeholder="Enter bill number"
+                      />
                     </div>
                   </div>
 
                   <div className="flex justify-end mt-6">
                     <Button 
                       onClick={handleFinalSave}
-                      disabled={isFinalizing || isAnyRequiredFieldEmpty()}
+                      disabled={isCreatingEntry || isAnyRequiredFieldEmpty()}
                       className="flex items-center gap-2"
                     >
-                      {isFinalizing ? (
+                      {isCreatingEntry ? (
                         <>
                           <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
                           Creating Entry...
@@ -747,7 +1038,7 @@ export function WeightBridgeComparisonModal({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={async () => { setShowConfirmFinalize(false); setIsFinalizing(true); try { await finalizeEntry(); } catch (e) { /* handled upstream */ } finally { setIsFinalizing(false); } }}>Proceed Anyway</AlertDialogAction>
+            <AlertDialogAction onClick={async () => { setShowConfirmFinalize(false); try { await finalizeEntry(); } catch (e) { /* handled upstream */ } }}>Proceed Anyway</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -70,6 +70,8 @@ export {
   useUpdatePurchaseOrderMutation,
   useDeletePurchaseOrderMutation,
   useCompletePurchaseOrderMutation,
+  useGetSupplierByPOQuery,
+  useValidatePOAndGetSupplierMutation,
 
   // OCR Session Management hooks
   useCreateOCRSessionMutation,

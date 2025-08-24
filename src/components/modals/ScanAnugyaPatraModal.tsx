@@ -14,6 +14,15 @@ import {
   DocumentUploadRequest,
 } from "@/store/api";
 
+interface AnugyaPatraData {
+  anugyaPatraNo: string;    // Maps to backend anugya_patra_no
+  productName: string;      // Maps to backend product_name
+  totalWeight: string;      // Maps to backend total_weight
+  supplierName: string;
+  receiverName: string;
+  dateIssued: string;
+}
+
 interface ScanAnugyaPatraModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -36,6 +45,15 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
   const [validateAnuyog, { isLoading: validateLoading }] = useValidateAnuyogPatraDocumentMutation();
   const [saveAnuyog, { isLoading: saveLoading }] = useSaveAnuyogPatraDocumentMutation();
 
+  const [anugyaPatraData, setAnugyaPatraData] = useState<AnugyaPatraData>({
+    anugyaPatraNo: "",
+    productName: "",
+    totalWeight: "",
+    supplierName: "",
+    receiverName: "Agra Rollers",
+    dateIssued: ""
+  });
+
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -51,13 +69,28 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
       if (res?.success) {
         const newSessionId = res.data?.session_id;
         if (newSessionId) setCurrentSessionId(newSessionId);
-        show({ title: "Anuyog Patra Scanned", description: "Data extracted successfully.", variant: 'success' });
+        
+        // Extract data from OCR result and update form
+        const extractedData = res.data?.extracted_data;
+        if (extractedData) {
+          setAnugyaPatraData(prev => ({
+            ...prev,
+            anugyaPatraNo: extractedData?.anugya_patra_no || "",
+            productName: extractedData?.product_name || "",
+            totalWeight: extractedData?.total_weight || "",
+            supplierName: extractedData?.supplier_name || "",
+            receiverName: extractedData?.receiver_name || "Agra Rollers",
+            dateIssued: extractedData?.date_issued || ""
+          }));
+        }
+        
+        show({ title: "Anugya Patra Scanned", description: "Data extracted successfully.", variant: 'success' });
       } else {
-        show({ title: "Scan Failed", description: res?.error || "Failed to scan Anuyog Patra", variant: 'destructive' });
+        show({ title: "Scan Failed", description: res?.error || "Failed to scan Anugya Patra", variant: 'destructive' });
       }
-    } catch (e: any) {
-      show({ title: "Scan Failed", description: e?.data?.error || "Failed to scan Anuyog Patra", variant: 'destructive' });
-    } finally {
+          } catch (e: any) {
+        show({ title: "Scan Failed", description: e?.data?.error || "Failed to scan Anugya Patra", variant: 'destructive' });
+      } finally {
       setIsScanning(false);
     }
   };
@@ -70,9 +103,20 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
     setIsValidating(true);
     try {
       // Backend accepts form data with session_id and validated_by (validation_data optional)
-      const vRes = await validateAnuyog({ session_id: currentSessionId, validated_by: currentUser?.user_id || "" }).unwrap();
+      const vRes = await validateAnuyog({ 
+        session_id: currentSessionId, 
+        validated_by: currentUser?.user_id || "",
+        validation_data: {
+          anugya_patra_no: anugyaPatraData.anugyaPatraNo,
+          product_name: anugyaPatraData.productName,
+          total_weight: anugyaPatraData.totalWeight,
+          supplier_name: anugyaPatraData.supplierName,
+          receiver_name: anugyaPatraData.receiverName,
+          date_issued: anugyaPatraData.dateIssued
+        }
+      }).unwrap();
       if (!vRes?.success) {
-        show({ title: "Validation Failed", description: vRes?.error || "Failed to validate Anuyog Patra", variant: 'destructive' });
+        show({ title: "Validation Failed", description: vRes?.error || "Failed to validate Anugya Patra", variant: 'destructive' });
         setIsValidating(false);
         return;
       }
@@ -80,15 +124,27 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
 
       setIsSaving(true);
       // Save supports extracted_data[...] and confidence_score
-      const sRes = await saveAnuyog({ session_id: currentSessionId, validated_by: currentUser?.user_id || "", extracted_data: {}, confidence_score: 90.0 } as any).unwrap();
+      const sRes = await saveAnuyog({ 
+        session_id: currentSessionId, 
+        validated_by: currentUser?.user_id || "", 
+        extracted_data: {
+          anugya_patra_no: anugyaPatraData.anugyaPatraNo,
+          product_name: anugyaPatraData.productName,
+          total_weight: anugyaPatraData.totalWeight,
+          supplier_name: anugyaPatraData.supplierName,
+          receiver_name: anugyaPatraData.receiverName,
+          date_issued: anugyaPatraData.dateIssued
+        }, 
+        confidence_score: 90.0 
+      } as any).unwrap();
       if (sRes?.success) {
-        show({ title: "Saved", description: "Anuyog Patra data saved successfully.", variant: 'success' });
+        show({ title: "Saved", description: "Anugya Patra data saved successfully.", variant: 'success' });
         setShowWeightBridgeModal(true);
       } else {
-        show({ title: "Save Failed", description: sRes?.error || "Failed to save Anuyog Patra", variant: 'destructive' });
+        show({ title: "Save Failed", description: sRes?.error || "Failed to save Anugya Patra", variant: 'destructive' });
       }
     } catch (e: any) {
-      show({ title: "Operation Failed", description: e?.data?.error || "Failed to validate/save Anuyog Patra", variant: 'destructive' });
+      show({ title: "Operation Failed", description: e?.data?.error || "Failed to validate/save Anugya Patra", variant: 'destructive' });
     } finally {
       setIsSaving(false);
     }
@@ -104,12 +160,12 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
       <Dialog open={open && !showWeightBridgeModal} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Scan Anuyog Patra</DialogTitle>
+            <DialogTitle>Scan Anugya Patra</DialogTitle>
           </DialogHeader>
 
           <div className="space-y-6">
             <div>
-              <Label className="text-base font-medium">Upload Anuyog Patra</Label>
+              <Label className="text-base font-medium">Upload Anugya Patra</Label>
               <div className="mt-2 border-2 border-dashed border-border rounded-lg p-6 text-center">
                 <Upload className="mx-auto h-12 w-12 text-muted-foreground" />
                 <div className="mt-4">
@@ -135,6 +191,69 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
                     <p className="mt-2 text-sm text-blue-600">Scanning document...</p>
                   )}
                 </div>
+              </div>
+            </div>
+
+            {/* Form Fields */}
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="anugyaPatraNo">Anugya Patra Kramank</Label>
+                <Input
+                  id="anugyaPatraNo"
+                  value={anugyaPatraData.anugyaPatraNo}
+                  onChange={(e) => setAnugyaPatraData(prev => ({...prev, anugyaPatraNo: e.target.value}))}
+                  placeholder="Enter Anugya Patra number"
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="productName">Product Name</Label>
+                <Input
+                  id="productName"
+                  value={anugyaPatraData.productName}
+                  onChange={(e) => setAnugyaPatraData(prev => ({...prev, productName: e.target.value}))}
+                  placeholder="Enter product name"
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="totalWeight">Total Weight</Label>
+                <Input
+                  id="totalWeight"
+                  value={anugyaPatraData.totalWeight}
+                  onChange={(e) => setAnugyaPatraData(prev => ({...prev, totalWeight: e.target.value}))}
+                  placeholder="Enter total weight"
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="supplierName">Supplier Name</Label>
+                <Input
+                  id="supplierName"
+                  value={anugyaPatraData.supplierName}
+                  onChange={(e) => setAnugyaPatraData(prev => ({...prev, supplierName: e.target.value}))}
+                  placeholder="Enter supplier name"
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="receiverName">Receiver Name</Label>
+                <Input
+                  id="receiverName"
+                  value={anugyaPatraData.receiverName}
+                  readOnly
+                  className="bg-muted"
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="dateIssued">Date Issued</Label>
+                <Input
+                  id="dateIssued"
+                  value={anugyaPatraData.dateIssued}
+                  onChange={(e) => setAnugyaPatraData(prev => ({...prev, dateIssued: e.target.value}))}
+                  placeholder="YYYY-MM-DD"
+                />
               </div>
             </div>
 
