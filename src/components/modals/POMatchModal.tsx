@@ -6,19 +6,19 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { CheckCircle, XCircle, AlertTriangle, Scale } from "lucide-react";
+import { CheckCircle, XCircle, AlertTriangle, Scale, Truck } from "lucide-react";
 import { WeightBridgeComprehensiveEntry } from "@/store/api/types";
-import { useUpdateBalSaudaMutation, useCompletePurchaseOrderMutation } from "@/store/api";
+import { useUpdateBalSaudaMutation, useCompletePurchaseOrderMutation, useGetAllWeightBridgeEntriesWithDeductionsQuery } from "@/store/api";
 
 interface POMatchModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  entry: WeightBridgeComprehensiveEntry | null;
+  poNumber: string | null; // Changed from entry to poNumber
 }
 
 interface WeightValidation {
   poWeight: number;
-  billWeight: number;
+  totalBillWeight: number; // Changed from billWeight to totalBillWeight
   difference: number;
   tolerance: number;
   isValid: boolean;
@@ -33,11 +33,23 @@ interface MarketWeightData {
   isVerified: boolean;
 }
 
-export function POMatchModal({ open, onOpenChange, entry }: POMatchModalProps) {
+export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps) {
   const [weightValidation, setWeightValidation] = useState<WeightValidation | null>(null);
   const [marketWeightData, setMarketWeightData] = useState<MarketWeightData | null>(null);
   const [isValidating, setIsValidating] = useState(false);
   const [balSaudaUpdated, setBalSaudaUpdated] = useState(false);
+  
+  // Fetch all entries for the PO
+  const { data: weightBridgeData, isLoading: loadingEntries } = useGetAllWeightBridgeEntriesWithDeductionsQuery(
+    { po_no: poNumber || "" },
+    { 
+      skip: !poNumber || !open,
+      refetchOnMountOrArgChange: true // Ensure fresh data when modal opens
+    }
+  );
+  
+  const entries = weightBridgeData?.results || [];
+  const firstEntry = entries[0]; // Use first entry for PO details and other reference data
   
   // API mutation for updating bal sauda
   const [updateBalSauda, { isLoading: isUpdatingBalSauda }] = useUpdateBalSaudaMutation();
@@ -46,24 +58,40 @@ export function POMatchModal({ open, onOpenChange, entry }: POMatchModalProps) {
   const [completePurchaseOrder, { isLoading: isCompletingPO }] = useCompletePurchaseOrderMutation();
 
   useEffect(() => {
-    if (open && entry) {
+    // Reset states when modal opens
+    if (open && poNumber) {
+      setWeightValidation(null);
+      setMarketWeightData(null);
+      setBalSaudaUpdated(false);
+    }
+  }, [open, poNumber]);
+
+  useEffect(() => {
+    if (open && poNumber && !loadingEntries) {
       // Debug logging to check data structure
-      console.log('🔍 POMatchModal - Entry data:', entry);
-      console.log('🔍 POMatchModal - Purchase order data:', entry.purchase_order);
-      console.log('🔍 POMatchModal - PO total_quantity:', entry.purchase_order?.total_quantity);
-      console.log('🔍 POMatchModal - Bill weight:', entry.bill_weight);
-      console.log('🔍 POMatchModal - Existing bal sauda:', entry.deduction?.bal_sauda);
+      console.log('🔍 POMatchModal - PO Number:', poNumber);
+      console.log('🔍 POMatchModal - Entries:', entries);
+      console.log('🔍 POMatchModal - Loading:', loadingEntries);
       
-      // Calculate weight validation
-      const poWeight = entry.purchase_order?.total_quantity || 0;
-      const billWeight = entry.bill_weight || 0;
-      const difference = Math.abs(poWeight - billWeight);
+      // Only check for no entries if we're not loading and have finished the API call
+      if (entries.length === 0) {
+        setWeightValidation(null);
+        setMarketWeightData(null);
+        alert('No entries found for this PO number.');
+        onOpenChange(false);
+        return;
+      }
+
+      const firstEntry = entries[0];
+      const poWeight = firstEntry.purchase_order?.total_quantity || 0;
+      const totalBillWeight = entries.reduce((sum, entry) => sum + (entry.bill_weight || 0), 0);
+      const difference = Math.abs(poWeight - totalBillWeight);
       const tolerance = 5; // 5 quintals tolerance
-      const isValid = difference <= tolerance && billWeight >= poWeight;
+      const isValid = difference <= tolerance && totalBillWeight >= poWeight;
       
       let message = "";
-      if (billWeight < poWeight) {
-        message = `1 qtl less weight - Bill weight (${billWeight.toFixed(2)} qtl) is less than PO weight (${poWeight.toFixed(2)} qtl)`;
+      if (totalBillWeight < poWeight) {
+        message = `1 qtl less weight - Total Bill weight (${totalBillWeight.toFixed(2)} qtl) is less than PO weight (${poWeight.toFixed(2)} qtl)`;
       } else if (isValid) {
         message = `Weight difference (${difference.toFixed(2)} qtl) is within tolerance (${tolerance} qtl)`;
       } else {
@@ -72,7 +100,7 @@ export function POMatchModal({ open, onOpenChange, entry }: POMatchModalProps) {
 
       setWeightValidation({
         poWeight,
-        billWeight,
+        totalBillWeight,
         difference,
         tolerance,
         isValid,
@@ -80,7 +108,7 @@ export function POMatchModal({ open, onOpenChange, entry }: POMatchModalProps) {
       });
 
       // Check if bal sauda already exists and mark as satisfied
-      const existingBalSauda = entry.deduction?.bal_sauda || 0;
+      const existingBalSauda = firstEntry.deduction?.bal_sauda || 0;
       if (existingBalSauda > 0) {
         setBalSaudaUpdated(true);
         // Set market weight data to show existing bal sauda
@@ -88,7 +116,7 @@ export function POMatchModal({ open, onOpenChange, entry }: POMatchModalProps) {
           marketRate: 0, // We don't have the original market rate
           balSauda: difference, // Show the weight difference
           verifyBalSauda: existingBalSauda, // Show the existing amount
-          action: billWeight < poWeight ? 'deduct' : 'procure',
+          action: totalBillWeight < poWeight ? 'deduct' : 'procure',
           isVerified: true
         });
       } else {
@@ -97,10 +125,10 @@ export function POMatchModal({ open, onOpenChange, entry }: POMatchModalProps) {
         setMarketWeightData(null);
       }
     }
-  }, [open, entry]);
+  }, [open, poNumber, entries, loadingEntries]);
 
   const handleValidate = async () => {
-    if (!entry || !entry.purchase_order?.po_id) return;
+    if (!poNumber) return;
     
     // Prevent validation if PO is already completed
     if (isPOCompleted()) {
@@ -112,13 +140,13 @@ export function POMatchModal({ open, onOpenChange, entry }: POMatchModalProps) {
     
     try {
       // Complete the purchase order
-      await completePurchaseOrder(entry.purchase_order.po_id).unwrap();
+      await completePurchaseOrder(poNumber).unwrap();
       
-      console.log('PO validation completed for entry:', entry.weight_entry_id);
-      console.log('Purchase order marked as complete:', entry.purchase_order.po_no);
+      console.log('PO validation completed for PO:', poNumber);
+      console.log('Purchase order marked as complete:', poNumber);
       
       // Show success message
-      alert(`Purchase order ${entry.purchase_order.po_no} has been marked as complete!`);
+      alert(`Purchase order ${poNumber} has been marked as complete!`);
       
       // Close the modal after successful validation
       onOpenChange(false);
@@ -138,7 +166,7 @@ export function POMatchModal({ open, onOpenChange, entry }: POMatchModalProps) {
     if (weightValidation.difference === 0) return true;
     
     // If there's a weight difference, check if bal sauda exists (either from API or existing)
-    const existingBalSauda = entry?.deduction?.bal_sauda || 0;
+    const existingBalSauda = firstEntry?.deduction?.bal_sauda || 0;
     const calculatedBalSauda = marketWeightData?.verifyBalSauda || 0;
     
     return existingBalSauda > 0 || (balSaudaUpdated && calculatedBalSauda > 0);
@@ -146,17 +174,17 @@ export function POMatchModal({ open, onOpenChange, entry }: POMatchModalProps) {
 
   // Check if PO is already completed
   const isPOCompleted = () => {
-    return entry?.purchase_order?.status === 'CLOSED';
+    return firstEntry?.purchase_order?.status === 'CLOSED';
   };
 
   // Function to refresh bal sauda data from the backend
   const refreshBalSaudaData = async () => {
-    if (!entry) return;
+    if (!firstEntry) return;
     
     try {
       // This would typically refetch the entry data to get the latest bal sauda
       // For now, we'll just log that we would refresh the data
-      console.log('Refreshing bal sauda data for entry:', entry.weight_entry_id);
+      console.log('Refreshing bal sauda data for entry:', firstEntry.weight_entry_id);
       
       // In a real implementation, you might want to refetch the entry data here
       // or trigger a refetch of the parent component's data
@@ -182,7 +210,7 @@ export function POMatchModal({ open, onOpenChange, entry }: POMatchModalProps) {
     return new Date(dateString).toLocaleDateString('en-IN');
   };
 
-  if (!entry) return null;
+  if (!poNumber) return null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -190,13 +218,33 @@ export function POMatchModal({ open, onOpenChange, entry }: POMatchModalProps) {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Scale className="h-5 w-5" />
-            PO Match Validation - {entry.vehicle_no}
+            PO Match Validation - {poNumber}
           </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-6">
+          {/* Loading State */}
+          {loadingEntries && (
+            <div className="flex justify-center items-center py-8">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+              <span className="ml-2">Loading entries for PO {poNumber}...</span>
+            </div>
+          )}
+
+          {/* No Entries Found */}
+          {!loadingEntries && entries.length === 0 && (
+            <Alert className="border-red-200 bg-red-50">
+              <div className="flex items-center gap-2">
+                <XCircle className="h-4 w-4 text-red-600" />
+                <AlertDescription className="text-red-800">
+                  No entries found for PO {poNumber}. Please check the PO number and try again.
+                </AlertDescription>
+              </div>
+            </Alert>
+          )}
+
           {/* Weight Validation Alert */}
-          {weightValidation && (
+          {!loadingEntries && entries.length > 0 && weightValidation && (
             <Alert className={weightValidation.isValid ? "border-orange-200 bg-orange-50" : "border-red-200 bg-red-50"}>
               <div className="flex items-center gap-2">
                 {weightValidation.isValid ? (
@@ -212,7 +260,7 @@ export function POMatchModal({ open, onOpenChange, entry }: POMatchModalProps) {
           )}
 
           {/* Bal Sauda Update Success Alert */}
-          {balSaudaUpdated && marketWeightData?.verifyBalSauda > 0 && (
+          {!loadingEntries && entries.length > 0 && balSaudaUpdated && marketWeightData?.verifyBalSauda > 0 && (
             <Alert className="border-green-200 bg-green-50">
               <div className="flex items-center gap-2">
                 <CheckCircle className="h-4 w-4 text-green-600" />
@@ -227,7 +275,7 @@ export function POMatchModal({ open, onOpenChange, entry }: POMatchModalProps) {
           )}
 
           {/* PO Already Completed Alert */}
-          {isPOCompleted() && (
+          {!loadingEntries && entries.length > 0 && isPOCompleted() && (
             <Alert className="border-blue-200 bg-blue-50">
               <div className="flex items-center gap-2">
                 <CheckCircle className="h-4 w-4 text-blue-600" />
@@ -240,7 +288,8 @@ export function POMatchModal({ open, onOpenChange, entry }: POMatchModalProps) {
 
 
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {!loadingEntries && entries.length > 0 && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Purchase Order Details */}
             <Card>
               <CardHeader>
@@ -250,12 +299,12 @@ export function POMatchModal({ open, onOpenChange, entry }: POMatchModalProps) {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <Label className="text-sm font-medium text-muted-foreground">PO Number</Label>
-                    <p className="text-base font-medium">{entry.po_no || "N/A"}</p>
+                    <p className="text-base font-medium">{poNumber}</p>
                   </div>
                   <div>
                     <Label className="text-sm font-medium text-muted-foreground">PO Date</Label>
                     <p className="text-base font-medium">
-                      {entry.purchase_order?.po_date ? formatDate(entry.purchase_order.po_date) : "N/A"}
+                      {firstEntry?.purchase_order?.po_date ? formatDate(firstEntry.purchase_order.po_date) : "N/A"}
                     </p>
                   </div>
                 </div>
@@ -264,17 +313,17 @@ export function POMatchModal({ open, onOpenChange, entry }: POMatchModalProps) {
                   <div>
                     <Label className="text-sm font-medium text-muted-foreground">Delivery Date</Label>
                     <p className="text-base font-medium">
-                      {entry.purchase_order?.delivery_date ? formatDate(entry.purchase_order.delivery_date) : "N/A"}
+                      {firstEntry?.purchase_order?.delivery_date ? formatDate(firstEntry.purchase_order.delivery_date) : "N/A"}
                     </p>
                   </div>
                   <div>
                     <Label className="text-sm font-medium text-muted-foreground">Status</Label>
                     <Badge 
-                      variant={entry.purchase_order?.status === 'CLOSED' ? 'default' : 'outline'}
-                      className={entry.purchase_order?.status === 'CLOSED' ? 'bg-green-100 text-green-800 border-green-200' : ''}
+                      variant={firstEntry?.purchase_order?.status === 'CLOSED' ? 'default' : 'outline'}
+                      className={firstEntry?.purchase_order?.status === 'CLOSED' ? 'bg-green-100 text-green-800 border-green-200' : ''}
                     >
-                      {entry.purchase_order?.status || "N/A"}
-                      {entry.purchase_order?.status === 'CLOSED' && " ✓"}
+                      {firstEntry?.purchase_order?.status || "N/A"}
+                      {firstEntry?.purchase_order?.status === 'CLOSED' && " ✓"}
                     </Badge>
                   </div>
                 </div>
@@ -282,34 +331,34 @@ export function POMatchModal({ open, onOpenChange, entry }: POMatchModalProps) {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <Label className="text-sm font-medium text-muted-foreground">Delivery Type</Label>
-                    <Badge variant="outline">{entry.purchase_order?.delivery_type || "N/A"}</Badge>
+                    <Badge variant="outline">{firstEntry?.purchase_order?.delivery_type || "N/A"}</Badge>
                   </div>
                   <div>
                     <Label className="text-sm font-medium text-muted-foreground">Broker</Label>
-                    <p className="text-base font-medium">{entry.purchase_order?.broker_name || "N/A"}</p>
+                    <p className="text-base font-medium">{firstEntry?.purchase_order?.broker_name || "N/A"}</p>
                   </div>
                 </div>
 
                 <div>
                   <Label className="text-sm font-medium text-muted-foreground">Total Quantity (PO)</Label>
                   <p className="text-2xl font-bold text-primary">
-                    {formatNumber(entry.purchase_order?.total_quantity || 0)} qtl
+                    {formatNumber(firstEntry?.purchase_order?.total_quantity || 0)} qtl
                   </p>
                 </div>
 
                 <div>
                   <Label className="text-sm font-medium text-muted-foreground">Total Amount (PO)</Label>
                   <p className="text-xl font-semibold text-primary">
-                    {formatCurrency(entry.purchase_order?.total_amount || 0)}
+                    {formatCurrency(firstEntry?.purchase_order?.total_amount || 0)}
                   </p>
                 </div>
 
                 {/* Order Items */}
-                {entry.purchase_order?.order_items && entry.purchase_order.order_items.length > 0 && (
+                {firstEntry?.purchase_order?.order_items && firstEntry.purchase_order.order_items.length > 0 && (
                   <div>
                     <Label className="text-sm font-medium text-muted-foreground">Order Items</Label>
                     <div className="mt-2 space-y-2">
-                      {entry.purchase_order.order_items.map((item, index) => (
+                      {firstEntry.purchase_order.order_items.map((item, index) => (
                         <div key={index} className="p-3 border rounded-lg bg-gray-50">
                           <div className="grid grid-cols-3 gap-2 text-sm">
                             <div>
@@ -336,109 +385,179 @@ export function POMatchModal({ open, onOpenChange, entry }: POMatchModalProps) {
             {/* Truck Entry Details */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg text-blue-600">Truck Entry Details</CardTitle>
+                <CardTitle className="text-lg text-blue-600">
+                  <div className="flex items-center gap-2">
+                    <Truck className="h-5 w-5" />
+                    {entries.length === 1 ? "Truck Entry Details" : `Truck Entries (${entries.length})`}
+                  </div>
+                </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label className="text-sm font-medium text-muted-foreground">Vehicle Number</Label>
-                    <p className="text-base font-medium">{entry.vehicle_no}</p>
-                  </div>
-                  <div>
-                    <Label className="text-sm font-medium text-muted-foreground">Entry Time</Label>
-                    <p className="text-base font-medium">{formatDate(entry.entry_time)}</p>
-                  </div>
-                </div>
+                {entries.length === 1 ? (
+                  // Single entry display
+                  <>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label className="text-sm font-medium text-muted-foreground">Vehicle Number</Label>
+                        <p className="text-base font-medium">{firstEntry?.vehicle_no}</p>
+                      </div>
+                      <div>
+                        <Label className="text-sm font-medium text-muted-foreground">Entry Time</Label>
+                        <p className="text-base font-medium">{formatDate(firstEntry?.entry_time || "")}</p>
+                      </div>
+                    </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label className="text-sm font-medium text-muted-foreground">Supplier</Label>
-                    <p className="text-base font-medium">{entry.supplier.name}</p>
-                  </div>
-                  <div>
-                    <Label className="text-sm font-medium text-muted-foreground">License No</Label>
-                    <p className="text-base font-medium">{entry.supplier.license_no}</p>
-                  </div>
-                </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label className="text-sm font-medium text-muted-foreground">Supplier</Label>
+                        <p className="text-base font-medium">{firstEntry?.supplier?.name}</p>
+                      </div>
+                      <div>
+                        <Label className="text-sm font-medium text-muted-foreground">License No</Label>
+                        <p className="text-base font-medium">{firstEntry?.supplier?.license_no}</p>
+                      </div>
+                    </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label className="text-sm font-medium text-muted-foreground">Bill Number</Label>
-                    <p className="text-base font-medium">{entry.bill_no || "N/A"}</p>
-                  </div>
-                  <div>
-                    <Label className="text-sm font-medium text-muted-foreground">Bag Quantity</Label>
-                    <p className="text-base font-medium">{formatNumber(entry.bag_quantity)}</p>
-                  </div>
-                </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label className="text-sm font-medium text-muted-foreground">Bill Number</Label>
+                        <p className="text-base font-medium">{firstEntry?.bill_no || "N/A"}</p>
+                      </div>
+                      <div>
+                        <Label className="text-sm font-medium text-muted-foreground">Bag Quantity</Label>
+                        <p className="text-base font-medium">{formatNumber(firstEntry?.bag_quantity || 0)}</p>
+                      </div>
+                    </div>
 
-                <div>
-                  <Label className="text-sm font-medium text-muted-foreground">Bill Weight (Truck)</Label>
-                  <p className="text-2xl font-bold text-blue-600">
-                    {formatNumber(entry.bill_weight)} qtl
-                  </p>
-                </div>
+                    <div>
+                      <Label className="text-sm font-medium text-muted-foreground">Bill Weight</Label>
+                      <p className="text-2xl font-bold text-blue-600">
+                        {formatNumber(firstEntry?.bill_weight || 0)} qtl
+                      </p>
+                    </div>
 
-                <div>
-                  <Label className="text-sm font-medium text-muted-foreground">Bill Amount</Label>
-                  <p className="text-xl font-semibold text-blue-600">
-                    {formatCurrency(entry.bill_amount)}
-                  </p>
-                </div>
+                    <div>
+                      <Label className="text-sm font-medium text-muted-foreground">Bill Amount</Label>
+                      <p className="text-xl font-semibold text-blue-600">
+                        {formatCurrency(firstEntry?.bill_amount || 0)}
+                      </p>
+                    </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label className="text-sm font-medium text-muted-foreground">Gross Weight</Label>
-                    <p className="text-base font-medium">{formatNumber(entry.gross_weight)} qtl</p>
-                  </div>
-                  <div>
-                    <Label className="text-sm font-medium text-muted-foreground">Tare Weight</Label>
-                    <p className="text-base font-medium">{formatNumber(entry.tare_weight)} qtl</p>
-                  </div>
-                </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label className="text-sm font-medium text-muted-foreground">Gross Weight</Label>
+                        <p className="text-base font-medium">{formatNumber(firstEntry?.gross_weight || 0)} qtl</p>
+                      </div>
+                      <div>
+                        <Label className="text-sm font-medium text-muted-foreground">Tare Weight</Label>
+                        <p className="text-base font-medium">{formatNumber(firstEntry?.tare_weight || 0)} qtl</p>
+                      </div>
+                    </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label className="text-sm font-medium text-muted-foreground">Net Weight</Label>
-                    <p className="text-base font-medium">{formatNumber(entry.net_weight)} qtl</p>
-                  </div>
-                  <div>
-                    <Label className="text-sm font-medium text-muted-foreground">Rate per Quintal</Label>
-                    <p className="text-base font-medium">{formatCurrency(entry.rate)}</p>
-                  </div>
-                </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label className="text-sm font-medium text-muted-foreground">Net Weight</Label>
+                        <p className="text-base font-medium">{formatNumber(firstEntry?.net_weight || 0)} qtl</p>
+                      </div>
+                      <div>
+                        <Label className="text-sm font-medium text-muted-foreground">Rate per Quintal</Label>
+                        <p className="text-base font-medium">{formatCurrency(firstEntry?.rate || 0)}</p>
+                      </div>
+                    </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label className="text-sm font-medium text-muted-foreground">PO Rate</Label>
-                    <p className="text-base font-medium">{formatCurrency(entry.po_rate)}</p>
-                  </div>
-                  <div>
-                    <Label className="text-sm font-medium text-muted-foreground">Total Amount</Label>
-                    <p className="text-base font-medium">{formatCurrency(entry.total_amt)}</p>
-                  </div>
-                </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label className="text-sm font-medium text-muted-foreground">PO Rate</Label>
+                        <p className="text-base font-medium">{formatCurrency(firstEntry?.po_rate || 0)}</p>
+                      </div>
+                      <div>
+                        <Label className="text-sm font-medium text-muted-foreground">Total Amount</Label>
+                        <p className="text-base font-medium">{formatCurrency(firstEntry?.total_amt || 0)}</p>
+                      </div>
+                    </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label className="text-sm font-medium text-muted-foreground">Truck Status</Label>
-                    <Badge variant={entry.truckout ? "destructive" : "default"}>
-                      {entry.truckout ? "Truck Out" : "Truck In"}
-                    </Badge>
-                  </div>
-                  <div>
-                    <Label className="text-sm font-medium text-muted-foreground">QA Status</Label>
-                    <Badge variant={entry.qa_status ? "default" : "secondary"}>
-                      {entry.qa_status ? "QA Passed" : "QA Pending"}
-                    </Badge>
-                  </div>
-                </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label className="text-sm font-medium text-muted-foreground">Truck Status</Label>
+                        <Badge variant={firstEntry?.truckout ? "destructive" : "default"}>
+                          {firstEntry?.truckout ? "Truck Out" : "Truck In"}
+                        </Badge>
+                      </div>
+                      <div>
+                        <Label className="text-sm font-medium text-muted-foreground">QA Status</Label>
+                        <Badge variant={firstEntry?.qa_status ? "default" : "secondary"}>
+                          {firstEntry?.qa_status ? "QA Passed" : "QA Pending"}
+                        </Badge>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  // Multiple entries display
+                  <>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label className="text-sm font-medium text-muted-foreground">Total Entries</Label>
+                        <p className="text-base font-medium">{entries.length} trucks</p>
+                      </div>
+                      <div>
+                        <Label className="text-sm font-medium text-muted-foreground">Supplier</Label>
+                        <p className="text-base font-medium">{firstEntry?.supplier?.name}</p>
+                      </div>
+                    </div>
+
+                    <div>
+                      <Label className="text-sm font-medium text-muted-foreground">Total Bill Weight</Label>
+                      <p className="text-2xl font-bold text-blue-600">
+                        {formatNumber(entries.reduce((sum, entry) => sum + (entry.bill_weight || 0), 0))} qtl
+                      </p>
+                    </div>
+
+                    <div>
+                      <Label className="text-sm font-medium text-muted-foreground">Total Bill Amount</Label>
+                      <p className="text-xl font-semibold text-blue-600">
+                        {formatCurrency(entries.reduce((sum, entry) => sum + (entry.bill_amount || 0), 0))}
+                      </p>
+                    </div>
+
+                    <div>
+                      <Label className="text-sm font-medium text-muted-foreground">Total Bags</Label>
+                      <p className="text-base font-medium">
+                        {formatNumber(entries.reduce((sum, entry) => sum + (entry.bag_quantity || 0), 0))}
+                      </p>
+                    </div>
+
+                    {/* Individual Entries List */}
+                    <div>
+                      <Label className="text-sm font-medium text-muted-foreground">Individual Entries</Label>
+                      <div className="mt-2 space-y-2 max-h-40 overflow-y-auto">
+                        {entries.map((entry, index) => (
+                          <div key={entry.weight_entry_id} className="p-3 border rounded-lg bg-gray-50">
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2">
+                                <Badge variant="outline">#{entry.order}</Badge>
+                                <span className="font-medium">{entry.vehicle_no}</span>
+                                <Badge variant={entry.delivery_type === 'FULL' ? 'default' : 'secondary'}>
+                                  {entry.delivery_type}
+                                </Badge>
+                              </div>
+                              <div className="text-right">
+                                <div className="text-sm font-medium">{formatNumber(entry.bill_weight)} qtl</div>
+                                <div className="text-xs text-muted-foreground">{formatDate(entry.entry_time)}</div>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                )}
               </CardContent>
             </Card>
           </div>
+          )}
 
           {/* Weight Comparison Summary */}
-          {weightValidation && (
+          {!loadingEntries && entries.length > 0 && weightValidation && (
             <Card>
               <CardHeader>
                 <CardTitle className="text-lg">Weight Comparison Summary</CardTitle>
@@ -450,13 +569,13 @@ export function POMatchModal({ open, onOpenChange, entry }: POMatchModalProps) {
                     <p className="text-2xl font-bold text-primary">{formatNumber(weightValidation.poWeight)} qtl</p>
                   </div>
                   <div className="text-center p-4 border rounded-lg">
-                    <Label className="text-sm font-medium text-muted-foreground">Bill Weight</Label>
-                    <p className="text-2xl font-bold text-blue-600">{formatNumber(weightValidation.billWeight)} qtl</p>
+                    <Label className="text-sm font-medium text-muted-foreground">Total Bill Weight</Label>
+                    <p className="text-2xl font-bold text-blue-600">{formatNumber(weightValidation.totalBillWeight)} qtl</p>
                   </div>
                   <div className={`text-center p-4 border rounded-lg ${
                     weightValidation.difference === 0 
                       ? 'bg-green-50 border-green-200' 
-                      : (entry?.deduction?.bal_sauda > 0 || (balSaudaUpdated && marketWeightData?.verifyBalSauda > 0))
+                      : (firstEntry?.deduction?.bal_sauda > 0 || (balSaudaUpdated && marketWeightData?.verifyBalSauda > 0))
                         ? 'bg-green-50 border-green-200'
                         : (weightValidation.isValid ? 'bg-orange-50 border-orange-200' : 'bg-red-50 border-red-200')
                   }`}>
@@ -465,18 +584,18 @@ export function POMatchModal({ open, onOpenChange, entry }: POMatchModalProps) {
                       <p className={`text-2xl font-bold ${
                         weightValidation.difference === 0 
                           ? 'text-green-600' 
-                          : (entry?.deduction?.bal_sauda > 0 || (balSaudaUpdated && marketWeightData?.verifyBalSauda > 0))
+                          : (firstEntry?.deduction?.bal_sauda > 0 || (balSaudaUpdated && marketWeightData?.verifyBalSauda > 0))
                             ? 'text-green-600'
                             : (weightValidation.isValid ? 'text-orange-600' : 'text-red-600')
                       }`}>
                         {formatNumber(weightValidation.difference)} qtl
                       </p>
-                      {(entry?.deduction?.bal_sauda > 0 || (balSaudaUpdated && marketWeightData?.verifyBalSauda > 0)) && (
+                      {(firstEntry?.deduction?.bal_sauda > 0 || (balSaudaUpdated && marketWeightData?.verifyBalSauda > 0)) && (
                         <CheckCircle className="h-6 w-6 text-green-600" />
                       )}
                     </div>
                     <p className="text-sm text-muted-foreground">
-                      {(entry?.deduction?.bal_sauda > 0 || (balSaudaUpdated && marketWeightData?.verifyBalSauda > 0))
+                      {(firstEntry?.deduction?.bal_sauda > 0 || (balSaudaUpdated && marketWeightData?.verifyBalSauda > 0))
                         ? "Difference cleared with bal sauda"
                         : `Tolerance: ${weightValidation.tolerance} qtl`
                       }
@@ -488,7 +607,7 @@ export function POMatchModal({ open, onOpenChange, entry }: POMatchModalProps) {
           )}
 
                     {/* Market Weight Section */}
-          {weightValidation && weightValidation.difference > 0 && !balSaudaUpdated && (
+          {!loadingEntries && entries.length > 0 && weightValidation && weightValidation.difference > 0 && !balSaudaUpdated && (
             <Card>
               <CardHeader>
                 <CardTitle className="text-lg">Market Weight Adjustment</CardTitle>
@@ -521,13 +640,13 @@ export function POMatchModal({ open, onOpenChange, entry }: POMatchModalProps) {
                   {/* Show appropriate button based on weight comparison */}
                   {marketWeightData?.marketRate && (
                     <div>
-                      {weightValidation.billWeight < weightValidation.poWeight ? (
+                      {weightValidation.totalBillWeight < weightValidation.poWeight ? (
                         <Button
                           variant="outline"
                           onClick={() => {
-                            const balSauda = weightValidation.poWeight - weightValidation.billWeight;
+                            const balSauda = weightValidation.poWeight - weightValidation.totalBillWeight;
                             const difference = balSauda;
-                            const poRate = entry.po_rate || 0;
+                            const poRate = firstEntry?.po_rate || 0;
                             const marketRate = marketWeightData?.marketRate || 0;
                             const verifyBalSauda = difference * Math.max(poRate, marketRate);
                             setMarketWeightData(prev => ({
@@ -546,9 +665,9 @@ export function POMatchModal({ open, onOpenChange, entry }: POMatchModalProps) {
                         <Button
                           variant="outline"
                           onClick={() => {
-                            const balSauda = weightValidation.billWeight - weightValidation.poWeight;
+                            const balSauda = weightValidation.totalBillWeight - weightValidation.poWeight;
                             const difference = balSauda;
-                            const poRate = entry.po_rate || 0;
+                            const poRate = firstEntry?.po_rate || 0;
                             const marketRate = marketWeightData?.marketRate || 0;
                             const verifyBalSauda = difference * Math.min(poRate, marketRate);
                             setMarketWeightData(prev => ({
@@ -595,8 +714,8 @@ export function POMatchModal({ open, onOpenChange, entry }: POMatchModalProps) {
                           </p>
                           <p className="text-sm text-muted-foreground">
                             {marketWeightData.action === 'deduct' 
-                              ? `Difference × Max(PO Rate, Market Rate) = ${formatNumber(marketWeightData.balSauda)} × Max(${formatCurrency(entry.po_rate)}, ${formatCurrency(marketWeightData.marketRate)})`
-                              : `Difference × Min(PO Rate, Market Rate) = ${formatNumber(marketWeightData.balSauda)} × Min(${formatCurrency(entry.po_rate)}, ${formatCurrency(marketWeightData.marketRate)})`
+                              ? `Difference × Max(PO Rate, Market Rate) = ${formatNumber(marketWeightData.balSauda)} × Max(${formatCurrency(firstEntry?.po_rate)}, ${formatCurrency(marketWeightData.marketRate)})`
+                              : `Difference × Min(PO Rate, Market Rate) = ${formatNumber(marketWeightData.balSauda)} × Min(${formatCurrency(firstEntry?.po_rate)}, ${formatCurrency(marketWeightData.marketRate)})`
                             }
                           </p>
                         </div>
@@ -605,7 +724,7 @@ export function POMatchModal({ open, onOpenChange, entry }: POMatchModalProps) {
                             try {
                               // Call the bal sauda update API with the calculated amount (difference × rate)
                               await updateBalSauda({
-                                weightEntryId: entry.weight_entry_id,
+                                weightEntryId: firstEntry?.weight_entry_id,
                                 payload: { bal_sauda: marketWeightData.verifyBalSauda }
                               }).unwrap();
                               
@@ -638,7 +757,7 @@ export function POMatchModal({ open, onOpenChange, entry }: POMatchModalProps) {
           )}
 
           {/* Existing Bal Sauda Display */}
-          {weightValidation && weightValidation.difference > 0 && balSaudaUpdated && marketWeightData && (
+          {!loadingEntries && entries.length > 0 && weightValidation && weightValidation.difference > 0 && balSaudaUpdated && marketWeightData && (
             <Card>
               <CardHeader>
                 <CardTitle className="text-lg">Existing Bal Sauda</CardTitle>
@@ -667,18 +786,20 @@ export function POMatchModal({ open, onOpenChange, entry }: POMatchModalProps) {
           )}
 
           {/* Action Buttons */}
-          <div className="flex justify-end gap-3">
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
-              Close
-            </Button>
-            <Button 
-              onClick={handleValidate}
-              disabled={isValidating || isCompletingPO || !areAllDifferencesSatisfied() || isPOCompleted()}
-              className={!areAllDifferencesSatisfied() || isPOCompleted() ? "bg-gray-400" : ""}
-            >
-              {isValidating || isCompletingPO ? "Validating..." : isPOCompleted() ? "PO Already Completed" : "Validate PO Match"}
-            </Button>
-          </div>
+          {!loadingEntries && entries.length > 0 && (
+            <div className="flex justify-end gap-3">
+              <Button variant="outline" onClick={() => onOpenChange(false)}>
+                Close
+              </Button>
+              <Button 
+                onClick={handleValidate}
+                disabled={isValidating || isCompletingPO || !areAllDifferencesSatisfied() || isPOCompleted()}
+                className={!areAllDifferencesSatisfied() || isPOCompleted() ? "bg-gray-400" : ""}
+              >
+                {isValidating || isCompletingPO ? "Validating..." : isPOCompleted() ? "PO Already Completed" : "Validate PO Match"}
+              </Button>
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>

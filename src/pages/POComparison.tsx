@@ -41,7 +41,7 @@ export default function POComparison() {
 
   const [searchTerm, setSearchTerm] = useState("");
   const [poMatchModalOpen, setPoMatchModalOpen] = useState(false);
-  const [selectedEntry, setSelectedEntry] = useState<WeightBridgeComprehensiveEntry | null>(null);
+  const [selectedPONumber, setSelectedPONumber] = useState<string | null>(null);
 
   // Fetch comprehensive weight bridge data
   const {
@@ -546,15 +546,15 @@ export default function POComparison() {
                             <TooltipProvider>
                               <Tooltip>
                                 <TooltipTrigger asChild>
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => {
-                                      setSelectedEntry(entry);
-                                      setPoMatchModalOpen(true);
-                                    }}
-                                    className="flex items-center gap-1"
-                                  >
+                                                              <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedPONumber(entry.po_no);
+                                setPoMatchModalOpen(true);
+                              }}
+                              className="flex items-center gap-1"
+                            >
                                     <Scale className="h-3 w-3" />
                                     Match PO
                                   </Button>
@@ -580,7 +580,7 @@ export default function POComparison() {
       <POMatchModal
         open={poMatchModalOpen}
         onOpenChange={setPoMatchModalOpen}
-        entry={selectedEntry}
+        poNumber={selectedPONumber}
       />
     </div>
   );
