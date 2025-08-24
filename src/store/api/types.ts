@@ -609,6 +609,8 @@ export interface WeightBridgeComprehensiveEntry {
   bill_no: string;
   truckout: boolean;
   qa_status: boolean;
+  delivery_type: string;
+  order: number;
   entry_time: string;
   created_at: string;
   updated_at: string;

@@ -4,11 +4,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { X } from "lucide-react";
+import { X, CheckCircle, AlertCircle, Scale, FileText } from "lucide-react";
 import { useToast } from "@/hooks/use-toast-redux";
 import { useAppSelector } from "@/store/hooks";
 import {
-  useCompareDocumentsMutation,
   useFinalizeWeightBridgeEntryMutation,
   WeightBridgeEntryRequest,
 } from "@/store/api";
@@ -23,6 +22,17 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 interface WeightBridgeComparisonModalProps {
   open: boolean;
@@ -54,21 +64,25 @@ interface ComparisonData {
 
 interface WeightBridgeData {
   vehicle_no: string;
-  supplier_name: string;
   supplier_id: string;
+  supplier_name: string;
   product_name: string;
+  bag_quantity: number;
   rate: number;
-  bag_quantity: string;
   total_amt: number;
-  session_id: string;
-  is_up_vehicle: boolean;
-  documents_processed: string[];
+  net_weight: number;
 }
 
 interface FieldMismatch {
   field: string;
   documents: string[];
   values: Record<string, any>;
+}
+
+interface DocumentComparison {
+  documentType: string;
+  data: Record<string, any>;
+  status: 'valid' | 'warning' | 'error';
 }
 
 export function WeightBridgeComparisonModal({ 
@@ -111,9 +125,10 @@ export function WeightBridgeComparisonModal({
   const [hasMismatch, setHasMismatch] = useState(false);
   const [documentsCompared, setDocumentsCompared] = useState(false);
   const [showConfirmFinalize, setShowConfirmFinalize] = useState(false);
+  const [documentComparisons, setDocumentComparisons] = useState<DocumentComparison[]>([]);
+  const [activeTab, setActiveTab] = useState("comparison");
 
   // API hooks
-  const [compareDocuments, { isLoading: isComparingDocuments }] = useCompareDocumentsMutation();
   const [finalizeWeightBridgeEntry, { isLoading: isFinalizingEntry }] = useFinalizeWeightBridgeEntryMutation();
 
   useEffect(() => {
@@ -128,124 +143,175 @@ export function WeightBridgeComparisonModal({
   }, []);
 
   const hasFieldMismatch = (fieldName: string): boolean => {
-    return fieldMismatches.some(mismatch => mismatch.field === fieldName);
+    return fieldMismatches.some(mismatch => 
+      mismatch.field.toLowerCase() === fieldName.toLowerCase()
+    );
   };
 
-  const getFieldMismatchDetails = (fieldName: string): FieldMismatch | null => {
-    return fieldMismatches.find(mismatch => mismatch.field === fieldName) || null;
-  };
-
-  // Determine if any required field is empty
   const isAnyRequiredFieldEmpty = (): boolean => {
-    const required: string[] = [
-      currentSessionId,
+    const required = [
       comparisonData.supplierName,
-      comparisonData.receiverName,
       comparisonData.product,
       comparisonData.quantity,
-      comparisonData.bag,
-      comparisonData.hsnCode,
       comparisonData.rate,
-      comparisonData.totalAmount,
-      comparisonData.scannedWeight,
       comparisonData.grossWeight,
-      comparisonData.vehicleNumber,
-      comparisonData.senderGST,
-      comparisonData.receiverGST,
-      comparisonData.state,
+      comparisonData.vehicleNumber
     ];
-
-    if (comparisonData.state === 'UP') {
-      required.push(comparisonData.senderMandiLicense);
-      required.push(comparisonData.receiverMandiLicense);
-    }
-
     return required.some(v => !v || String(v).trim() === '');
   };
 
-  const handleCompareDocuments = async () => {
-    if (!currentSessionId) {
-      show({
-        title: "Session Error",
-        description: "No session ID available for document comparison.",
-        variant: 'destructive',
-      });
-      return;
-    }
+  const getComparisonStatus = (field: string): 'match' | 'mismatch' | 'warning' => {
+    if (hasFieldMismatch(field)) return 'mismatch';
+    if (warnings.some(w => w.toLowerCase().includes(field.toLowerCase()))) return 'warning';
+    return 'match';
+  };
 
+  const getStatusIcon = (status: 'match' | 'mismatch' | 'warning') => {
+    switch (status) {
+      case 'match':
+        return <CheckCircle className="h-4 w-4 text-green-500" />;
+      case 'mismatch':
+        return <X className="h-4 w-4 text-red-500" />;
+      case 'warning':
+        return <AlertCircle className="h-4 w-4 text-yellow-500" />;
+    }
+  };
+
+  const handleCompareDocuments = () => {
     setIsComparing(true);
     
     try {
-      const result = await compareDocuments({
-        session_id: currentSessionId
-      }).unwrap();
+      // Get session data from localStorage
+      const sessionData = localStorage.getItem('sessionData');
+      if (!sessionData) {
+        show({
+          title: "No Session Data",
+          description: "No session data found. Please scan documents first.",
+          variant: 'destructive',
+        });
+        return;
+      }
 
-      if (result.success) {
-        const extractedData = result.data.extracted_data;
-        const weightBridgeData = result.data.weight_bridge_data;
-        const errors = result.data.validation_errors || [];
-        const warnings = result.data.warnings || [];
+      const session = JSON.parse(sessionData);
+      
+      // Create document comparisons for display
+      const comparisons: DocumentComparison[] = [];
+      const mismatches: FieldMismatch[] = [];
+      const errors: string[] = [];
+      const warnings: string[] = [];
 
-        const mismatches: FieldMismatch[] = [];
-        errors.forEach(error => {
-          if (error.includes("mismatch") || error.includes("inconsistent")) {
-            const fieldMatch = error.match(/(\w+)\s+(?:number\s+)?mismatch|inconsistent\s+(\w+)/i);
-            if (fieldMatch) {
-              const field = fieldMatch[1] || fieldMatch[2];
-              const documents = error.match(/(BILL|NINE_HOUR|GATE_PASS)/g) || [];
+      // Add Bill document if available
+      if (session.bill_data) {
+        comparisons.push({
+          documentType: 'Bill',
+          data: session.bill_data,
+          status: 'valid'
+        });
+      }
+
+      // Add 9-Hour document if available
+      if (session.nine_hour_data) {
+        comparisons.push({
+          documentType: '9-Hour Document',
+          data: session.nine_hour_data,
+          status: 'valid'
+        });
+      }
+
+      // Add Gate Pass document if available
+      if (session.gate_pass_data) {
+        comparisons.push({
+          documentType: 'Gate Pass',
+          data: session.gate_pass_data,
+          status: 'valid'
+        });
+      }
+
+      // Frontend comparison logic
+      if (comparisons.length >= 2) {
+        const fieldsToCompare = [
+          'supplier_name', 'vehicle_number', 'product_name', 
+          'quantity', 'bag_count', 'rate', 'value_of_supply'
+        ];
+
+        fieldsToCompare.forEach(field => {
+          const values = comparisons.map(doc => doc.data[field]).filter(val => val !== undefined && val !== null && val !== '');
+          
+          if (values.length > 1) {
+            const uniqueValues = [...new Set(values)];
+            if (uniqueValues.length > 1) {
+              // Mismatch detected
               mismatches.push({
-                field: field.toLowerCase(),
-                documents,
-                values: {}
+                field: field,
+                documents: comparisons.map(doc => doc.documentType.toUpperCase()),
+                values: comparisons.reduce((acc, doc, index) => {
+                  acc[doc.documentType] = doc.data[field];
+                  return acc;
+                }, {} as Record<string, any>)
+              });
+              
+              errors.push(`${field.replace('_', ' ')} mismatch detected across documents`);
+              
+              // Update document statuses to show errors
+              comparisons.forEach(doc => {
+                if (doc.data[field] !== undefined && doc.data[field] !== null && doc.data[field] !== '') {
+                  doc.status = 'error';
+                }
               });
             }
           }
         });
 
-        setComparisonData(prev => ({
-          ...prev,
-          supplierName: extractedData?.supplier_name || prev.supplierName,
-          receiverName: extractedData?.receiver_name || prev.receiverName,
-          product: extractedData?.product_name || prev.product,
-          quantity: extractedData?.quantity?.toString() || prev.quantity,
-          bag: extractedData?.bag_count || prev.bag,
-          rate: extractedData?.rate?.toString() || prev.rate,
-          totalAmount: extractedData?.value_of_supply?.toString() || prev.totalAmount,
-          scannedWeight: extractedData?.quantity?.toString() || prev.scannedWeight,
-          vehicleNumber: extractedData?.vehicle_number || prev.vehicleNumber,
-        }));
-
-        setWeightBridgeData(weightBridgeData);
-        setValidationErrors(errors);
-        setWarnings(warnings);
-        setFieldMismatches(mismatches);
-        setHasMismatch(errors.length > 0);
-        setDocumentsCompared(true);
-
-        if (errors.length > 0) {
-          show({
-            title: "Validation Errors",
-            description: `Found ${errors.length} validation error(s). Please review and correct the highlighted fields.`,
-            variant: 'destructive',
-          });
-        } else if (warnings.length > 0) {
-          show({
-            title: "Validation Warnings",
-            description: `Found ${warnings.length} warning(s). Please review the data.`,
-            variant: 'default',
-          });
-        } else {
-          show({
-            title: "Documents Compared",
-            description: "All documents validated successfully.",
-            variant: 'success',
-          });
-        }
+        // Check for missing required fields
+        comparisons.forEach(doc => {
+          const requiredFields = ['supplier_name', 'vehicle_number', 'product_name'];
+          const missingFields = requiredFields.filter(field => 
+            !doc.data[field] || doc.data[field] === '' || doc.data[field] === null
+          );
+          
+          if (missingFields.length > 0) {
+            warnings.push(`${doc.documentType}: Missing required fields: ${missingFields.join(', ')}`);
+            if (doc.status === 'valid') {
+              doc.status = 'warning';
+            }
+          }
+        });
       }
-    } catch (error: any) {
+
+      // Extract common data for weight bridge entry
+      const commonData = {
+        supplierName: comparisons.find(doc => doc.data.supplier_name)?.data.supplier_name || '',
+        vehicleNumber: comparisons.find(doc => doc.data.vehicle_number)?.data.vehicle_number || '',
+        product: comparisons.find(doc => doc.data.product_name)?.data.product_name || '',
+        quantity: comparisons.find(doc => doc.data.quantity)?.data.quantity?.toString() || '',
+        bag: comparisons.find(doc => doc.data.bag_count)?.data.bag_count || '',
+        rate: comparisons.find(doc => doc.data.rate)?.data.rate?.toString() || '',
+        totalAmount: comparisons.find(doc => doc.data.value_of_supply)?.data.value_of_supply?.toString() || '',
+        scannedWeight: comparisons.find(doc => doc.data.quantity)?.data.quantity?.toString() || '',
+      };
+
+      setDocumentComparisons(comparisons);
+      setComparisonData(prev => ({
+        ...prev,
+        ...commonData
+      }));
+      setValidationErrors(errors);
+      setWarnings(warnings);
+      setFieldMismatches(mismatches);
+      setHasMismatch(mismatches.length > 0);
+      setDocumentsCompared(true);
+
       show({
-        title: "Comparison Failed",
-        description: error.data?.error || "Failed to compare documents",
+        title: "Comparison Complete",
+        description: `Compared ${comparisons.length} documents. Found ${mismatches.length} mismatches and ${warnings.length} warnings.`,
+        variant: mismatches.length > 0 ? 'destructive' : warnings.length > 0 ? 'default' : 'success',
+      });
+
+    } catch (error: any) {
+      console.error("🔍 Frontend comparison error:", error);
+      show({
+        title: "Comparison Error",
+        description: "Failed to compare documents",
         variant: 'destructive',
       });
     } finally {
@@ -350,22 +416,23 @@ export function WeightBridgeComparisonModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Weight Bridge Comparison</DialogTitle>
+          <DialogTitle className="flex items-center gap-2">
+            <Scale className="h-5 w-5" />
+            Weight Bridge Document Comparison & Entry
+          </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-6">
-          {currentSessionId && (
-            <div className="text-sm text-muted-foreground">
-              Session: {currentSessionId.slice(0, 8)}...
-            </div>
-          )}
+          <div className="text-sm text-muted-foreground">
+            Frontend Document Comparison
+          </div>
 
           <div className="flex justify-end">
             <Button 
               onClick={handleCompareDocuments}
-              disabled={isComparing || !currentSessionId}
+              disabled={isComparing}
             >
               {isComparing ? 'Comparing Documents...' : 'Compare Documents'}
             </Button>
@@ -381,9 +448,6 @@ export function WeightBridgeComparisonModal({
                   <li key={index}>• {error}</li>
                 ))}
               </ul>
-              <p className="text-destructive text-sm mt-2">
-                Please correct the highlighted fields below and click "Final Save" to proceed.
-              </p>
             </div>
           )}
 
@@ -400,246 +464,265 @@ export function WeightBridgeComparisonModal({
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label htmlFor="supplierName">Supplier Name</Label>
-              <Select 
-                value={comparisonData.supplierName} 
-                onValueChange={(value) => setComparisonData(prev => ({...prev, supplierName: value}))}
-              >
-                <SelectTrigger className={hasFieldMismatch('supplier_name') ? "border-destructive" : ""}>
-                  <SelectValue placeholder="Select supplier" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Sample Supplier">Sample Supplier</SelectItem>
-                  <SelectItem value="ABC Corp">ABC Corp</SelectItem>
-                </SelectContent>
-              </Select>
-              {hasFieldMismatch('supplier_name') && (
-                <p className="text-destructive text-xs mt-1">
-                  Mismatch detected in supplier name across documents
-                </p>
+          <Tabs value={activeTab} onValueChange={setActiveTab}>
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="comparison" className="flex items-center gap-2">
+                <FileText className="h-4 w-4" />
+                Document Comparison
+              </TabsTrigger>
+              <TabsTrigger value="entry" className="flex items-center gap-2">
+                <Scale className="h-4 w-4" />
+                Weight Bridge Entry
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="comparison" className="space-y-4">
+              {documentsCompared && documentComparisons.length > 0 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Document Comparison Results</CardTitle>
+                    <CardDescription>
+                      Comparison of data extracted from {documentComparisons.length} scanned documents
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Field</TableHead>
+                          {documentComparisons.map((doc, index) => (
+                            <TableHead key={index} className="text-center">
+                              <div className="flex items-center justify-center gap-1">
+                                {getStatusIcon(doc.status)}
+                                {doc.documentType}
+                              </div>
+                            </TableHead>
+                          ))}
+                          <TableHead className="text-center">Status</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {[
+                          { key: 'supplier_name', label: 'Supplier Name' },
+                          { key: 'vehicle_number', label: 'Vehicle Number' },
+                          { key: 'product_name', label: 'Product' },
+                          { key: 'quantity', label: 'Quantity' },
+                          { key: 'bag_count', label: 'Bag Count' },
+                          { key: 'rate', label: 'Rate' },
+                          { key: 'value_of_supply', label: 'Total Amount' },
+                        ].map(({ key, label }) => (
+                          <TableRow key={key}>
+                            <TableCell className="font-medium">{label}</TableCell>
+                            {documentComparisons.map((doc, index) => (
+                              <TableCell key={index} className="text-center">
+                                <div className="flex flex-col items-center">
+                                  <span>{doc.data[key] || '-'}</span>
+                                  {fieldMismatches.some(m => m.field === key && m.values[doc.documentType]) && (
+                                    <Badge variant="destructive" className="text-xs mt-1">
+                                      {doc.documentType}
+                                    </Badge>
+                                  )}
+                                </div>
+                              </TableCell>
+                            ))}
+                            <TableCell className="text-center">
+                              <Badge 
+                                variant={
+                                  getComparisonStatus(key) === 'match' ? 'default' :
+                                  getComparisonStatus(key) === 'warning' ? 'secondary' : 'destructive'
+                                }
+                              >
+                                {getComparisonStatus(key) === 'match' ? 'Match' :
+                                 getComparisonStatus(key) === 'warning' ? 'Warning' : 'Mismatch'}
+                              </Badge>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
               )}
-            </div>
 
-            <div>
-              <Label htmlFor="receiverName">Receiver Name</Label>
-              <Input
-                id="receiverName"
-                value={comparisonData.receiverName}
-                onChange={(e) => setComparisonData(prev => ({...prev, receiverName: e.target.value}))}
-                className={hasFieldMismatch('receiver_name') ? "border-destructive" : ""}
-              />
-              {hasFieldMismatch('receiver_name') && (
-                <p className="text-destructive text-xs mt-1">
-                  Mismatch detected in receiver name across documents
-                </p>
+              {!documentsCompared && (
+                <Card>
+                  <CardContent className="pt-6">
+                    <div className="text-center text-muted-foreground">
+                      Click "Compare Documents" to see the comparison results
+                    </div>
+                  </CardContent>
+                </Card>
               )}
-            </div>
+            </TabsContent>
 
-            <div>
-              <Label htmlFor="product">Product</Label>
-              <Select 
-                value={comparisonData.product} 
-                onValueChange={(value) => setComparisonData(prev => ({...prev, product: value}))}
-              >
-                <SelectTrigger className={hasFieldMismatch('product_name') ? "border-destructive" : ""}>
-                  <SelectValue placeholder="Select product" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Wheat">Wheat</SelectItem>
-                  <SelectItem value="Rice">Rice</SelectItem>
-                </SelectContent>
-              </Select>
-              {hasFieldMismatch('product_name') && (
-                <p className="text-destructive text-xs mt-1">
-                  Mismatch detected in product name across documents
-                </p>
-              )}
-            </div>
+            <TabsContent value="entry" className="space-y-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Weight Bridge Entry Form</CardTitle>
+                  <CardDescription>
+                    Create weight bridge entry with validated data from scanned documents
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <Label htmlFor="supplierName">Supplier Name *</Label>
+                      <Select 
+                        value={comparisonData.supplierName} 
+                        onValueChange={(value) => setComparisonData(prev => ({...prev, supplierName: value}))}
+                      >
+                        <SelectTrigger className={hasFieldMismatch('supplier_name') ? "border-destructive" : ""}>
+                          <SelectValue placeholder="Select supplier" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Sample Supplier">Sample Supplier</SelectItem>
+                          <SelectItem value="ABC Corp">ABC Corp</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      {hasFieldMismatch('supplier_name') && (
+                        <p className="text-destructive text-xs mt-1">
+                          Mismatch detected in supplier name across documents
+                        </p>
+                      )}
+                    </div>
 
-            <div>
-              <Label htmlFor="quantity">Quantity</Label>
-              <Input
-                id="quantity"
-                value={comparisonData.quantity}
-                onChange={(e) => setComparisonData(prev => ({...prev, quantity: e.target.value}))}
-                className={hasFieldMismatch('quantity') ? "border-destructive" : ""}
-              />
-              {hasFieldMismatch('quantity') && (
-                <p className="text-destructive text-xs mt-1">
-                  Mismatch detected in quantity across documents
-                </p>
-              )}
-            </div>
+                    <div>
+                      <Label htmlFor="receiverName">Receiver Name</Label>
+                      <Input
+                        id="receiverName"
+                        value={comparisonData.receiverName}
+                        onChange={(e) => setComparisonData(prev => ({...prev, receiverName: e.target.value}))}
+                        className={hasFieldMismatch('receiver_name') ? "border-destructive" : ""}
+                      />
+                    </div>
 
-            <div>
-              <Label htmlFor="bag">Bag</Label>
-              <Input
-                id="bag"
-                value={comparisonData.bag}
-                onChange={(e) => setComparisonData(prev => ({...prev, bag: e.target.value}))}
-                className={hasFieldMismatch('bag_count') ? "border-destructive" : ""}
-              />
-              {hasFieldMismatch('bag_count') && (
-                <p className="text-destructive text-xs mt-1">
-                  Mismatch detected in bag count across documents
-                </p>
-              )}
-            </div>
+                    <div>
+                      <Label htmlFor="product">Product *</Label>
+                      <Select 
+                        value={comparisonData.product} 
+                        onValueChange={(value) => setComparisonData(prev => ({...prev, product: value}))}
+                      >
+                        <SelectTrigger className={hasFieldMismatch('product_name') ? "border-destructive" : ""}>
+                          <SelectValue placeholder="Select product" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Wheat">Wheat</SelectItem>
+                          <SelectItem value="Rice">Rice</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
 
-            <div>
-              <Label htmlFor="hsnCode">HSN Code</Label>
-              <Select 
-                value={comparisonData.hsnCode} 
-                onValueChange={(value) => setComparisonData(prev => ({...prev, hsnCode: value}))}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select HSN code" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="1001">1001 - Wheat</SelectItem>
-                  <SelectItem value="1006">1006 - Rice</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+                    <div>
+                      <Label htmlFor="quantity">Quantity (Net Weight) *</Label>
+                      <Input
+                        id="quantity"
+                        value={comparisonData.quantity}
+                        onChange={(e) => setComparisonData(prev => ({...prev, quantity: e.target.value}))}
+                        className={hasFieldMismatch('quantity') ? "border-destructive" : ""}
+                      />
+                    </div>
 
-            <div>
-              <Label htmlFor="rate">Rate</Label>
-              <Input
-                id="rate"
-                value={comparisonData.rate}
-                onChange={(e) => setComparisonData(prev => ({...prev, rate: e.target.value}))}
-                className={hasFieldMismatch('rate') ? "border-destructive" : ""}
-              />
-              {hasFieldMismatch('rate') && (
-                <p className="text-destructive text-xs mt-1">
-                  Mismatch detected in rate across documents
-                </p>
-              )}
-            </div>
+                    <div>
+                      <Label htmlFor="bag">Bag Count</Label>
+                      <Input
+                        id="bag"
+                        value={comparisonData.bag}
+                        onChange={(e) => setComparisonData(prev => ({...prev, bag: e.target.value}))}
+                        className={hasFieldMismatch('bag_count') ? "border-destructive" : ""}
+                      />
+                    </div>
 
-            <div>
-              <Label htmlFor="totalAmount">Total Amount</Label>
-              <Input
-                id="totalAmount"
-                value={comparisonData.totalAmount}
-                onChange={(e) => setComparisonData(prev => ({...prev, totalAmount: e.target.value}))}
-                className={hasFieldMismatch('value_of_supply') ? "border-destructive" : ""}
-              />
-              {hasFieldMismatch('value_of_supply') && (
-                <p className="text-destructive text-xs mt-1">
-                  Mismatch detected in total amount across documents
-                </p>
-              )}
-            </div>
+                    <div>
+                      <Label htmlFor="rate">Rate *</Label>
+                      <Input
+                        id="rate"
+                        value={comparisonData.rate}
+                        onChange={(e) => setComparisonData(prev => ({...prev, rate: e.target.value}))}
+                        className={hasFieldMismatch('rate') ? "border-destructive" : ""}
+                      />
+                    </div>
 
-            <div>
-              <Label htmlFor="scannedWeight">Scanned Weight (Net Weight)</Label>
-              <Input
-                id="scannedWeight"
-                value={comparisonData.scannedWeight}
-                onChange={(e) => setComparisonData(prev => ({...prev, scannedWeight: e.target.value}))}
-              />
-            </div>
+                    <div>
+                      <Label htmlFor="totalAmount">Total Amount</Label>
+                      <Input
+                        id="totalAmount"
+                        value={comparisonData.totalAmount}
+                        onChange={(e) => setComparisonData(prev => ({...prev, totalAmount: e.target.value}))}
+                        className={hasFieldMismatch('value_of_supply') ? "border-destructive" : ""}
+                      />
+                    </div>
 
-            <div>
-              <Label htmlFor="grossWeight">Gross Weight of Truck</Label>
-              <Input
-                id="grossWeight"
-                value={comparisonData.grossWeight}
-                onChange={(e) => setComparisonData(prev => ({...prev, grossWeight: e.target.value}))}
-                placeholder="Enter gross weight"
-              />
-            </div>
+                    <div>
+                      <Label htmlFor="scannedWeight">Scanned Weight (Net Weight)</Label>
+                      <Input
+                        id="scannedWeight"
+                        value={comparisonData.scannedWeight}
+                        onChange={(e) => setComparisonData(prev => ({...prev, scannedWeight: e.target.value}))}
+                        readOnly
+                        className="bg-muted"
+                      />
+                    </div>
 
-            <div>
-              <Label htmlFor="vehicleNumber">Vehicle Number</Label>
-              <Input
-                id="vehicleNumber"
-                value={comparisonData.vehicleNumber}
-                onChange={(e) => setComparisonData(prev => ({...prev, vehicleNumber: e.target.value}))}
-                className={hasFieldMismatch('vehicle_number') ? "border-destructive" : ""}
-              />
-              {hasFieldMismatch('vehicle_number') && (
-                <p className="text-destructive text-xs mt-1">
-                  Mismatch detected in vehicle number across documents
-                </p>
-              )}
-            </div>
+                    <div>
+                      <Label htmlFor="grossWeight">Gross Weight of Truck *</Label>
+                      <Input
+                        id="grossWeight"
+                        value={comparisonData.grossWeight}
+                        onChange={(e) => setComparisonData(prev => ({...prev, grossWeight: e.target.value}))}
+                        placeholder="Enter gross weight"
+                      />
+                    </div>
 
-            <div>
-              <Label htmlFor="senderGST">Sender GST</Label>
-              <Select 
-                value={comparisonData.senderGST} 
-                onValueChange={(value) => setComparisonData(prev => ({...prev, senderGST: value}))}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select GST" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="09AABCA1234E1Z1">09AABCA1234E1Z1</SelectItem>
-                  <SelectItem value="27AABCA1234E1Z2">27AABCA1234E1Z2</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+                    <div>
+                      <Label htmlFor="vehicleNumber">Vehicle Number *</Label>
+                      <Input
+                        id="vehicleNumber"
+                        value={comparisonData.vehicleNumber}
+                        onChange={(e) => setComparisonData(prev => ({...prev, vehicleNumber: e.target.value}))}
+                        className={hasFieldMismatch('vehicle_number') ? "border-destructive" : ""}
+                      />
+                    </div>
 
-            <div>
-              <Label htmlFor="receiverGST">Receiver GST</Label>
-              <Input
-                id="receiverGST"
-                value={comparisonData.receiverGST}
-                onChange={(e) => setComparisonData(prev => ({...prev, receiverGST: e.target.value}))}
-                className="bg-muted"
-              />
-            </div>
+                    <div>
+                      <Label htmlFor="state">State</Label>
+                      <Select 
+                        value={comparisonData.state} 
+                        onValueChange={(value) => setComparisonData(prev => ({...prev, state: value}))}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select state" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="UP">UP</SelectItem>
+                          <SelectItem value="xUP">xUP</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
 
-            <div>
-              <Label htmlFor="state">State</Label>
-              <Select 
-                value={comparisonData.state} 
-                onValueChange={(value) => setComparisonData(prev => ({...prev, state: value}))}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select state" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="UP">UP</SelectItem>
-                  <SelectItem value="xUP">xUP</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {comparisonData.state === "UP" && (
-              <>
-                <div>
-                  <Label htmlFor="senderMandiLicense">Sender Mandi License</Label>
-                  <Select 
-                    value={comparisonData.senderMandiLicense} 
-                    onValueChange={(value) => setComparisonData(prev => ({...prev, senderMandiLicense: value}))}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select license" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="ML001">ML001</SelectItem>
-                      <SelectItem value="ML002">ML002</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div>
-                  <Label htmlFor="receiverMandiLicense">Receiver Mandi License</Label>
-                  <Input
-                    id="receiverMandiLicense"
-                    value={comparisonData.receiverMandiLicense}
-                    onChange={(e) => setComparisonData(prev => ({...prev, receiverMandiLicense: e.target.value}))}
-                    className="bg-muted"
-                  />
-                </div>
-              </>
-            )}
-          </div>
+                  <div className="flex justify-end mt-6">
+                    <Button 
+                      onClick={handleFinalSave}
+                      disabled={isFinalizing || isAnyRequiredFieldEmpty()}
+                      className="flex items-center gap-2"
+                    >
+                      {isFinalizing ? (
+                        <>
+                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
+                          Creating Entry...
+                        </>
+                      ) : (
+                        <>
+                          <Scale className="h-4 w-4" />
+                          Add Weight Entry
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
 
           <div className="flex justify-between">
             <Button variant="destructive" onClick={handleDiscardAndGoToStep1}>
@@ -648,12 +731,6 @@ export function WeightBridgeComparisonModal({
             <div className="flex gap-2 ml-auto">
               <Button variant="outline" onClick={() => onOpenChange(false)}>
                 Cancel
-              </Button>
-              <Button 
-                onClick={handleFinalSave}
-                disabled={isFinalizing || isAnyRequiredFieldEmpty()}
-              >
-                {isFinalizing ? 'Creating Entry...' : 'Final Save'}
               </Button>
             </div>
           </div>

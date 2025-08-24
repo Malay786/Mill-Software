@@ -170,6 +170,25 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
         } as any).unwrap();
         
         if (saveResult.success) {
+          // Update session data in localStorage for frontend comparison
+          const existingSessionData = JSON.parse(localStorage.getItem('sessionData') || '{}');
+          const updatedSessionData = {
+            ...existingSessionData,
+            gate_pass_data: {
+              supplier_name: gatePassData.supplierName,
+              receiver_name: gatePassData.receiverName,
+              rate: gatePassData.rate,
+              total_amount: gatePassData.totalAmount,
+              weight: gatePassData.weight,
+              product_name: gatePassData.product,
+              vehicle_number: gatePassData.vehicleNumber,
+              bag_count: gatePassData.bag
+            }
+          };
+          
+          localStorage.setItem('sessionData', JSON.stringify(updatedSessionData));
+          console.log("🔍 Updated session data with gate pass data:", updatedSessionData);
+          
           // Store in localStorage for backward compatibility
           const existingData = JSON.parse(localStorage.getItem('billData') || '{}');
           localStorage.setItem('billData', JSON.stringify({...existingData, ...gatePassData}));

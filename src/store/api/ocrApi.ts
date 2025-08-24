@@ -124,11 +124,18 @@ export const buildOCREndpoints = (builder: EndpointBuilder<any, any, any>) => ({
   // ==================== DOCUMENT VALIDATION ====================
   
   // Validate Bill Document
-  validateBillDocument: builder.mutation<{ success: boolean; data: any }, ValidationRequest>({
+  validateBillDocument: builder.mutation<{ success: boolean; data: any }, ValidationRequest & { validation_data?: Record<string, any> }>({
     query: (validationData) => {
       const formData = new FormData();
       formData.append('session_id', validationData.session_id);
       formData.append('validated_by', validationData.validated_by);
+      
+      // Add validation data with bracket notation if provided
+      if (validationData.validation_data) {
+        Object.entries(validationData.validation_data).forEach(([key, value]) => {
+          formData.append(`validation_data[${key}]`, String(value));
+        });
+      }
       
       return {
         url: '/ocr/validate/bill/',

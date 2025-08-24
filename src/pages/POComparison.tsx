@@ -10,10 +10,16 @@ import {
 } from "@/components/ui/table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Filter, Download, Search, RefreshCw, Scale } from "lucide-react";
+import { Filter, Download, Search, RefreshCw, Scale, Info } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 import { 
   useGetAllWeightBridgeEntriesWithDeductionsQuery, 
@@ -122,7 +128,8 @@ export default function POComparison() {
       'Sr.No', 'Party Name', 'Vehicle No', 'Bags', 'Bill Wt', 'Bill No', 'Bill Amount',
       'Bag Type', 'Gross', 'Tare', 'Var', 'PO Date', 'PO No', 'PO Rate', 'Bill Rate',
       'PO Rate * Bill Wt', 'Bill Extra', 'Bar', 'Bar Ded', 'Labour', 'Var Ded',
-      'Bal Sauda', 'QualityDed', 'Dalali', 'Total Ded', 'Broker', 'TDS', 'OP/INOP', 'CD 1%', 'UP/Non-UP'
+      'Bal Sauda', 'QualityDed', 'Dalali', 'Total Ded', 'Broker', 'TDS', 'OP/INOP', 'CD 1%', 'UP/Non-UP',
+      'Delivery Type', 'Order'
     ];
     
     const csvData = filteredEntries.map((entry, index) => [
@@ -155,7 +162,9 @@ export default function POComparison() {
       entry.deduction?.tds_amount || 0,
       entry.deduction?.op_inop || "-",
       entry.deduction?.cd1_percentage_amount || 0,
-      getVehicleType(entry.vehicle_no)
+      getVehicleType(entry.vehicle_no),
+      entry.delivery_type,
+      entry.order
     ]);
     
     const csvContent = [headers, ...csvData]
@@ -443,13 +452,14 @@ export default function POComparison() {
                     <TableHead>OP/INOP</TableHead>
                     <TableHead>CD 1%</TableHead>
                     <TableHead>UP/Non-UP</TableHead>
+                    <TableHead>Delivery Info</TableHead>
                     <TableHead>Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredEntries.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={34} className="text-center py-8 text-muted-foreground">
+                      <TableCell colSpan={35} className="text-center py-8 text-muted-foreground">
                         No weight bridge entries found
                       </TableCell>
                     </TableRow>
@@ -500,18 +510,61 @@ export default function POComparison() {
                         <TableCell>{formatCurrency(entry.deduction?.cd1_percentage_amount || 0)}</TableCell>
                         <TableCell>{getVehicleType(entry.vehicle_no)}</TableCell>
                         <TableCell>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              setSelectedEntry(entry);
-                              setPoMatchModalOpen(true);
-                            }}
-                            className="flex items-center gap-1"
-                          >
-                            <Scale className="h-3 w-3" />
-                            Match PO
-                          </Button>
+                          <div className="flex flex-col gap-1">
+                            <Badge 
+                              variant={entry.delivery_type === 'FULL' ? 'default' : 'secondary'}
+                              className="w-fit"
+                            >
+                              {entry.delivery_type}
+                            </Badge>
+                            <span className="text-xs text-muted-foreground">
+                              Order: {entry.order}
+                            </span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          {entry.delivery_type === 'PARTIAL' ? (
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled
+                                    className="flex items-center gap-1 opacity-50"
+                                  >
+                                    <Info className="h-3 w-3" />
+                                    Partial
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p>This is a partial delivery. Match PO is not available for partial deliveries.</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+                          ) : (
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                      setSelectedEntry(entry);
+                                      setPoMatchModalOpen(true);
+                                    }}
+                                    className="flex items-center gap-1"
+                                  >
+                                    <Scale className="h-3 w-3" />
+                                    Match PO
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p>Match this weight bridge entry to a purchase order.</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+                          )}
                         </TableCell>
                       </TableRow>
                     ))

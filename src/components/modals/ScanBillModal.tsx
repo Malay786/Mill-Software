@@ -176,9 +176,23 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
       }
       
       // First validate the bill data
-      const validationRequest: ValidationRequest = {
+      const validationRequest: ValidationRequest & { validation_data?: Record<string, any> } = {
         session_id: currentSessionId,
         validated_by: currentUser?.user_id || "",
+        validation_data: {
+          supplier_name: billData.supplierName,
+          receiver_name: billData.receiverName,
+          vehicle_number: billData.vehicleNumber,
+          product_name: billData.product,
+          quantity: billData.scannedWeight,
+          rate: billData.rate,
+          value_of_supply: billData.valueOfSupply,
+          bag_count: billData.bag,
+          hsn_code: billData.hsnCode,
+          sender_gst: billData.senderGST,
+          receiver_gst: billData.receiverGST,
+          state: billData.state
+        }
       };
 
       console.log("🔍 Sending validation request:", validationRequest);
@@ -187,20 +201,43 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
       
       console.log("🔍 Validation result:", validationResult);
       
-              if (validationResult.success) {
-          show({
-            title: "Validation Successful",
-            description: validationResult.message || "Bill data validated successfully.",
-            variant: 'success',
-          });
-          
-          // Show next modal based on state
-          if (billData.state === "UP") {
-            setModalType("9hour");
-          } else {
-            setModalType("anugya");
-          }
-          setShowNextModal(true);
+      if (validationResult.success) {
+        // Save session data to localStorage for frontend comparison
+        const sessionData = {
+          session_id: currentSessionId,
+          bill_data: {
+            supplier_name: billData.supplierName,
+            receiver_name: billData.receiverName,
+            vehicle_number: billData.vehicleNumber,
+            product_name: billData.product,
+            quantity: billData.scannedWeight,
+            rate: billData.rate,
+            value_of_supply: billData.valueOfSupply,
+            bag_count: billData.bag,
+            hsn_code: billData.hsnCode,
+            sender_gst: billData.senderGST,
+            receiver_gst: billData.receiverGST,
+            state: billData.state
+          },
+          timestamp: new Date().toISOString()
+        };
+        
+        localStorage.setItem('sessionData', JSON.stringify(sessionData));
+        console.log("🔍 Session data saved to localStorage:", sessionData);
+        
+        show({
+          title: "Validation Successful",
+          description: validationResult.message || "Bill data validated successfully.",
+          variant: 'success',
+        });
+        
+        // Show next modal based on state
+        if (billData.state === "UP") {
+          setModalType("9hour");
+        } else {
+          setModalType("anugya");
+        }
+        setShowNextModal(true);
       } else {
         // Handle validation failure from backend
         show({

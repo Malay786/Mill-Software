@@ -165,6 +165,24 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
         }).unwrap();
         
         if (saveResult.success) {
+          // Update session data in localStorage for frontend comparison
+          const existingSessionData = JSON.parse(localStorage.getItem('sessionData') || '{}');
+          const updatedSessionData = {
+            ...existingSessionData,
+            nine_hour_data: {
+              supplier_name: nineHourData.supplierName,
+              receiver_name: nineHourData.receiverName,
+              rate: nineHourData.rate,
+              total_amount: nineHourData.totalAmount,
+              weight: nineHourData.weight,
+              sender_mandi_license: nineHourData.senderMandiLicense,
+              receiver_mandi_license: nineHourData.receiverMandiLicense
+            }
+          };
+          
+          localStorage.setItem('sessionData', JSON.stringify(updatedSessionData));
+          console.log("🔍 Updated session data with 9-hour data:", updatedSessionData);
+          
           // Store in localStorage for backward compatibility
           const existingData = JSON.parse(localStorage.getItem('billData') || '{}');
           localStorage.setItem('billData', JSON.stringify({...existingData, ...nineHourData}));
