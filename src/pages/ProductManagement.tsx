@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -28,15 +28,28 @@ export default function ProductManagement() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [formData, setFormData] = useState<CreateProductRequest>({
     name: '',
     hsn_code: '',
   });
 
+  // Debouncing effect for search
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      // Only update debounced search if it has at least 3 characters or is empty
+      if (searchQuery.length >= 3 || searchQuery.length === 0) {
+        setDebouncedSearchQuery(searchQuery);
+      }
+    }, 500); // 500ms delay
+
+    return () => clearTimeout(timeoutId);
+  }, [searchQuery]);
+
   // RTK Query hooks
   const { data: productsData, isLoading, error } = useGetProductsQuery({ 
     page: currentPage, 
-    search: searchQuery 
+    search: debouncedSearchQuery 
   });
   const [createProduct, { isLoading: isCreating }] = useCreateProductMutation();
   const [updateProduct, { isLoading: isUpdating }] = useUpdateProductMutation();
@@ -315,10 +328,14 @@ export default function ProductManagement() {
               <Label htmlFor="search">Search Products</Label>
               <Input
                 id="search"
-                placeholder="Search by name or HSN code..."
+                placeholder="Search by name or HSN code... (min 3 chars)"
                 value={searchQuery}
                 onChange={(e) => handleSearch(e.target.value)}
+                className={searchQuery.length > 0 && searchQuery.length < 3 ? "border-yellow-500" : ""}
               />
+              {searchQuery.length > 0 && searchQuery.length < 3 && (
+                <p className="text-xs text-yellow-600 mt-1">Type at least 3 characters to search</p>
+              )}
             </div>
           </div>
         </CardContent>

@@ -1,7 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -11,7 +14,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { CreateOrderModal } from "@/components/modals/CreateOrderModal";
-import { Plus, Search, Download, ChevronDown, ChevronUp } from "lucide-react";
+import { Plus, Search, Download, ChevronDown, ChevronUp, Filter } from "lucide-react";
 import { useToast } from "@/hooks/use-toast-redux";
 import {
   useGetOrderItemsGroupedByPOQuery,
@@ -44,28 +47,83 @@ interface GroupedPO {
 export default function AllOrders() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [downloadingInvoice, setDownloadingInvoice] = useState<string | null>(
     null
   );
   const [expandedPO, setExpandedPO] = useState<string | null>(null);
 
+  // Filter state
+  const [filters, setFilters] = useState({
+    supplier: "",
+    po_no: "",
+    status: "all",
+    date_from: "",
+    date_to: "",
+  });
+
+  // Debounced filters for API calls
+  const [debouncedFilters, setDebouncedFilters] = useState({
+    supplier: "",
+    po_no: "",
+    status: "all",
+    date_from: "",
+    date_to: "",
+  });
+
   const { show } = useToast();
+
+  // Debouncing effect for search
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      // Only update debounced search if it has at least 3 characters or is empty
+      if (searchQuery.length >= 3 || searchQuery.length === 0) {
+        setDebouncedSearchQuery(searchQuery);
+      }
+    }, 500); // 500ms delay
+
+    return () => clearTimeout(timeoutId);
+  }, [searchQuery]);
+
+  // Debouncing effect for filters
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      // Only update debounced filters if search fields have at least 3 characters or are empty
+      const shouldUpdate = 
+        (filters.supplier.length >= 3 || filters.supplier.length === 0) &&
+        (filters.po_no.length >= 3 || filters.po_no.length === 0);
+      
+      if (shouldUpdate) {
+        setDebouncedFilters(filters);
+      }
+    }, 500); // 500ms delay
+
+    return () => clearTimeout(timeoutId);
+  }, [filters]);
+
+  // Debug logging for API parameters
+  const apiParams = {
+    page: currentPage,
+    filters: {
+      search: debouncedSearchQuery,
+      supplier: debouncedFilters.supplier,
+      po_no: debouncedFilters.po_no,
+      status: debouncedFilters.status === 'all' ? undefined : debouncedFilters.status,
+      date_from: debouncedFilters.date_from,
+      date_to: debouncedFilters.date_to,
+    },
+  };
+
+  console.log('🔍 AllOrders - API Parameters:', apiParams);
 
   const {
     data: groupedData,
     isLoading,
     error,
-  } = useGetOrderItemsGroupedByPOQuery({
-    page: currentPage,
-    filters: {},
-  });
+  } = useGetOrderItemsGroupedByPOQuery(apiParams);
 
-  const { data: fallbackData } = useGetPurchaseOrdersQuery({
-    page: currentPage,
-    search: searchQuery,
-    filters: {},
-  });
+  const totalPages = groupedData?.data?.count ? Math.ceil(groupedData.data.count / 10) : 0;
 
   let groupedOrders: GroupedPO[] = [];
   let groupedCount = 0;
@@ -176,6 +234,9 @@ export default function AllOrders() {
           <p className="text-muted-foreground mt-1">
             Manage all order items in the system.
           </p>
+          {searchQuery !== debouncedSearchQuery && (
+            <p className="text-xs text-yellow-600 mt-1">Search updating...</p>
+          )}
         </div>
         <Button onClick={() => setShowCreateModal(true)}>
           <Plus className="h-4 w-4 mr-2" />
@@ -190,10 +251,14 @@ export default function AllOrders() {
             <div className="flex items-center space-x-2">
               <Search className="h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search orders..."
+                placeholder="Search orders... (min 3 chars)"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                className={searchQuery.length > 0 && searchQuery.length < 3 ? "border-yellow-500" : ""}
               />
+              {searchQuery.length > 0 && searchQuery.length < 3 && (
+                <p className="text-xs text-yellow-600 mt-1">Type at least 3 characters to search</p>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -204,10 +269,115 @@ export default function AllOrders() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{groupedCount || 0}</div>
-            
           </CardContent>
         </Card>
       </div>
+
+      {/* Filters */}
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Filter className="h-5 w-5" />
+            Filters
+            {(filters.supplier !== debouncedFilters.supplier || 
+              filters.po_no !== debouncedFilters.po_no ||
+              filters.status !== debouncedFilters.status || 
+              filters.date_from !== debouncedFilters.date_from || 
+              filters.date_to !== debouncedFilters.date_to) && (
+              <Badge variant="secondary" className="ml-2">
+                Updating...
+              </Badge>
+            )}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+            <div>
+              <Label htmlFor="supplier">Supplier</Label>
+              <Input
+                id="supplier"
+                placeholder="Search by supplier... (min 3 chars)"
+                value={filters.supplier}
+                onChange={(e) => setFilters(prev => ({ ...prev, supplier: e.target.value }))}
+                className={filters.supplier.length > 0 && filters.supplier.length < 3 ? "border-yellow-500" : ""}
+              />
+              {filters.supplier.length > 0 && filters.supplier.length < 3 && (
+                <p className="text-xs text-yellow-600 mt-1">Type at least 3 characters to search</p>
+              )}
+            </div>
+            
+            <div>
+              <Label htmlFor="po_no">PO Number</Label>
+              <Input
+                id="po_no"
+                placeholder="Search by PO number... (min 3 chars)"
+                value={filters.po_no}
+                onChange={(e) => setFilters(prev => ({ ...prev, po_no: e.target.value }))}
+                className={filters.po_no.length > 0 && filters.po_no.length < 3 ? "border-yellow-500" : ""}
+              />
+              {filters.po_no.length > 0 && filters.po_no.length < 3 && (
+                <p className="text-xs text-yellow-600 mt-1">Type at least 3 characters to search</p>
+              )}
+            </div>
+            
+            <div>
+              <Label htmlFor="status">Status</Label>
+              <Select value={filters.status} onValueChange={(value) => setFilters(prev => ({ ...prev, status: value }))}>
+                <SelectTrigger>
+                  <SelectValue placeholder="All Statuses" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Statuses</SelectItem>
+                  <SelectItem value="OPEN">Open</SelectItem>
+                  <SelectItem value="PARTIAL">Partial</SelectItem>
+                  <SelectItem value="CLOSED">Closed</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div>
+              <Label htmlFor="date_from">Date From</Label>
+              <Input
+                id="date_from"
+                type="date"
+                value={filters.date_from}
+                onChange={(e) => setFilters(prev => ({ ...prev, date_from: e.target.value }))}
+              />
+            </div>
+            
+            <div>
+              <Label htmlFor="date_to">Date To</Label>
+              <Input
+                id="date_to"
+                type="date"
+                value={filters.date_to}
+                onChange={(e) => setFilters(prev => ({ ...prev, date_to: e.target.value }))}
+              />
+            </div>
+          </div>
+          
+          {/* Clear Filters Button */}
+          <div className="mt-4">
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                const clearedFilters = {
+                  supplier: "",
+                  po_no: "",
+                  status: "all",
+                  date_from: "",
+                  date_to: "",
+                };
+                setFilters(clearedFilters);
+                setDebouncedFilters(clearedFilters);
+                setCurrentPage(1);
+              }}
+            >
+              Clear Filters
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
 
       <div className="bg-card rounded-lg border border-border overflow-hidden">
         <Table>
@@ -349,6 +519,50 @@ export default function AllOrders() {
           </TableBody>
         </Table>
       </div>
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between mt-4 p-4">
+          <div className="text-sm text-muted-foreground">
+            Page {currentPage} of {totalPages} ({groupedData?.data?.count || 0} total orders)
+          </div>
+                        <div className="flex items-center space-x-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                  disabled={currentPage === 1}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  Previous
+                </Button>
+                
+                {/* Page Selection */}
+                <Select value={currentPage.toString()} onValueChange={(value) => setCurrentPage(parseInt(value))}>
+                  <SelectTrigger className="w-20">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                      <SelectItem key={page} value={page.toString()}>
+                        {page}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                  disabled={currentPage === totalPages}
+                >
+                  Next
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+        </div>
+      )}
 
       <CreateOrderModal
         open={showCreateModal}

@@ -1,11 +1,59 @@
+import { useState, useEffect, useCallback } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Search, Filter, ChevronLeft, ChevronRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useGetTruckoutEntriesQuery, WeightBridgeEntry } from "@/store/api";
 
 export default function TruckOut() {
-  const { data, isLoading, error } = useGetTruckoutEntriesQuery({ page: 1 });
+  const [currentPage, setCurrentPage] = useState(1);
+  const [filters, setFilters] = useState({
+    vehicle_no: "",
+    supplier_id: "",
+    po_no: "",
+    date_from: "",
+    date_to: "",
+    search: "",
+  });
+
+  // Debounced filters for API calls
+  const [debouncedFilters, setDebouncedFilters] = useState({
+    vehicle_no: "",
+    supplier_id: "",
+    po_no: "",
+    date_from: "",
+    date_to: "",
+    search: "",
+  });
+
+  // Debouncing effect for search fields
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      // Only update debounced filters if search fields have at least 3 characters or are empty
+      const shouldUpdate = 
+        (filters.vehicle_no.length >= 3 || filters.vehicle_no.length === 0) &&
+        (filters.po_no.length >= 3 || filters.po_no.length === 0) &&
+        (filters.search.length >= 3 || filters.search.length === 0);
+      
+      if (shouldUpdate) {
+        setDebouncedFilters(filters);
+      }
+    }, 500); // 500ms delay
+
+    return () => clearTimeout(timeoutId);
+  }, [filters]);
+
+  const { data, isLoading, error } = useGetTruckoutEntriesQuery({ 
+    page: currentPage,
+    ...debouncedFilters
+  });
   const entries: WeightBridgeEntry[] = data?.results || [];
+  const totalPages = data?.count ? Math.ceil(data.count / 10) : 0;
   const navigate = useNavigate();
 
   const handleQAPanel = (entry: WeightBridgeEntry) => {
@@ -19,7 +67,117 @@ export default function TruckOut() {
         <p className="text-muted-foreground mt-1">List of all truck-out entries.</p>
       </div>
 
-      <div className="bg-card rounded-lg border border-border overflow-hidden">
+      <Card className="mb-6">
+        <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+              <Filter className="h-5 w-5" />
+              Filters
+              {(filters.vehicle_no !== debouncedFilters.vehicle_no || 
+                filters.po_no !== debouncedFilters.po_no || 
+                filters.search !== debouncedFilters.search) && (
+                <Badge variant="secondary" className="ml-2">
+                  Updating...
+                </Badge>
+              )}
+            </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {/* Filters */}
+          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 mb-4">
+            <div>
+              <Label htmlFor="vehicle_no">Vehicle No</Label>
+              <Input
+                id="vehicle_no"
+                placeholder="Search vehicle number... (min 3 chars)"
+                value={filters.vehicle_no}
+                onChange={(e) => setFilters(prev => ({ ...prev, vehicle_no: e.target.value }))}
+                className={filters.vehicle_no.length > 0 && filters.vehicle_no.length < 3 ? "border-yellow-500" : ""}
+              />
+              {filters.vehicle_no.length > 0 && filters.vehicle_no.length < 3 && (
+                <p className="text-xs text-yellow-600 mt-1">Type at least 3 characters to search</p>
+              )}
+            </div>
+            
+            <div>
+              <Label htmlFor="po_no">PO Number</Label>
+              <Input
+                id="po_no"
+                placeholder="Search PO number... (min 3 chars)"
+                value={filters.po_no}
+                onChange={(e) => setFilters(prev => ({ ...prev, po_no: e.target.value }))}
+                className={filters.po_no.length > 0 && filters.po_no.length < 3 ? "border-yellow-500" : ""}
+              />
+              {filters.po_no.length > 0 && filters.po_no.length < 3 && (
+                <p className="text-xs text-yellow-600 mt-1">Type at least 3 characters to search</p>
+              )}
+            </div>
+
+            <div>
+              <Label htmlFor="date_from">Date From</Label>
+              <Input
+                id="date_from"
+                type="date"
+                value={filters.date_from}
+                onChange={(e) => setFilters(prev => ({ ...prev, date_from: e.target.value }))}
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="date_to">Date To</Label>
+              <Input
+                id="date_to"
+                type="date"
+                value={filters.date_to}
+                onChange={(e) => setFilters(prev => ({ ...prev, date_to: e.target.value }))}
+              />
+            </div>
+          </div>
+
+          {/* Search */}
+          <div className="mb-4">
+            <Label htmlFor="search">Search</Label>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                id="search"
+                placeholder="Search by vehicle, supplier, PO, bill number, or license... (min 3 chars)"
+                value={filters.search}
+                onChange={(e) => setFilters(prev => ({ ...prev, search: e.target.value }))}
+                className={`pl-10 ${filters.search.length > 0 && filters.search.length < 3 ? "border-yellow-500" : ""}`}
+              />
+              {filters.search.length > 0 && filters.search.length < 3 && (
+                <p className="text-xs text-yellow-600 mt-1">Type at least 3 characters to search</p>
+              )}
+            </div>
+          </div>
+
+          {/* Clear Filters Button */}
+          <div className="mb-4">
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                const clearedFilters = {
+                  vehicle_no: "",
+                  supplier_id: "",
+                  po_no: "",
+                  date_from: "",
+                  date_to: "",
+                  search: "",
+                };
+                setFilters(clearedFilters);
+                setDebouncedFilters(clearedFilters);
+                setCurrentPage(1);
+              }}
+            >
+              Clear Filters
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow>
@@ -89,6 +247,52 @@ export default function TruckOut() {
           </TableBody>
         </Table>
       </div>
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between mt-4 p-4">
+          <div className="text-sm text-muted-foreground">
+            Page {currentPage} of {totalPages} ({data?.count || 0} total entries)
+          </div>
+                        <div className="flex items-center space-x-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                  disabled={currentPage === 1}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  Previous
+                </Button>
+                
+                {/* Page Selection */}
+                <Select value={currentPage.toString()} onValueChange={(value) => setCurrentPage(parseInt(value))}>
+                  <SelectTrigger className="w-20">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                      <SelectItem key={page} value={page.toString()}>
+                        {page}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                  disabled={currentPage === totalPages}
+                >
+                  Next
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+        </div>
+      )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

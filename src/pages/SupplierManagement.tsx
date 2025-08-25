@@ -62,6 +62,7 @@ export default function SupplierManagement() {
   // Local state for form data
   const [currentPage, setCurrentPage] = useState(1);
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [formData, setFormData] = useState<CreateSupplierRequest>({
     name: '',
     license_no: '',
@@ -71,10 +72,22 @@ export default function SupplierManagement() {
     phone: '',
   });
 
+  // Debouncing effect for search
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      // Only update debounced search if it has at least 3 characters or is empty
+      if (searchQuery.length >= 3 || searchQuery.length === 0) {
+        setDebouncedSearchQuery(searchQuery);
+      }
+    }, 500); // 500ms delay
+
+    return () => clearTimeout(timeoutId);
+  }, [searchQuery]);
+
   // RTK Query hooks
   const { data: suppliersData, isLoading, error } = useGetSuppliersQuery({ 
     page: currentPage, 
-    search: searchQuery 
+    search: debouncedSearchQuery 
   });
   const [createSupplier, { isLoading: isCreating }] = useCreateSupplierMutation();
   const [updateSupplier, { isLoading: isUpdating }] = useUpdateSupplierMutation();
@@ -381,10 +394,14 @@ export default function SupplierManagement() {
               <Label htmlFor="search">Search Suppliers</Label>
               <Input
                 id="search"
-                placeholder="Search by name, license, or GST number..."
+                placeholder="Search by name, license, or GST number... (min 3 chars)"
                 value={searchQuery}
                 onChange={(e) => handleSearch(e.target.value)}
+                className={searchQuery.length > 0 && searchQuery.length < 3 ? "border-yellow-500" : ""}
               />
+              {searchQuery.length > 0 && searchQuery.length < 3 && (
+                <p className="text-xs text-yellow-600 mt-1">Type at least 3 characters to search</p>
+              )}
             </div>
           </div>
         </CardContent>

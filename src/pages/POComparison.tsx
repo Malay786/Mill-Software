@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { 
   Table,
@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Filter, Download, Search, RefreshCw, Scale } from "lucide-react";
+import { Filter, Download, Search, RefreshCw, Scale, ChevronLeft, ChevronRight } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -31,19 +31,52 @@ export default function POComparison() {
     date_to: "",
     truckout: "all" as string,
     qa_status: "all" as string,
+    search: "",
   });
 
-  const [searchTerm, setSearchTerm] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  // Debounced filters for API calls
+  const [debouncedFilters, setDebouncedFilters] = useState({
+    vehicle_no: "",
+    supplier_id: "",
+    po_no: "",
+    date_from: "",
+    date_to: "",
+    truckout: "all" as string,
+    qa_status: "all" as string,
+    search: "",
+  });
+
   const [poMatchModalOpen, setPoMatchModalOpen] = useState(false);
   const [selectedEntry, setSelectedEntry] = useState<WeightBridgeComprehensiveEntry | null>(null);
 
-  // Fetch comprehensive weight bridge data
+  // Debouncing effect for search fields
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      // Only update debounced filters if search fields have at least 3 characters or are empty
+      const shouldUpdate = 
+        (filters.vehicle_no.length >= 3 || filters.vehicle_no.length === 0) &&
+        (filters.po_no.length >= 3 || filters.po_no.length === 0) &&
+        (filters.search.length >= 3 || filters.search.length === 0);
+      
+      if (shouldUpdate) {
+        setDebouncedFilters(filters);
+      }
+    }, 500); // 500ms delay
+
+    return () => clearTimeout(timeoutId);
+  }, [filters]);
+
+  // Fetch comprehensive weight bridge data using debounced filters
   const {
     data: weightBridgeData,
     isLoading: loading,
     error,
     refetch,
-  } = useGetAllWeightBridgeEntriesWithDeductionsQuery(filters, {
+  } = useGetAllWeightBridgeEntriesWithDeductionsQuery({
+    ...debouncedFilters,
+    page: currentPage
+  }, {
     refetchOnMountOrArgChange: true,
   });
 
@@ -66,20 +99,7 @@ export default function POComparison() {
   const suppliers = suppliersResponse?.data || [];
 
   const entries = weightBridgeData?.results || [];
-
-  // Filter entries based on search term
-  const filteredEntries = entries.filter((entry) => {
-    if (!searchTerm) return true;
-    
-    const searchLower = searchTerm.toLowerCase();
-    return (
-      entry.vehicle_no.toLowerCase().includes(searchLower) ||
-      entry.supplier.name.toLowerCase().includes(searchLower) ||
-      entry.po_no?.toLowerCase().includes(searchLower) ||
-      entry.bill_no?.toLowerCase().includes(searchLower) ||
-      entry.supplier.license_no.toLowerCase().includes(searchLower)
-    );
-  });
+  const totalPages = weightBridgeData?.count ? Math.ceil(weightBridgeData.count / 10) : 0;
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-IN');
@@ -125,7 +145,7 @@ export default function POComparison() {
       'Bal Sauda', 'QualityDed', 'Dalali', 'Total Ded', 'Broker', 'TDS', 'OP/INOP', 'CD 1%', 'UP/Non-UP'
     ];
     
-    const csvData = filteredEntries.map((entry, index) => [
+    const csvData = entries.map((entry, index) => [
       index + 1,
       entry.supplier.name,
       entry.vehicle_no,
@@ -172,7 +192,7 @@ export default function POComparison() {
   };
 
   const clearFilters = () => {
-    setFilters({
+    const clearedFilters = {
       vehicle_no: "",
       supplier_id: "",
       po_no: "",
@@ -180,8 +200,11 @@ export default function POComparison() {
       date_to: "",
       truckout: "all",
       qa_status: "all",
-    });
-    setSearchTerm("");
+      search: "",
+    };
+    setFilters(clearedFilters);
+    setDebouncedFilters(clearedFilters);
+    setCurrentPage(1);
   };
 
   return (
@@ -212,6 +235,13 @@ export default function POComparison() {
           <CardTitle className="flex items-center gap-2">
             <Filter className="h-5 w-5" />
             Filters
+            {(filters.vehicle_no !== debouncedFilters.vehicle_no || 
+              filters.po_no !== debouncedFilters.po_no || 
+              filters.search !== debouncedFilters.search) && (
+              <Badge variant="secondary" className="ml-2">
+                Updating...
+              </Badge>
+            )}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -220,10 +250,14 @@ export default function POComparison() {
               <Label htmlFor="vehicle_no">Vehicle No</Label>
               <Input
                 id="vehicle_no"
-                placeholder="Search vehicle number..."
+                placeholder="Search vehicle number... (min 3 chars)"
                 value={filters.vehicle_no}
                 onChange={(e) => setFilters(prev => ({ ...prev, vehicle_no: e.target.value }))}
+                className={filters.vehicle_no.length > 0 && filters.vehicle_no.length < 3 ? "border-yellow-500" : ""}
               />
+              {filters.vehicle_no.length > 0 && filters.vehicle_no.length < 3 && (
+                <p className="text-xs text-yellow-600 mt-1">Type at least 3 characters to search</p>
+              )}
             </div>
             
             <div>
@@ -256,10 +290,14 @@ export default function POComparison() {
               <Label htmlFor="po_no">PO Number</Label>
               <Input
                 id="po_no"
-                placeholder="Search PO number..."
+                placeholder="Search PO number... (min 3 chars)"
                 value={filters.po_no}
                 onChange={(e) => setFilters(prev => ({ ...prev, po_no: e.target.value }))}
+                className={filters.po_no.length > 0 && filters.po_no.length < 3 ? "border-yellow-500" : ""}
               />
+              {filters.po_no.length > 0 && filters.po_no.length < 3 && (
+                <p className="text-xs text-yellow-600 mt-1">Type at least 3 characters to search</p>
+              )}
             </div>
 
             <div>
@@ -336,11 +374,14 @@ export default function POComparison() {
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 id="search"
-                placeholder="Search by vehicle, supplier, PO, bill number, or license..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10"
+                placeholder="Search by vehicle, supplier, PO, bill number, or license... (min 3 chars)"
+                value={filters.search}
+                onChange={(e) => setFilters(prev => ({ ...prev, search: e.target.value }))}
+                className={`pl-10 ${filters.search.length > 0 && filters.search.length < 3 ? "border-yellow-500" : ""}`}
               />
+              {filters.search.length > 0 && filters.search.length < 3 && (
+                <p className="text-xs text-yellow-600 mt-1">Type at least 3 characters to search</p>
+              )}
             </div>
           </div>
         </CardContent>
@@ -372,18 +413,18 @@ export default function POComparison() {
           <CardContent className="p-4">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
               <div>
-                <p className="text-2xl font-bold text-primary">{filteredEntries.length}</p>
+                <p className="text-2xl font-bold text-primary">{entries.length}</p>
                 <p className="text-sm text-muted-foreground">Total Entries</p>
               </div>
               <div>
                 <p className="text-2xl font-bold text-green-600">
-                  {formatCurrency(filteredEntries.reduce((sum, entry) => sum + entry.total_amt, 0))}
+                  {formatCurrency(entries.reduce((sum, entry) => sum + entry.total_amt, 0))}
                 </p>
                 <p className="text-sm text-muted-foreground">Total Bill Amount</p>
               </div>
               <div>
                 <p className="text-2xl font-bold text-red-600">
-                  {formatCurrency(filteredEntries.reduce((sum, entry) => 
+                  {formatCurrency(entries.reduce((sum, entry) => 
                     sum + (entry.deduction?.total_deduction_amount || 0), 0
                   ))}
                 </p>
@@ -391,7 +432,7 @@ export default function POComparison() {
               </div>
               <div>
                 <p className="text-2xl font-bold text-blue-600">
-                  {formatCurrency(filteredEntries.reduce((sum, entry) => 
+                  {formatCurrency(entries.reduce((sum, entry) => 
                     sum + entry.total_amt - (entry.deduction?.total_deduction_amount || 0), 0
                   ))}
                 </p>
@@ -447,14 +488,14 @@ export default function POComparison() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredEntries.length === 0 ? (
+                  {entries.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={34} className="text-center py-8 text-muted-foreground">
                         No weight bridge entries found
                       </TableCell>
                     </TableRow>
                   ) : (
-                    filteredEntries.map((entry, index) => (
+                    entries.map((entry, index) => (
                       <TableRow key={entry.weight_entry_id}>
                         <TableCell className="font-medium">{index + 1}</TableCell>
                         <TableCell>
@@ -519,6 +560,50 @@ export default function POComparison() {
                 </TableBody>
               </Table>
             </div>
+
+            {/* Pagination */}
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between mt-4 p-4">
+                <div className="text-sm text-muted-foreground">
+                  Page {currentPage} of {totalPages} ({weightBridgeData?.count || 0} total entries)
+                </div>
+                <div className="flex items-center space-x-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                    disabled={currentPage === 1}
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                    Previous
+                  </Button>
+                  
+                  {/* Page Selection */}
+                  <Select value={currentPage.toString()} onValueChange={(value) => setCurrentPage(parseInt(value))}>
+                    <SelectTrigger className="w-20">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                        <SelectItem key={page} value={page.toString()}>
+                          {page}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                    disabled={currentPage === totalPages}
+                  >
+                    Next
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
       )}
@@ -527,7 +612,7 @@ export default function POComparison() {
       <POMatchModal
         open={poMatchModalOpen}
         onOpenChange={setPoMatchModalOpen}
-        entry={selectedEntry}
+        poNumber={selectedEntry?.po_no || null}
       />
     </div>
   );

@@ -721,6 +721,7 @@ export interface WeightBridgeComprehensiveFilters {
   date_to?: string;
   truckout?: string;
   qa_status?: string;
+  search?: string;
   page?: number;
 }
 

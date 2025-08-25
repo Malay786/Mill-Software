@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import { Input } from "@/components/ui/input";
+import { Search, Filter, ChevronLeft, ChevronRight } from "lucide-react";
 import { 
   Table,
   TableBody,
@@ -21,9 +23,45 @@ export default function QAPanel() {
   const [selectedEntry, setSelectedEntry] = useState<WeightBridgeEntry | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [filters, setFilters] = useState({
+    vehicle_no: "",
+    supplier_id: "",
+    po_no: "",
+    date_from: "",
+    date_to: "",
+    search: "",
+  });
+
+  // Debounced filters for API calls
+  const [debouncedFilters, setDebouncedFilters] = useState({
+    vehicle_no: "",
+    supplier_id: "",
+    po_no: "",
+    date_from: "",
+    date_to: "",
+    search: "",
+  });
   const { truckId } = useParams();
   const location = useLocation();
   const { toast } = useToast();
+
+  // Debouncing effect for search fields
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      // Only update debounced filters if search fields have at least 3 characters or are empty
+      const shouldUpdate = 
+        (filters.vehicle_no.length >= 3 || filters.vehicle_no.length === 0) &&
+        (filters.po_no.length >= 3 || filters.po_no.length === 0) &&
+        (filters.search.length >= 3 || filters.search.length === 0);
+      
+      if (shouldUpdate) {
+        setDebouncedFilters(filters);
+      }
+    }, 500); // 500ms delay
+
+    return () => clearTimeout(timeoutId);
+  }, [filters]);
 
   // Fetch QA panel entries from API
   const { 
@@ -31,11 +69,13 @@ export default function QAPanel() {
     isLoading: weightBridgeLoading, 
     error: weightBridgeError 
   } = useGetQAPanelEntriesQuery({
-    page: 1,
-    ordering: '-entry_time'
+    page: currentPage,
+    ordering: '-entry_time',
+    ...debouncedFilters
   });
 
   const entries: WeightBridgeEntry[] = weightBridgeData?.results || [];
+  const totalPages = weightBridgeData?.count ? Math.ceil(weightBridgeData.count / 10) : 0;
 
   // Filter entries based on status
   const filteredEntries = entries.filter((entry) => {
@@ -95,6 +135,111 @@ export default function QAPanel() {
               </SelectContent>
             </Select>
           </div>
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div className="mb-6 p-4 border rounded-lg">
+        <div className="flex items-center gap-2 mb-4">
+          <Filter className="h-5 w-5" />
+          <h3 className="font-medium">Filters</h3>
+          {(filters.vehicle_no !== debouncedFilters.vehicle_no || 
+            filters.po_no !== debouncedFilters.po_no || 
+            filters.search !== debouncedFilters.search) && (
+            <Badge variant="secondary" className="ml-2">
+              Updating...
+            </Badge>
+          )}
+        </div>
+        
+        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 mb-4">
+          <div>
+            <Label htmlFor="vehicle_no">Vehicle No</Label>
+            <Input
+              id="vehicle_no"
+              placeholder="Search vehicle number... (min 3 chars)"
+              value={filters.vehicle_no}
+              onChange={(e) => setFilters(prev => ({ ...prev, vehicle_no: e.target.value }))}
+              className={filters.vehicle_no.length > 0 && filters.vehicle_no.length < 3 ? "border-yellow-500" : ""}
+            />
+            {filters.vehicle_no.length > 0 && filters.vehicle_no.length < 3 && (
+              <p className="text-xs text-yellow-600 mt-1">Type at least 3 characters to search</p>
+            )}
+          </div>
+          
+          <div>
+            <Label htmlFor="po_no">PO Number</Label>
+            <Input
+              id="po_no"
+              placeholder="Search PO number... (min 3 chars)"
+              value={filters.po_no}
+              onChange={(e) => setFilters(prev => ({ ...prev, po_no: e.target.value }))}
+              className={filters.po_no.length > 0 && filters.po_no.length < 3 ? "border-yellow-500" : ""}
+            />
+            {filters.po_no.length > 0 && filters.po_no.length < 3 && (
+              <p className="text-xs text-yellow-600 mt-1">Type at least 3 characters to search</p>
+            )}
+          </div>
+
+          <div>
+            <Label htmlFor="date_from">Date From</Label>
+            <Input
+              id="date_from"
+              type="date"
+              value={filters.date_from}
+              onChange={(e) => setFilters(prev => ({ ...prev, date_from: e.target.value }))}
+            />
+          </div>
+
+          <div>
+            <Label htmlFor="date_to">Date To</Label>
+            <Input
+              id="date_to"
+              type="date"
+              value={filters.date_to}
+              onChange={(e) => setFilters(prev => ({ ...prev, date_to: e.target.value }))}
+            />
+          </div>
+        </div>
+
+        {/* Search */}
+        <div className="mb-4">
+          <Label htmlFor="search">Search</Label>
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              id="search"
+              placeholder="Search by vehicle, supplier, PO, bill number, or license... (min 3 chars)"
+              value={filters.search}
+              onChange={(e) => setFilters(prev => ({ ...prev, search: e.target.value }))}
+              className={`pl-10 ${filters.search.length > 0 && filters.search.length < 3 ? "border-yellow-500" : ""}`}
+            />
+            {filters.search.length > 0 && filters.search.length < 3 && (
+              <p className="text-xs text-yellow-600 mt-1">Type at least 3 characters to search</p>
+            )}
+          </div>
+        </div>
+
+        {/* Clear Filters Button */}
+        <div>
+          <Button 
+            variant="outline" 
+            onClick={() => {
+              const clearedFilters = {
+                vehicle_no: "",
+                supplier_id: "",
+                po_no: "",
+                date_from: "",
+                date_to: "",
+                search: "",
+              };
+              setFilters(clearedFilters);
+              setDebouncedFilters(clearedFilters);
+              setCurrentPage(1);
+            }}
+          >
+            Clear Filters
+          </Button>
         </div>
       </div>
 
@@ -187,6 +332,50 @@ export default function QAPanel() {
           </TableBody>
         </Table>
       </div>
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between mt-4 p-4">
+          <div className="text-sm text-muted-foreground">
+            Page {currentPage} of {totalPages} ({weightBridgeData?.count || 0} total entries)
+          </div>
+                        <div className="flex items-center space-x-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                  disabled={currentPage === 1}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  Previous
+                </Button>
+                
+                {/* Page Selection */}
+                <Select value={currentPage.toString()} onValueChange={(value) => setCurrentPage(parseInt(value))}>
+                  <SelectTrigger className="w-20">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                      <SelectItem key={page} value={page.toString()}>
+                        {page}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                  disabled={currentPage === totalPages}
+                >
+                  Next
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+        </div>
+      )}
 
       {selectedEntry && (
         <QAModal

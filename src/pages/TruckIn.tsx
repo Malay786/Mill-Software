@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { 
   Table,
@@ -12,6 +12,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Search, Filter, ChevronLeft, ChevronRight } from "lucide-react";
 import { ScanBillModal } from "@/components/modals/ScanBillModal";
 import { ViewTruckModal } from "@/components/modals/ViewTruckModal";
 import { useToast } from "@/hooks/use-toast-redux";
@@ -36,9 +38,45 @@ export default function TruckIn() {
   const [showViewModal, setShowViewModal] = useState(false);
   const [selectedEntry, setSelectedEntry] = useState<WeightBridgeEntry | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [filters, setFilters] = useState({
+    vehicle_no: "",
+    supplier_id: "",
+    po_no: "",
+    date_from: "",
+    date_to: "",
+    search: "",
+  });
+
+  // Debounced filters for API calls
+  const [debouncedFilters, setDebouncedFilters] = useState({
+    vehicle_no: "",
+    supplier_id: "",
+    po_no: "",
+    date_from: "",
+    date_to: "",
+    search: "",
+  });
 
   // OCR Processing hooks
   const { data: sessionsData, isLoading: sessionsLoading } = useGetOCRSessionsQuery(undefined);
+
+  // Debouncing effect for search fields
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      // Only update debounced filters if search fields have at least 3 characters or are empty
+      const shouldUpdate = 
+        (filters.vehicle_no.length >= 3 || filters.vehicle_no.length === 0) &&
+        (filters.po_no.length >= 3 || filters.po_no.length === 0) &&
+        (filters.search.length >= 3 || filters.search.length === 0);
+      
+      if (shouldUpdate) {
+        setDebouncedFilters(filters);
+      }
+    }, 500); // 500ms delay
+
+    return () => clearTimeout(timeoutId);
+  }, [filters]);
 
   // Weight Bridge hooks
   const { 
@@ -46,8 +84,9 @@ export default function TruckIn() {
     isLoading: weightBridgeLoading, 
     error: weightBridgeError 
   } = useGetWeightBridgeEntriesQuery({
-    page: 1,
-    ordering: '-entry_time'
+    page: currentPage,
+    ordering: '-entry_time',
+    ...debouncedFilters
   });
 
   const { 
@@ -59,8 +98,9 @@ export default function TruckIn() {
   const sessions = sessionsData?.data || [];
   const weightBridgeEntries = weightBridgeData?.results || [];
   const todaySummary = todaySummaryData;
+  const totalPages = weightBridgeData?.count ? Math.ceil(weightBridgeData.count / 10) : 0;
 
-  // Filter entries based on status
+  // Filter entries based on status (client-side filtering for status)
   const filteredEntries = weightBridgeEntries.filter((entry) => {
     if (statusFilter === "all") return true;
     if (statusFilter === "completed") return entry.truckout;
@@ -141,7 +181,17 @@ export default function TruckIn() {
       <Card className="mb-6">
         <CardHeader>
           <div className="flex justify-between items-center">
-            <CardTitle>Weight Bridge Entries</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <Filter className="h-5 w-5" />
+              Weight Bridge Entries
+              {(filters.vehicle_no !== debouncedFilters.vehicle_no || 
+                filters.po_no !== debouncedFilters.po_no || 
+                filters.search !== debouncedFilters.search) && (
+                <Badge variant="secondary" className="ml-2">
+                  Updating...
+                </Badge>
+              )}
+            </CardTitle>
             <div className="flex items-center space-x-2">
               <Label htmlFor="status-filter" className="text-sm font-medium">Status:</Label>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
@@ -162,6 +212,85 @@ export default function TruckIn() {
             </p>
           )}
         </CardHeader>
+        <CardContent>
+          {/* Filters */}
+          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 mb-4">
+            <div>
+              <Label htmlFor="vehicle_no">Vehicle No</Label>
+              <Input
+                id="vehicle_no"
+                placeholder="Search vehicle number..."
+                value={filters.vehicle_no}
+                onChange={(e) => setFilters(prev => ({ ...prev, vehicle_no: e.target.value }))}
+              />
+            </div>
+            
+            <div>
+              <Label htmlFor="po_no">PO Number</Label>
+              <Input
+                id="po_no"
+                placeholder="Search PO number..."
+                value={filters.po_no}
+                onChange={(e) => setFilters(prev => ({ ...prev, po_no: e.target.value }))}
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="date_from">Date From</Label>
+              <Input
+                id="date_from"
+                type="date"
+                value={filters.date_from}
+                onChange={(e) => setFilters(prev => ({ ...prev, date_from: e.target.value }))}
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="date_to">Date To</Label>
+              <Input
+                id="date_to"
+                type="date"
+                value={filters.date_to}
+                onChange={(e) => setFilters(prev => ({ ...prev, date_to: e.target.value }))}
+              />
+            </div>
+          </div>
+
+          {/* Search */}
+          <div className="mb-4">
+            <Label htmlFor="search">Search</Label>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                id="search"
+                placeholder="Search by vehicle, supplier, PO, bill number, or license..."
+                value={filters.search}
+                onChange={(e) => setFilters(prev => ({ ...prev, search: e.target.value }))}
+                className="pl-10"
+              />
+            </div>
+          </div>
+
+          {/* Clear Filters Button */}
+          <div className="mb-4">
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                setFilters({
+                  vehicle_no: "",
+                  supplier_id: "",
+                  po_no: "",
+                  date_from: "",
+                  date_to: "",
+                  search: "",
+                });
+                setCurrentPage(1);
+              }}
+            >
+              Clear Filters
+            </Button>
+          </div>
+        </CardContent>
         <CardContent>
           <div className="overflow-x-auto">
             <Table>
@@ -248,6 +377,50 @@ export default function TruckIn() {
               </TableBody>
             </Table>
           </div>
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between mt-4">
+              <div className="text-sm text-muted-foreground">
+                Page {currentPage} of {totalPages} ({weightBridgeData?.count || 0} total entries)
+              </div>
+              <div className="flex items-center space-x-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                  disabled={currentPage === 1}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  Previous
+                </Button>
+                
+                {/* Page Selection */}
+                <Select value={currentPage.toString()} onValueChange={(value) => setCurrentPage(parseInt(value))}>
+                  <SelectTrigger className="w-20">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                      <SelectItem key={page} value={page.toString()}>
+                        {page}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                  disabled={currentPage === totalPages}
+                >
+                  Next
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
