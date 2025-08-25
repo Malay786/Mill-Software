@@ -115,7 +115,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
           setIsPOValidated(false);
         }
       } catch (error) {
-        console.error("🔍 Error fetching supplier:", error);
+  
         show({
           title: "Error",
           description: "Failed to validate PO number. Please try again.",
@@ -374,7 +374,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
         });
       }
     } catch (error: any) {
-      console.error("🔍 Validation error:", error);
+      
       
       let errorMessage = "Failed to validate bill data";
       

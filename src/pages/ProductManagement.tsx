@@ -163,7 +163,7 @@ export default function ProductManagement() {
       resetForm();
       console.log('✅ handleCreateProduct - Function completed successfully');
     } catch (error: unknown) {
-      console.error('💥 handleCreateProduct - Error occurred:', error);
+
       
       // Handle standard error format: { success: false, error: { message: "...", details: {...} } }
       let errorMessage = 'Failed to create product';
@@ -217,7 +217,7 @@ export default function ProductManagement() {
       setSelectedProduct(null);
       resetForm();
     } catch (error: any) {
-      console.error('📦 ProductManagement - Update product error:', error);
+
       
       // Handle standard error format: { success: false, error: { message: "...", details: {...} } }
       let errorMessage = 'Failed to update product';
@@ -254,7 +254,7 @@ export default function ProductManagement() {
       setIsDeleteModalOpen(false);
       setSelectedProduct(null);
     } catch (error: any) {
-      console.error('📦 ProductManagement - Delete product error:', error);
+
       
       // Handle standard error format: { success: false, error: { message: "...", details: {...} } }
       let errorMessage = 'Failed to delete product';

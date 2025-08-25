@@ -224,7 +224,7 @@ export function CreateOrderModal({ open, onOpenChange, onOrderCreated }: CreateO
         errorMessage = error.message;
       }
 
-      console.error('📋 CreateOrderModal - Create order error:', error);
+
       show({
         title: 'Error',
         description: errorMessage,

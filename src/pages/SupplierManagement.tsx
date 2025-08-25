@@ -166,11 +166,6 @@ export default function SupplierManagement() {
       }
     } catch (error: any) {
       console.error('🏭 SupplierManagement - Create supplier error:', error);
-      console.error('🏭 SupplierManagement - Error type:', typeof error);
-      console.error('🏭 SupplierManagement - Error keys:', Object.keys(error || {}));
-      console.error('🏭 SupplierManagement - Error data:', error?.data);
-      console.error('🏭 SupplierManagement - Error status:', error?.status);
-      console.error('🏭 SupplierManagement - Error message:', error?.message);
       
       // Handle standard error format: { success: false, error: { message: "...", details: {...} } }
       let errorMessage = 'Failed to create supplier';
@@ -245,11 +240,6 @@ export default function SupplierManagement() {
       }
     } catch (error: any) {
       console.error('🏭 SupplierManagement - Update supplier error:', error);
-      console.error('🏭 SupplierManagement - Error type:', typeof error);
-      console.error('🏭 SupplierManagement - Error keys:', Object.keys(error || {}));
-      console.error('🏭 SupplierManagement - Error data:', error?.data);
-      console.error('🏭 SupplierManagement - Error status:', error?.status);
-      console.error('🏭 SupplierManagement - Error message:', error?.message);
       
       // Handle standard error format: { success: false, error: { message: "...", details: {...} } }
       let errorMessage = 'Failed to update supplier';
@@ -303,11 +293,6 @@ export default function SupplierManagement() {
       }
     } catch (error: any) {
       console.error('🏭 SupplierManagement - Delete supplier error:', error);
-      console.error('🏭 SupplierManagement - Error type:', typeof error);
-      console.error('🏭 SupplierManagement - Error keys:', Object.keys(error || {}));
-      console.error('🏭 SupplierManagement - Error data:', error?.data);
-      console.error('🏭 SupplierManagement - Error status:', error?.status);
-      console.error('🏭 SupplierManagement - Error message:', error?.message);
       
       // Handle standard error format: { success: false, error: { message: "...", details: {...} } }
       let errorMessage = 'Failed to delete supplier';

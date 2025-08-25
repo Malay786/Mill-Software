@@ -81,18 +81,9 @@ export default function POComparison() {
   });
 
   // Debug logging
-  console.log('🔍 PO Comparison - Filters:', filters);
-  console.log('🔍 PO Comparison - Loading:', loading);
-  console.log('🔍 PO Comparison - Error:', error);
-  console.log('🔍 PO Comparison - Data:', weightBridgeData);
+
   
-  // Debug first entry if available
-  if (weightBridgeData?.results?.length > 0) {
-    const firstEntry = weightBridgeData.results[0];
-    console.log('🔍 PO Comparison - First entry:', firstEntry);
-    console.log('🔍 PO Comparison - First entry PO data:', firstEntry.purchase_order);
-    console.log('🔍 PO Comparison - First entry PO total_quantity:', firstEntry.purchase_order?.total_quantity);
-  }
+
 
   // Fetch suppliers
   const { data: suppliersResponse, isLoading: suppliersLoading } = useGetSuppliersDropdownQuery();

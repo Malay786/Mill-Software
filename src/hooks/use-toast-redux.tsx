@@ -10,12 +10,12 @@ export const useToast = () => {
     description: string;
     variant?: 'default' | 'destructive' | 'success';
   }) => {
-    console.log('🔔 useToast: Dispatching toast:', params);
+  
     dispatch(showToast(params));
   };
 
   const handleHideToast = () => {
-    console.log('🔔 useToast: Hiding toast');
+  
     dispatch(hideToast());
   };
 

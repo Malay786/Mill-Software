@@ -52,7 +52,7 @@ export function ViewTruckModal({ open, onOpenChange, truck }: ViewTruckModalProp
       onOpenChange(false);
     } catch (e) {
       // Optionally show a toast here
-      console.error("Truck out failed", e);
+
     }
   };
 

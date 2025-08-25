@@ -193,7 +193,7 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
           };
           
           localStorage.setItem('sessionData', JSON.stringify(updatedSessionData));
-          console.log("🔍 Updated session data with 9-hour data:", updatedSessionData);
+  
           
           // Store in localStorage for backward compatibility
           const existingData = JSON.parse(localStorage.getItem('billData') || '{}');

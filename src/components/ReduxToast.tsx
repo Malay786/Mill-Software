@@ -10,7 +10,7 @@ export const ReduxToast: React.FC = () => {
 
   useEffect(() => {
     if (toastState.show) {
-      console.log('🔔 ReduxToast: Showing toast:', toastState);
+    
       
       // Map Redux toast variant to Shadcn toast variant
       const variant = toastState.variant === 'destructive' ? 'destructive' : 

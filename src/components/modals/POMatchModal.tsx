@@ -69,9 +69,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
   useEffect(() => {
     if (open && poNumber && !loadingEntries) {
       // Debug logging to check data structure
-      console.log('🔍 POMatchModal - PO Number:', poNumber);
-      console.log('🔍 POMatchModal - Entries:', entries);
-      console.log('🔍 POMatchModal - Loading:', loadingEntries);
+      
       
       // Only check for no entries if we're not loading and have finished the API call
       if (entries.length === 0) {
@@ -142,8 +140,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
       // Complete the purchase order
       await completePurchaseOrder(poNumber).unwrap();
       
-      console.log('PO validation completed for PO:', poNumber);
-      console.log('Purchase order marked as complete:', poNumber);
+      
       
       // Show success message
       alert(`Purchase order ${poNumber} has been marked as complete!`);
@@ -184,7 +181,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
     try {
       // This would typically refetch the entry data to get the latest bal sauda
       // For now, we'll just log that we would refresh the data
-      console.log('Refreshing bal sauda data for entry:', firstEntry.weight_entry_id);
+  
       
       // In a real implementation, you might want to refetch the entry data here
       // or trigger a refetch of the parent component's data

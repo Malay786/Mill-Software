@@ -193,7 +193,7 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
           };
           
           localStorage.setItem('sessionData', JSON.stringify(updatedSessionData));
-          console.log("🔍 Updated session data with gate pass data:", updatedSessionData);
+  
           
           // Store in localStorage for backward compatibility
           const existingData = JSON.parse(localStorage.getItem('billData') || '{}');

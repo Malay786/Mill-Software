@@ -107,7 +107,7 @@ export default function Login() {
         console.log('❌ Login failed - no tokens in response:', result);
       }
     } catch (error) {
-      console.error('💥 Login error:', error);
+
       // Error is handled by the useEffect above
     }
   };

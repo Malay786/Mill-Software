@@ -115,7 +115,7 @@ export default function AllOrders() {
     },
   };
 
-  console.log('🔍 AllOrders - API Parameters:', apiParams);
+
 
   const {
     data: groupedData,
@@ -143,7 +143,7 @@ export default function AllOrders() {
         groupedData?.count ||
         groupedOrders.length;
     } catch (err) {
-      console.error("📋 Error parsing grouped data:", err);
+
     }
   }
 
@@ -203,7 +203,7 @@ export default function AllOrders() {
         variant: "success",
       });
     } catch (error) {
-      console.error("Error downloading invoice:", error);
+
       show({
         title: "Error",
         description: "Failed to download invoice. Please try again.",

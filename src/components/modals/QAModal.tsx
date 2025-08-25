@@ -76,15 +76,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
     { skip: !truck?.id || !open }
   );
 
-  // Log current user role for debugging
-  console.log('🔍 QAModal - Current user:', user);
-  console.log('🔍 QAModal - User role:', user?.role);
-  console.log('🔍 QAModal - Role comparison:', {
-    isWeightOperator: user?.role === 'WEIGHT_OPERATOR',
-    isAdmin: user?.role === 'ADMIN',
-    roleValue: user?.role
-  });
-  console.log('🔍 QAModal - Existing deduction:', existingDeduction);
+
 
   // Protein Section - converted to dynamic rows
   const [proteinRows, setProteinRows] = useState<ProteinData[]>([
@@ -150,10 +142,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
             quality: item.quality, // Now numeric value (0,2,3,4,5,6,7)
             remark: item.remark
           };
-          console.log('🔍 Bardana mapping:', { 
-            original: { bag_type: item.bag_type, quality: item.quality }, 
-            mapped: { typeOfBag: mappedData.typeOfBag, quality: mappedData.quality } 
-          });
+
           return mappedData;
         });
         setBardanaCountData(bardanaData);
@@ -237,9 +226,8 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
   };
 
   const handleSave = async () => {
-    console.log('🔍 handleSave - User role:', user?.role);
-    console.log('🔍 handleSave - Truck ID:', truck?.id);
-    console.log('🔍 handleSave - Existing deduction:', !!existingDeduction);
+
+    
     
     // If weight operator, create deductions
     if (user?.role === 'WEIGHT_OPERATOR' && truck?.id) {

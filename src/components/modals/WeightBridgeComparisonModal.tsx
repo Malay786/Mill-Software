@@ -138,21 +138,18 @@ export function WeightBridgeComparisonModal({
       if (supplierNames.length > 0) {
         // Find the best matching supplier from the dropdown
         const representativeName = getRepresentativeString(supplierNames, 'supplier_name');
-        console.log('🔍 Representative supplier name from documents:', representativeName);
+
         
         const bestMatch = suppliersData.data.find(supplier => 
           areStringsSimilar(supplier.name, representativeName, 0.8, 'supplier_name')
         );
         
         if (bestMatch) {
-          console.log('🔍 Found matching supplier:', bestMatch.name);
           setComparisonData(prev => ({
             ...prev,
             supplierId: bestMatch.supplier_id,
             supplierName: bestMatch.name
           }));
-        } else {
-          console.log('🔍 No matching supplier found for:', representativeName);
         }
       }
     }
@@ -162,13 +159,9 @@ export function WeightBridgeComparisonModal({
   useEffect(() => {
     if (documentComparisons.length > 0) {
       const billDocument = documentComparisons.find(doc => doc.documentType === 'Bill');
-      console.log('🔍 Found bill document:', billDocument);
       if (billDocument) {
         const billPoNo = billDocument.data?.po_no || '';
         const billBillNo = billDocument.data?.bill_no || '';
-        console.log('🔍 Bill PO number:', billPoNo);
-        console.log('🔍 Bill Bill number:', billBillNo);
-        console.log('🔍 Bill full data:', billDocument.data);
         
         setComparisonData(prev => ({
           ...prev,
@@ -328,12 +321,9 @@ export function WeightBridgeComparisonModal({
     let warnings: string[] = [];
     
     try {
-      console.log('🔍 Starting document comparison...');
-      
       // Get session data from localStorage
       const sessionData = localStorage.getItem('sessionData');
       if (!sessionData) {
-        console.log('🔍 No session data found in localStorage');
         show({
           title: "No Session Data",
           description: "No session data found. Please scan documents first.",
@@ -343,40 +333,18 @@ export function WeightBridgeComparisonModal({
       }
 
       const session = JSON.parse(sessionData);
-      console.log('🔍 Session data from localStorage:', session);
-      console.log('🔍 Raw sessionData string:', sessionData);
-      console.log('🔍 Session keys:', Object.keys(session));
       
       // Validate session structure
       if (!session || typeof session !== 'object') {
         throw new Error('Invalid session data structure');
       }
       
-      if (session.bill_data) {
-        console.log('🔍 Bill data keys:', Object.keys(session.bill_data));
-      }
-      if (session.nine_hour_data) {
-        console.log('🔍 9-Hour data keys:', Object.keys(session.nine_hour_data));
-      }
-      if (session.gate_pass_data) {
-        console.log('🔍 Gate Pass data keys:', Object.keys(session.gate_pass_data));
-      }
+
       
       // Create document comparisons for display
 
       // Add Bill document if available
       if (session.bill_data) {
-        console.log('🔍 Bill data:', session.bill_data);
-        console.log('🔍 Bill PO number:', session.bill_data.po_no);
-        console.log('🔍 Bill Bill number:', session.bill_data.bill_no);
-        console.log('🔍 Bill 9R number:', session.bill_data.nine_hour_no);
-        console.log('🔍 Bill gate pass number:', session.bill_data.gate_pass_no);
-        console.log('🔍 Bill data keys:', Object.keys(session.bill_data));
-        console.log('🔍 Bill nine_hour_no type:', typeof session.bill_data.nine_hour_no);
-        console.log('🔍 Bill nine_hour_no value:', session.bill_data.nine_hour_no);
-        console.log('🔍 Bill nine_hour_no === undefined:', session.bill_data.nine_hour_no === undefined);
-        console.log('🔍 Bill nine_hour_no === null:', session.bill_data.nine_hour_no === null);
-        console.log('🔍 Bill nine_hour_no === "":', session.bill_data.nine_hour_no === "");
         comparisons.push({
           documentType: 'Bill',
           data: session.bill_data,
@@ -386,8 +354,6 @@ export function WeightBridgeComparisonModal({
 
       // Add 9-Hour document if available
       if (session.nine_hour_data) {
-        console.log('🔍 9-Hour data:', session.nine_hour_data);
-        console.log('🔍 9-Hour 9R number:', session.nine_hour_data.nine_hour_no);
         comparisons.push({
           documentType: '9-Hour Document',
           data: session.nine_hour_data,
@@ -397,8 +363,6 @@ export function WeightBridgeComparisonModal({
 
       // Add Gate Pass document if available
       if (session.gate_pass_data) {
-        console.log('🔍 Gate Pass data:', session.gate_pass_data);
-        console.log('🔍 Gate Pass gate pass number:', session.gate_pass_data.gate_pass_no);
         comparisons.push({
           documentType: 'Gate Pass',
           data: session.gate_pass_data,
@@ -413,20 +377,15 @@ export function WeightBridgeComparisonModal({
           'bag_count', 'rate'
         ];
 
-        // Special handling for quantity/weight comparison
+                // Special handling for quantity/weight comparison
         const quantityValues = comparisons.map(doc => {
           // Bill uses 'quantity', others use 'weight'
           const value = doc.data.quantity || doc.data.weight;
-          console.log(`🔍 ${doc.documentType} quantity/weight:`, value);
           return value;
         }).filter(val => val !== undefined && val !== null && val !== '');
         
-        console.log('🔍 All quantity/weight values:', quantityValues);
-        
         if (quantityValues.length > 1) {
-          console.log(`🔍 Comparing quantity/weight with similarity check:`, quantityValues);
-          
-                      if (!areAllStringsSimilar(quantityValues, 0.8, 'quantity/weight')) {
+          if (!areAllStringsSimilar(quantityValues, 0.8, 'quantity/weight')) {
             mismatches.push({
               field: 'quantity/weight',
               documents: comparisons.map(doc => doc.documentType.toUpperCase()),
@@ -437,8 +396,7 @@ export function WeightBridgeComparisonModal({
             });
             errors.push('Quantity/weight mismatch detected across documents');
           } else {
-            console.log(`🔍 Quantity/weight values are similar enough to be considered a match`);
-                          const representativeValue = getRepresentativeString(quantityValues, 'quantity/weight');
+            const representativeValue = getRepresentativeString(quantityValues, 'quantity/weight');
             const allExact = quantityValues.every(val => val === representativeValue);
             if (!allExact) {
               warnings.push(`Quantity/weight values are similar but not identical: ${quantityValues.join(' vs ')}`);
@@ -450,16 +408,11 @@ export function WeightBridgeComparisonModal({
         const totalAmountValues = comparisons.map(doc => {
           // Bill uses 'value_of_supply', others use 'total_amount'
           const value = doc.data.value_of_supply || doc.data.total_amount;
-          console.log(`🔍 ${doc.documentType} total amount:`, value);
           return value;
         }).filter(val => val !== undefined && val !== null && val !== '');
         
-        console.log('🔍 All total amount values:', totalAmountValues);
-        
         if (totalAmountValues.length > 1) {
-          console.log(`🔍 Comparing total amount with similarity check:`, totalAmountValues);
-          
-                      if (!areAllStringsSimilar(totalAmountValues, 0.8, 'total_amount')) {
+          if (!areAllStringsSimilar(totalAmountValues, 0.8, 'total_amount')) {
             mismatches.push({
               field: 'total_amount',
               documents: comparisons.map(doc => doc.documentType.toUpperCase()),
@@ -470,8 +423,7 @@ export function WeightBridgeComparisonModal({
             });
             errors.push('Total amount mismatch detected across documents');
           } else {
-            console.log(`🔍 Total amount values are similar enough to be considered a match`);
-                          const representativeValue = getRepresentativeString(totalAmountValues, 'total_amount');
+            const representativeValue = getRepresentativeString(totalAmountValues, 'total_amount');
             const allExact = totalAmountValues.every(val => val === representativeValue);
             if (!allExact) {
               warnings.push(`Total amount values are similar but not identical: ${totalAmountValues.join(' vs ')}`);
@@ -480,38 +432,14 @@ export function WeightBridgeComparisonModal({
         }
 
         // Special handling for 9R number comparison (Bill vs 9-Hour)
-        console.log('🔍 Starting 9R number comparison...');
         const nineHourNumbers = comparisons.map(doc => {
           // Both Bill and 9-Hour use 'nine_hour_no'
           const value = doc.data.nine_hour_no;
-          console.log(`🔍 ${doc.documentType} 9R number:`, value);
-          console.log(`🔍 ${doc.documentType} full data:`, doc.data);
-          console.log(`🔍 ${doc.documentType} 9R number type:`, typeof value);
-          console.log(`🔍 ${doc.documentType} 9R number === undefined:`, value === undefined);
-          console.log(`🔍 ${doc.documentType} 9R number === null:`, value === null);
-          console.log(`🔍 ${doc.documentType} 9R number === "":`, value === "");
           return value;
-        }).filter(val => {
-          console.log(`🔍 Filtering 9R value:`, val, `type:`, typeof val);
-          const shouldKeep = val !== undefined && val !== null && val !== '';
-          console.log(`🔍 Should keep 9R value:`, shouldKeep);
-          return shouldKeep;
-        });
-        
-        console.log('🔍 All 9R number values:', nineHourNumbers);
-        console.log('🔍 Number of 9R values found:', nineHourNumbers.length);
-        
-        // Always add 9R numbers to the comparison data for display
-        comparisons.forEach(doc => {
-          if (doc.data.nine_hour_no) {
-            console.log(`🔍 Adding 9R number for ${doc.documentType}:`, doc.data.nine_hour_no);
-          }
-        });
+        }).filter(val => val !== undefined && val !== null && val !== '');
         
         if (nineHourNumbers.length > 1) {
-          console.log(`🔍 Comparing 9R numbers with similarity check:`, nineHourNumbers);
-          
-                      if (!areAllStringsSimilar(nineHourNumbers, 0.8, 'nine_hour_no')) {
+          if (!areAllStringsSimilar(nineHourNumbers, 0.8, 'nine_hour_no')) {
             mismatches.push({
               field: '9r_number',
               documents: comparisons.map(doc => doc.documentType.toUpperCase()),
@@ -522,8 +450,7 @@ export function WeightBridgeComparisonModal({
             });
             errors.push('9R number mismatch detected between Bill and 9-Hour documents');
           } else {
-            console.log(`🔍 9R numbers are similar enough to be considered a match`);
-                          const representativeValue = getRepresentativeString(nineHourNumbers, 'nine_hour_no');
+            const representativeValue = getRepresentativeString(nineHourNumbers, 'nine_hour_no');
             const allExact = nineHourNumbers.every(val => val === representativeValue);
             if (!allExact) {
               warnings.push(`9R numbers are similar but not identical: ${nineHourNumbers.join(' vs ')}`);
@@ -532,29 +459,14 @@ export function WeightBridgeComparisonModal({
         }
 
         // Special handling for gate pass number comparison (Bill vs Gate Pass)
-        console.log('🔍 Starting gate pass number comparison...');
         const gatePassNumbers = comparisons.map(doc => {
           // Bill uses 'gate_pass_no', Gate Pass uses 'gate_pass_no'
           const value = doc.data.gate_pass_no;
-          console.log(`🔍 ${doc.documentType} gate pass number:`, value);
-          console.log(`🔍 ${doc.documentType} full data:`, doc.data);
           return value;
         }).filter(val => val !== undefined && val !== null && val !== '');
         
-        console.log('🔍 All gate pass number values:', gatePassNumbers);
-        console.log('🔍 Number of gate pass values found:', gatePassNumbers.length);
-        
-        // Always add gate pass numbers to the comparison data for display
-        comparisons.forEach(doc => {
-          if (doc.data.gate_pass_no) {
-            console.log(`🔍 Adding gate pass number for ${doc.documentType}:`, doc.data.gate_pass_no);
-          }
-        });
-        
         if (gatePassNumbers.length > 1) {
-          console.log(`🔍 Comparing gate pass numbers with similarity check:`, gatePassNumbers);
-          
-                      if (!areAllStringsSimilar(gatePassNumbers, 0.8, 'gate_pass_no')) {
+          if (!areAllStringsSimilar(gatePassNumbers, 0.8, 'gate_pass_no')) {
             mismatches.push({
               field: 'gate_pass_number',
               documents: comparisons.map(doc => doc.documentType.toUpperCase()),
@@ -565,8 +477,7 @@ export function WeightBridgeComparisonModal({
             });
             errors.push('Gate pass number mismatch detected between Bill and Gate Pass documents');
           } else {
-            console.log(`🔍 Gate pass numbers are similar enough to be considered a match`);
-                          const representativeValue = getRepresentativeString(gatePassNumbers, 'gate_pass_no');
+            const representativeValue = getRepresentativeString(gatePassNumbers, 'gate_pass_no');
             const allExact = gatePassNumbers.every(val => val === representativeValue);
             if (!allExact) {
               warnings.push(`Gate pass numbers are similar but not identical: ${gatePassNumbers.join(' vs ')}`);
@@ -659,11 +570,7 @@ export function WeightBridgeComparisonModal({
         ...prev,
         ...commonData
       }));
-      console.log('🔍 Comparison completed successfully');
-      console.log('🔍 Comparisons:', comparisons);
-      console.log('🔍 Mismatches:', mismatches);
-      console.log('🔍 Errors:', errors);
-      console.log('🔍 Warnings:', warnings);
+
       
       setValidationErrors(errors);
       setWarnings(warnings);
@@ -899,20 +806,12 @@ export function WeightBridgeComparisonModal({
                                         value = doc.data.value_of_supply || doc.data.total_amount || '-';
                                       } else if (key === 'po_no') {
                                         value = doc.data.po_no || '-';
-                                        console.log(`🔍 Table: ${doc.documentType} PO number value:`, value);
-                                        console.log(`🔍 Table: ${doc.documentType} full data for PO:`, doc.data);
                                       } else if (key === 'bill_no') {
                                         value = doc.data.bill_no || '-';
-                                        console.log(`🔍 Table: ${doc.documentType} Bill number value:`, value);
-                                        console.log(`🔍 Table: ${doc.documentType} full data for Bill:`, doc.data);
                                       } else if (key === '9r_number') {
                                         value = doc.data.nine_hour_no || '-';
-                                        console.log(`🔍 Table: ${doc.documentType} 9R number value:`, value);
-                                        console.log(`🔍 Table: ${doc.documentType} full data for 9R:`, doc.data);
-                                        console.log(`🔍 Table: ${doc.documentType} nine_hour_no field:`, doc.data.nine_hour_no);
                                       } else if (key === 'gate_pass_number') {
                                         value = doc.data.gate_pass_no || '-';
-                                        console.log(`🔍 Table: ${doc.documentType} gate pass number value:`, value);
                                       } else {
                                         value = doc.data[key] || '-';
                                       }

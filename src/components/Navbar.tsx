@@ -54,10 +54,7 @@ export default function Navbar() {
     };
   }, [isMobileMenuOpen]);
 
-  console.log('🔍 Navbar - User state:', { user, isAuthenticated, role: user?.role });
-  console.log('🔍 Navbar - Is Admin?', user?.role === 'ADMIN');
-  console.log('🔍 Navbar - Can see User Management?', user?.role === 'ADMIN');
-  console.log('🔍 Navbar - Can see Supplier Management?', ['ADMIN', 'SUPERVISOR'].includes(user?.role || ''));
+
 
   const handleLogout = () => {
     dispatch(logout());

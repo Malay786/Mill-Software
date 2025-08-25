@@ -109,7 +109,7 @@ const BrokerManagement: React.FC = () => {
       setEditingBroker(null);
       setEditFormData({ name: '', cd1_percentage: 0, dalali_factor: 6.00 });
     } catch (error) {
-      console.error('Failed to update broker:', error);
+
       toast.error('Failed to update broker');
     }
   };
@@ -123,7 +123,7 @@ const BrokerManagement: React.FC = () => {
       toast.success('Broker deleted successfully');
       setDeletingBroker(null);
     } catch (error) {
-      console.error('Failed to delete broker:', error);
+
       toast.error('Failed to delete broker');
     }
   };
