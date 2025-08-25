@@ -33,6 +33,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { areStringsSimilar, areAllStringsSimilar, getRepresentativeString } from "@/lib/stringUtils";
 
 interface WeightBridgeComparisonModalProps {
   open: boolean;
@@ -76,7 +77,7 @@ interface FieldMismatch {
 interface DocumentComparison {
   documentType: string;
   data: Record<string, any>;
-  status: 'valid' | 'warning' | 'error';
+  status: 'match' | 'warning' | 'error';
 }
 
 export function WeightBridgeComparisonModal({ 
@@ -126,6 +127,36 @@ export function WeightBridgeComparisonModal({
       updateFormDataFromSelections();
     }
   }, [selectedData, documentComparisons]);
+
+  // Auto-select supplier based on scanned documents
+  useEffect(() => {
+    if (documentComparisons.length > 0 && suppliersData?.data?.length > 0) {
+      const supplierNames = documentComparisons
+        .map(doc => doc.data.supplier_name)
+        .filter(name => name && name.trim() !== '');
+      
+      if (supplierNames.length > 0) {
+        // Find the best matching supplier from the dropdown
+        const representativeName = getRepresentativeString(supplierNames, 'supplier_name');
+        console.log('🔍 Representative supplier name from documents:', representativeName);
+        
+        const bestMatch = suppliersData.data.find(supplier => 
+          areStringsSimilar(supplier.name, representativeName, 0.8, 'supplier_name')
+        );
+        
+        if (bestMatch) {
+          console.log('🔍 Found matching supplier:', bestMatch.name);
+          setComparisonData(prev => ({
+            ...prev,
+            supplierId: bestMatch.supplier_id,
+            supplierName: bestMatch.name
+          }));
+        } else {
+          console.log('🔍 No matching supplier found for:', representativeName);
+        }
+      }
+    }
+  }, [documentComparisons, suppliersData]);
 
   // Populate PO and Bill numbers from Bill document when available
   useEffect(() => {
@@ -189,16 +220,45 @@ export function WeightBridgeComparisonModal({
                         field === '9r_number' ? '9r_number' :
                         field === 'gate_pass_number' ? 'gate_pass_number' : field;
     
-    if (hasFieldMismatch(fieldToCheck)) return 'mismatch';
-    if (warnings.some(w => w.toLowerCase().includes(fieldToCheck.toLowerCase()))) return 'warning';
+    // Use string similarity for all text fields
+    const fieldValues = documentComparisons
+      .map(doc => {
+        if (field === 'quantity/weight') {
+          return doc.data.quantity || doc.data.weight;
+        } else if (field === 'total_amount') {
+          return doc.data.value_of_supply || doc.data.total_amount;
+        } else if (field === 'po_no') {
+          return doc.data.po_no;
+        } else if (field === 'bill_no') {
+          return doc.data.bill_no;
+        } else if (field === '9r_number') {
+          return doc.data.nine_hour_no;
+        } else if (field === 'gate_pass_number') {
+          return doc.data.gate_pass_no;
+        } else {
+          return doc.data[field];
+        }
+      })
+      .filter(val => val !== undefined && val !== null && val !== '');
+    
+    if (fieldValues.length > 1) {
+      if (areAllStringsSimilar(fieldValues, 0.8, field)) {
+        // Check if they're similar but not exact
+        const representativeValue = getRepresentativeString(fieldValues, field);
+        const allExact = fieldValues.every(val => val === representativeValue);
+        return allExact ? 'match' : 'warning';
+      } else {
+        return 'mismatch';
+      }
+    }
     return 'match';
   };
 
-  const getStatusIcon = (status: 'match' | 'mismatch' | 'warning') => {
+  const getStatusIcon = (status: 'match' | 'warning' | 'error') => {
     switch (status) {
       case 'match':
         return <CheckCircle className="h-4 w-4 text-green-500" />;
-      case 'mismatch':
+      case 'error':
         return <X className="h-4 w-4 text-red-500" />;
       case 'warning':
         return <AlertCircle className="h-4 w-4 text-yellow-500" />;
@@ -262,10 +322,18 @@ export function WeightBridgeComparisonModal({
   const handleCompareDocuments = () => {
     setIsComparing(true);
     
+    let comparisons: DocumentComparison[] = [];
+    let mismatches: FieldMismatch[] = [];
+    let errors: string[] = [];
+    let warnings: string[] = [];
+    
     try {
+      console.log('🔍 Starting document comparison...');
+      
       // Get session data from localStorage
       const sessionData = localStorage.getItem('sessionData');
       if (!sessionData) {
+        console.log('🔍 No session data found in localStorage');
         show({
           title: "No Session Data",
           description: "No session data found. Please scan documents first.",
@@ -278,15 +346,23 @@ export function WeightBridgeComparisonModal({
       console.log('🔍 Session data from localStorage:', session);
       console.log('🔍 Raw sessionData string:', sessionData);
       console.log('🔍 Session keys:', Object.keys(session));
+      
+      // Validate session structure
+      if (!session || typeof session !== 'object') {
+        throw new Error('Invalid session data structure');
+      }
+      
       if (session.bill_data) {
         console.log('🔍 Bill data keys:', Object.keys(session.bill_data));
       }
+      if (session.nine_hour_data) {
+        console.log('🔍 9-Hour data keys:', Object.keys(session.nine_hour_data));
+      }
+      if (session.gate_pass_data) {
+        console.log('🔍 Gate Pass data keys:', Object.keys(session.gate_pass_data));
+      }
       
       // Create document comparisons for display
-      const comparisons: DocumentComparison[] = [];
-      const mismatches: FieldMismatch[] = [];
-      const errors: string[] = [];
-      const warnings: string[] = [];
 
       // Add Bill document if available
       if (session.bill_data) {
@@ -304,7 +380,7 @@ export function WeightBridgeComparisonModal({
         comparisons.push({
           documentType: 'Bill',
           data: session.bill_data,
-          status: 'valid'
+          status: 'match'
         });
       }
 
@@ -315,7 +391,7 @@ export function WeightBridgeComparisonModal({
         comparisons.push({
           documentType: '9-Hour Document',
           data: session.nine_hour_data,
-          status: 'valid'
+          status: 'match'
         });
       }
 
@@ -326,7 +402,7 @@ export function WeightBridgeComparisonModal({
         comparisons.push({
           documentType: 'Gate Pass',
           data: session.gate_pass_data,
-          status: 'valid'
+          status: 'match'
         });
       }
 
@@ -348,9 +424,9 @@ export function WeightBridgeComparisonModal({
         console.log('🔍 All quantity/weight values:', quantityValues);
         
         if (quantityValues.length > 1) {
-          const uniqueQuantityValues = [...new Set(quantityValues)];
-          console.log('🔍 Unique quantity/weight values:', uniqueQuantityValues);
-          if (uniqueQuantityValues.length > 1) {
+          console.log(`🔍 Comparing quantity/weight with similarity check:`, quantityValues);
+          
+                      if (!areAllStringsSimilar(quantityValues, 0.8, 'quantity/weight')) {
             mismatches.push({
               field: 'quantity/weight',
               documents: comparisons.map(doc => doc.documentType.toUpperCase()),
@@ -360,6 +436,13 @@ export function WeightBridgeComparisonModal({
               }, {} as Record<string, any>)
             });
             errors.push('Quantity/weight mismatch detected across documents');
+          } else {
+            console.log(`🔍 Quantity/weight values are similar enough to be considered a match`);
+                          const representativeValue = getRepresentativeString(quantityValues, 'quantity/weight');
+            const allExact = quantityValues.every(val => val === representativeValue);
+            if (!allExact) {
+              warnings.push(`Quantity/weight values are similar but not identical: ${quantityValues.join(' vs ')}`);
+            }
           }
         }
 
@@ -374,9 +457,9 @@ export function WeightBridgeComparisonModal({
         console.log('🔍 All total amount values:', totalAmountValues);
         
         if (totalAmountValues.length > 1) {
-          const uniqueTotalAmountValues = [...new Set(totalAmountValues)];
-          console.log('🔍 Unique total amount values:', uniqueTotalAmountValues);
-          if (uniqueTotalAmountValues.length > 1) {
+          console.log(`🔍 Comparing total amount with similarity check:`, totalAmountValues);
+          
+                      if (!areAllStringsSimilar(totalAmountValues, 0.8, 'total_amount')) {
             mismatches.push({
               field: 'total_amount',
               documents: comparisons.map(doc => doc.documentType.toUpperCase()),
@@ -386,6 +469,13 @@ export function WeightBridgeComparisonModal({
               }, {} as Record<string, any>)
             });
             errors.push('Total amount mismatch detected across documents');
+          } else {
+            console.log(`🔍 Total amount values are similar enough to be considered a match`);
+                          const representativeValue = getRepresentativeString(totalAmountValues, 'total_amount');
+            const allExact = totalAmountValues.every(val => val === representativeValue);
+            if (!allExact) {
+              warnings.push(`Total amount values are similar but not identical: ${totalAmountValues.join(' vs ')}`);
+            }
           }
         }
 
@@ -419,9 +509,9 @@ export function WeightBridgeComparisonModal({
         });
         
         if (nineHourNumbers.length > 1) {
-          const uniqueNineHourNumbers = [...new Set(nineHourNumbers)];
-          console.log('🔍 Unique 9R number values:', uniqueNineHourNumbers);
-          if (uniqueNineHourNumbers.length > 1) {
+          console.log(`🔍 Comparing 9R numbers with similarity check:`, nineHourNumbers);
+          
+                      if (!areAllStringsSimilar(nineHourNumbers, 0.8, 'nine_hour_no')) {
             mismatches.push({
               field: '9r_number',
               documents: comparisons.map(doc => doc.documentType.toUpperCase()),
@@ -431,6 +521,13 @@ export function WeightBridgeComparisonModal({
               }, {} as Record<string, any>)
             });
             errors.push('9R number mismatch detected between Bill and 9-Hour documents');
+          } else {
+            console.log(`🔍 9R numbers are similar enough to be considered a match`);
+                          const representativeValue = getRepresentativeString(nineHourNumbers, 'nine_hour_no');
+            const allExact = nineHourNumbers.every(val => val === representativeValue);
+            if (!allExact) {
+              warnings.push(`9R numbers are similar but not identical: ${nineHourNumbers.join(' vs ')}`);
+            }
           }
         }
 
@@ -455,9 +552,9 @@ export function WeightBridgeComparisonModal({
         });
         
         if (gatePassNumbers.length > 1) {
-          const uniqueGatePassNumbers = [...new Set(gatePassNumbers)];
-          console.log('🔍 Unique gate pass number values:', uniqueGatePassNumbers);
-          if (uniqueGatePassNumbers.length > 1) {
+          console.log(`🔍 Comparing gate pass numbers with similarity check:`, gatePassNumbers);
+          
+                      if (!areAllStringsSimilar(gatePassNumbers, 0.8, 'gate_pass_no')) {
             mismatches.push({
               field: 'gate_pass_number',
               documents: comparisons.map(doc => doc.documentType.toUpperCase()),
@@ -467,6 +564,13 @@ export function WeightBridgeComparisonModal({
               }, {} as Record<string, any>)
             });
             errors.push('Gate pass number mismatch detected between Bill and Gate Pass documents');
+          } else {
+            console.log(`🔍 Gate pass numbers are similar enough to be considered a match`);
+                          const representativeValue = getRepresentativeString(gatePassNumbers, 'gate_pass_no');
+            const allExact = gatePassNumbers.every(val => val === representativeValue);
+            if (!allExact) {
+              warnings.push(`Gate pass numbers are similar but not identical: ${gatePassNumbers.join(' vs ')}`);
+            }
           }
         }
 
@@ -478,8 +582,10 @@ export function WeightBridgeComparisonModal({
           console.log(`🔍 Field ${field} values:`, values);
           
           if (values.length > 1) {
-            const uniqueValues = [...new Set(values)];
-            if (uniqueValues.length > 1) {
+            // Use string similarity for all text fields
+            console.log(`🔍 Comparing ${field} with similarity check:`, values);
+            
+            if (!areAllStringsSimilar(values, 0.8, field)) {
               // Mismatch detected
               mismatches.push({
                 field: field,
@@ -498,6 +604,14 @@ export function WeightBridgeComparisonModal({
                   doc.status = 'error';
                 }
               });
+            } else {
+              console.log(`🔍 ${field} values are similar enough to be considered a match`);
+              // Add a warning if they're similar but not exact
+              const representativeValue = getRepresentativeString(values, field);
+              const allExact = values.every(val => val === representativeValue);
+              if (!allExact) {
+                warnings.push(`${field.replace('_', ' ')} values are similar but not identical: ${values.join(' vs ')}`);
+              }
             }
           }
         });
@@ -511,7 +625,7 @@ export function WeightBridgeComparisonModal({
           
           if (missingFields.length > 0) {
             warnings.push(`${doc.documentType}: Missing required fields: ${missingFields.join(', ')}`);
-            if (doc.status === 'valid') {
+            if (doc.status === 'match') {
               doc.status = 'warning';
             }
           }
@@ -545,6 +659,12 @@ export function WeightBridgeComparisonModal({
         ...prev,
         ...commonData
       }));
+      console.log('🔍 Comparison completed successfully');
+      console.log('🔍 Comparisons:', comparisons);
+      console.log('🔍 Mismatches:', mismatches);
+      console.log('🔍 Errors:', errors);
+      console.log('🔍 Warnings:', warnings);
+      
       setValidationErrors(errors);
       setWarnings(warnings);
       setFieldMismatches(mismatches);
@@ -559,9 +679,10 @@ export function WeightBridgeComparisonModal({
 
     } catch (error: any) {
       console.error("🔍 Frontend comparison error:", error);
+      console.error("🔍 Error details:", error.message, error.stack);
       show({
         title: "Comparison Error",
-        description: "Failed to compare documents",
+        description: error.message || "Failed to compare documents",
         variant: 'destructive',
       });
     } finally {
@@ -909,11 +1030,27 @@ export function WeightBridgeComparisonModal({
                               Loading suppliers...
                             </SelectItem>
                           ) : suppliersData?.data?.length > 0 ? (
-                            suppliersData.data.map((supplier) => (
-                              <SelectItem key={supplier.supplier_id} value={supplier.supplier_id}>
-                                {supplier.name}
-                              </SelectItem>
-                            ))
+                            suppliersData.data.map((supplier) => {
+                              // Check if this supplier was auto-selected based on similarity
+                              const supplierNames = documentComparisons
+                                .map(doc => doc.data.supplier_name)
+                                .filter(name => name && name.trim() !== '');
+                              const representativeName = supplierNames.length > 0 ? getRepresentativeString(supplierNames, 'supplier_name') : '';
+                              const isAutoSelected = areStringsSimilar(supplier.name, representativeName, 0.8, 'supplier_name');
+                              
+                              return (
+                                <SelectItem key={supplier.supplier_id} value={supplier.supplier_id}>
+                                  <div className="flex items-center gap-2">
+                                    <span>{supplier.name}</span>
+                                    {isAutoSelected && (
+                                      <Badge variant="secondary" className="text-xs">
+                                        Auto-matched
+                                      </Badge>
+                                    )}
+                                  </div>
+                                </SelectItem>
+                              );
+                            })
                           ) : (
                             <SelectItem value="no-suppliers" disabled>
                               No suppliers available
@@ -924,6 +1061,11 @@ export function WeightBridgeComparisonModal({
                       {hasFieldMismatch('supplier_name') && (
                         <p className="text-destructive text-xs mt-1">
                           Mismatch detected in supplier name across documents
+                        </p>
+                      )}
+                      {comparisonData.supplierId && !hasFieldMismatch('supplier_name') && (
+                        <p className="text-green-600 text-xs mt-1">
+                          ✓ Supplier auto-selected based on scanned documents
                         </p>
                       )}
                     </div>
