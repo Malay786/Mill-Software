@@ -89,18 +89,14 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
 
   // Handle PO validation button click
   const handlePOValidation = async () => {
-    console.log("🔍 PO Validation clicked with PO number:", billData.poNo);
+
     if (billData.poNo && billData.poNo.length >= 3) {
       // Reset validation state before making the API call
       setIsPOValidated(false);
-      console.log("🔍 Calling API for PO:", billData.poNo);
-      
       try {
         const result = await validatePOAndGetSupplier(billData.poNo).unwrap();
-        console.log("🔍 API result:", result);
         
         if (result.success && result.data) {
-          console.log("🔍 Supplier found:", result.data);
           setLocalSupplierData(result);
           setBillData(prev => ({
             ...prev,
@@ -110,7 +106,6 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
           }));
           setIsPOValidated(true);
         } else {
-          console.log("🔍 Supplier not found for PO");
           setLocalSupplierData(result);
           setIsPOValidated(false);
         }
@@ -180,27 +175,14 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
         };
 
         const result = await scanBill(uploadRequest).unwrap();
-        console.log("ScanBillModal result", result);
-        console.log("Result success:", result.success);
-        console.log("Result data:", result.data);
-        console.log("Result data type:", typeof result.data);
+        
         
         if (result.success && result.data) {
           // Extract data from OCR result and update form
           const extractedData = result.data.extracted_data;
           const sessionId = result.data.session_id;
           
-          console.log("result: ", result);
-          console.log("Extracted data:", extractedData);
-          console.log("Session ID:", sessionId);
-          console.log("Extracted data type:", typeof extractedData);
-          console.log("Supplier name: ", extractedData?.supplier_name);
-          console.log("vehicle number: ", extractedData?.vehicle_number);
-          console.log("state: ", extractedData?.state);
-          console.log("is_up_vehicle: ", extractedData?.is_up_vehicle);
-          console.log("nine_hour_no: ", extractedData?.nine_hour_no);
-          console.log("gate_pass_no: ", extractedData?.gate_pass_no);
-          console.log("anugya_patra_no: ", extractedData?.anugya_patra_no);
+          
           
           // Store session ID for validation
           if (sessionId) {
@@ -222,8 +204,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
             autoSelectedState = "xUP";
           }
           
-          console.log("Auto-selected state: ", autoSelectedState);
-          console.log("Vehicle number: ", vehicleNumber);
+          
           
           setBillData(prev => ({
             ...prev,
@@ -314,11 +295,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
         }
       };
 
-      console.log("🔍 Sending validation request:", validationRequest);
-
       const validationResult = await validateBill(validationRequest).unwrap();
-      
-      console.log("🔍 Validation result:", validationResult);
       
       if (validationResult.success) {
         // Save session data to localStorage for frontend comparison
@@ -348,9 +325,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
         };
         
         localStorage.setItem('sessionData', JSON.stringify(sessionData));
-        console.log("🔍 Session data saved to localStorage:", sessionData);
-        console.log("🔍 Bill nine_hour_no in session:", sessionData.bill_data.nine_hour_no);
-        console.log("🔍 Bill gate_pass_no in session:", sessionData.bill_data.gate_pass_no);
+
         
         show({
           title: "Validation Successful",

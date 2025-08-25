@@ -489,12 +489,8 @@ export function WeightBridgeComparisonModal({
         fieldsToCompare.forEach(field => {
           const values = comparisons.map(doc => doc.data[field]).filter(val => val !== undefined && val !== null && val !== '');
           
-          // Always log the field values for debugging
-          console.log(`🔍 Field ${field} values:`, values);
-          
           if (values.length > 1) {
             // Use string similarity for all text fields
-            console.log(`🔍 Comparing ${field} with similarity check:`, values);
             
             if (!areAllStringsSimilar(values, 0.8, field)) {
               // Mismatch detected
@@ -516,7 +512,6 @@ export function WeightBridgeComparisonModal({
                 }
               });
             } else {
-              console.log(`🔍 ${field} values are similar enough to be considered a match`);
               // Add a warning if they're similar but not exact
               const representativeValue = getRepresentativeString(values, field);
               const allExact = values.every(val => val === representativeValue);
@@ -557,13 +552,7 @@ export function WeightBridgeComparisonModal({
         billNo: comparisons.find(doc => doc.data.bill_no)?.data.bill_no || ''
       };
       
-      console.log('🔍 Common data extracted:', commonData);
 
-      // Debug: Show all available fields for each document
-      comparisons.forEach(doc => {
-        console.log(`🔍 ${doc.documentType} all fields:`, Object.keys(doc.data));
-        console.log(`🔍 ${doc.documentType} all values:`, doc.data);
-      });
 
       setDocumentComparisons(comparisons);
       setComparisonData(prev => ({
