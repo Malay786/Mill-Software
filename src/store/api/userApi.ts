@@ -75,9 +75,9 @@ export const buildUserEndpoints = (builder: EndpointBuilder<any, any, any>) => (
     query: ({ page = 1 }) => `/users/?page=${page}`,
     async onQueryStarted(_: PaginationParams, { dispatch, queryFulfilled }: { dispatch: any; queryFulfilled: any }) {
       try {
-        console.log('👥 User API - Fetching users...');
+    
         const { data } = await queryFulfilled;
-        console.log('👥 User API - Get users response:', data);
+        
       } catch (error) {
         console.error('👥 User API - Get users error:', error);
       }

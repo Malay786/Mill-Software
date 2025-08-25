@@ -41,9 +41,7 @@ export default function SupplierManagement() {
   // Check if current user can manage suppliers (ADMIN or SUPERVISOR)
   const canManageSuppliers = ['ADMIN', 'SUPERVISOR'].includes(currentUser?.role || '');
   
-  console.log('🏭 SupplierManagement - Current user:', currentUser);
-  console.log('🏭 SupplierManagement - Current user role:', currentUser?.role);
-  console.log('🏭 SupplierManagement - Can manage suppliers?', canManageSuppliers);
+
 
   // Temporarily allow all users to access Supplier Management
   // TODO: Re-enable role-based access when needed
@@ -93,22 +91,7 @@ export default function SupplierManagement() {
   const [updateSupplier, { isLoading: isUpdating }] = useUpdateSupplierMutation();
   const [deleteSupplier, { isLoading: isDeleting }] = useDeleteSupplierMutation();
 
-  console.log('🏭 SupplierManagement - RTK Query Hook Results:');
-  console.log('🏭 SupplierManagement - suppliersData:', suppliersData);
-  console.log('🏭 SupplierManagement - suppliersData type:', typeof suppliersData);
-  console.log('🏭 SupplierManagement - suppliersData keys:', suppliersData ? Object.keys(suppliersData) : 'null');
-  console.log('🏭 SupplierManagement - isLoading:', isLoading);
-  console.log('🏭 SupplierManagement - error:', error);
-  console.log('🏭 SupplierManagement - error details:', error ? JSON.stringify(error, null, 2) : 'No error');
 
-  if (suppliersData) {
-    console.log('🏭 SupplierManagement - Raw suppliersData:', suppliersData);
-    console.log('🏭 SupplierManagement - suppliersData.data:', suppliersData.data);
-    console.log('🏭 SupplierManagement - suppliersData.data type:', typeof suppliersData.data);
-    console.log('🏭 SupplierManagement - suppliersData.data keys:', suppliersData.data ? Object.keys(suppliersData.data) : 'null');
-  } else {
-    console.log('🏭 SupplierManagement - No suppliersData available');
-  }
 
   const suppliers = suppliersData?.data?.results || [];
   const totalCount = suppliersData?.data?.count || 0;

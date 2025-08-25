@@ -36,14 +36,14 @@ export const buildWeightBridgeEndpoints = (builder: EndpointBuilder<any, any, an
       });
       
       const url = `/weight-bridge/entries/?${params.toString()}`;
-      console.log('🏗️ Weight Bridge API - getWeightBridgeEntries query URL:', url);
+  
       return url;
     },
     async onQueryStarted(_: WeightBridgeEntryFilters, { queryFulfilled }: { queryFulfilled: any }) {
       try {
-        console.log('🏗️ Weight Bridge API - Fetching weight bridge entries...');
+    
         const { data } = await queryFulfilled;
-        console.log('🏗️ Weight Bridge API - Get weight bridge entries response:', data);
+        
       } catch (error) {
         console.error('🏗️ Weight Bridge API - Get weight bridge entries error:', error);
       }
@@ -262,14 +262,14 @@ export const buildWeightBridgeEndpoints = (builder: EndpointBuilder<any, any, an
       });
       
       const url = `/weight-bridge/entries/all_with_deductions_and_po/?${params.toString()}`;
-      console.log('🏗️ Weight Bridge API - getAllWeightBridgeEntriesWithDeductions query URL:', url);
+  
       return url;
     },
     async onQueryStarted(_: WeightBridgeComprehensiveFilters, { queryFulfilled }: { queryFulfilled: any }) {
       try {
-        console.log('🏗️ Weight Bridge API - Fetching comprehensive weight bridge data...');
+    
         const { data } = await queryFulfilled;
-        console.log('🏗️ Weight Bridge API - Get comprehensive weight bridge response:', data);
+        
       } catch (error) {
         console.error('🏗️ Weight Bridge API - Get comprehensive weight bridge error:', error);
       }

@@ -116,7 +116,7 @@ export const buildOrderItemEndpoints = (builder: EndpointBuilder<any, any, any>)
       });
       
       const url = `/order-items/grouped-by-po/?${params.toString()}`;
-      console.log('🔧 Order API - getOrderItemsGroupedByPO query URL:', url);
+  
       return url;
     },
     providesTags: ['OrderItem'],

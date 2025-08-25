@@ -161,7 +161,7 @@ export default function ProductManagement() {
       console.log('🔒 Closing modal and resetting form...');
       setIsCreateModalOpen(false);
       resetForm();
-      console.log('✅ handleCreateProduct - Function completed successfully');
+  
     } catch (error: unknown) {
 
       

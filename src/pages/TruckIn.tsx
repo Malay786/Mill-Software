@@ -116,12 +116,7 @@ export default function TruckIn() {
   // Check permissions
   const canProcessOCR = ['ADMIN', 'WEIGHT_OPERATOR', 'DATA_ENTRY'].includes(currentUser?.role || '');
   
-  // Debug logging
-  console.log('🔍 TruckIn - Current user:', currentUser);
-  console.log('🔍 TruckIn - User role:', currentUser?.role);
-  console.log('🔍 TruckIn - Can process OCR:', canProcessOCR);
-  console.log('🔍 TruckIn - Weight bridge entries:', weightBridgeEntries);
-  console.log('🔍 TruckIn - Today summary:', todaySummary);
+
 
   const handleTruckProcessed = () => {
     show({

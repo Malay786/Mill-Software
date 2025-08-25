@@ -16,9 +16,9 @@ export const buildBrokerEndpoints = (builder: EndpointBuilder<any, any, any>) =>
     query: ({ page = 1 }) => `/users/brokers/?page=${page}`,
     async onQueryStarted(_: PaginationParams, { dispatch, queryFulfilled }: { dispatch: any; queryFulfilled: any }) {
       try {
-        console.log('🏪 Broker API - Fetching brokers...');
+    
         const { data } = await queryFulfilled;
-        console.log('🏪 Broker API - Get brokers response:', data);
+        
       } catch (error) {
         console.error('🏪 Broker API - Get brokers error:', error);
       }
