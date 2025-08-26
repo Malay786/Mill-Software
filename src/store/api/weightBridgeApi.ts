@@ -91,6 +91,24 @@ export const buildWeightBridgeEndpoints = (builder: EndpointBuilder<any, any, an
     invalidatesTags: ['WeightBridgeEntry'],
   }),
 
+  // Generate PDF for weight bridge entry
+  generateEntryPDF: builder.mutation<{ success: boolean; data: any }, { entryId: string; sessionId: string }>({
+    query: ({ entryId, sessionId }) => ({
+      url: `/weight-bridge/entries/${entryId}/generate_pdf/`,
+      method: 'POST',
+      body: { session_id: sessionId },
+    }),
+    invalidatesTags: ['WeightBridgeEntry'],
+  }),
+
+  // Download PDF for weight bridge entry
+  downloadEntryPDF: builder.query<Blob, string>({
+    query: (entryId) => ({
+      url: `/weight-bridge/entries/${entryId}/download_pdf/`,
+      responseHandler: (response) => response.blob(),
+    }),
+  }),
+
   // Get entries without deductions
   getEntriesWithoutDeductions: builder.query<WeightBridgeEntryListResponse, WeightBridgeEntryFilters>({
     query: (filters) => {

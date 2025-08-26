@@ -27,6 +27,7 @@ import {
   OCRSession,
   ProcessingStatus,
   WeightBridgeEntry,
+  useLazyDownloadEntryPDFQuery,
 } from "@/store/api";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 
@@ -89,6 +90,9 @@ export default function TruckIn() {
     ...debouncedFilters
   });
 
+  // PDF download hook (handles both local PDF and S3 presigned JSON)
+  const [downloadEntryPDF] = useLazyDownloadEntryPDFQuery();
+
   const { 
     data: todaySummaryData, 
     isLoading: todaySummaryLoading 
@@ -111,6 +115,44 @@ export default function TruckIn() {
   const handleView = (entry: WeightBridgeEntry) => {
     setSelectedEntry(entry);
     setShowViewModal(true);
+  };
+
+  const handleDownloadPDF = async (entry: WeightBridgeEntry) => {
+    try {
+      const blob = await downloadEntryPDF(entry.weight_entry_id).unwrap();
+
+      // If S3 response, backend returns JSON; blob.type should be application/json
+      if (blob && typeof (blob as any).type === 'string' && (blob as any).type.includes('application/json')) {
+        const text = await (blob as Blob).text();
+        try {
+          const data = JSON.parse(text);
+          if (data?.success && data?.download_url) {
+            window.open(data.download_url, '_blank');
+            return;
+          }
+          show({ title: 'Download failed', description: data?.error || 'Unable to get download URL', variant: 'destructive' });
+          return;
+        } catch {
+          show({ title: 'Download failed', description: 'Invalid response while fetching PDF', variant: 'destructive' });
+          return;
+        }
+      }
+
+      // Otherwise, treat as a PDF blob and trigger browser download
+      const pdfBlob = blob as Blob;
+      const url = URL.createObjectURL(pdfBlob);
+      const a = document.createElement('a');
+      // Try to extract filename from header isn't available via blob; fallback to entry id
+      a.href = url;
+      a.download = `${entry.weight_entry_id}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      show({ title: 'Download started', description: 'Your PDF is downloading...', variant: 'success' });
+    } catch (e: any) {
+      show({ title: 'Download failed', description: e?.data?.error || 'Could not download PDF', variant: 'destructive' });
+    }
   };
 
   // Check permissions
@@ -349,13 +391,21 @@ export default function TruckIn() {
                         {new Date(entry.entry_time).toLocaleString()}
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
-                        <Button 
-                          size="sm" 
-                          variant="outline" 
-                          onClick={() => handleView(entry)}
-                        >
-                          View
-                        </Button>
+                        <div className="flex items-center gap-2">
+                          <Button 
+                            size="sm" 
+                            variant="outline" 
+                            onClick={() => handleView(entry)}
+                          >
+                            View
+                          </Button>
+                          <Button 
+                            size="sm" 
+                            onClick={() => handleDownloadPDF(entry)}
+                          >
+                            Download PDF
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))

@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/use-toast-redux";
 import { useAppSelector } from "@/store/hooks";
 import {
   useCreateWeightBridgeEntryMutation,
+  useGenerateEntryPDFMutation,
   useGetSuppliersDropdownQuery,
 } from "@/store/api";
 import {
@@ -119,6 +120,7 @@ export function WeightBridgeComparisonModal({
 
   // API hooks
   const [createWeightBridgeEntry, { isLoading: isCreatingEntry }] = useCreateWeightBridgeEntryMutation();
+  const [generateEntryPDF, { isLoading: isGeneratingPDF }] = useGenerateEntryPDFMutation();
   const { data: suppliersData, isLoading: isLoadingSuppliers } = useGetSuppliersDropdownQuery();
 
   // Update form data when selections change
@@ -628,6 +630,42 @@ export function WeightBridgeComparisonModal({
 
     const result = await createWeightBridgeEntry(createRequest).unwrap();
 
+    // Generate PDF after successful entry creation
+    if (currentSessionId) {
+      try {
+        const pdfResult = await generateEntryPDF({
+          entryId: result.weight_entry_id,
+          sessionId: currentSessionId
+        }).unwrap();
+
+        if (pdfResult.success) {
+          show({
+            title: "Success",
+            description: `Weight bridge entry created and PDF generated successfully.`,
+            variant: 'success',
+          });
+        } else {
+          show({
+            title: "Entry Created",
+            description: `Weight bridge entry created successfully, but PDF generation failed: ${pdfResult.error}`,
+            variant: 'default',
+          });
+        }
+      } catch (pdfError: any) {
+        show({
+          title: "Entry Created",
+          description: `Weight bridge entry created successfully, but PDF generation failed: ${pdfError.data?.error || 'Unknown error'}`,
+          variant: 'default',
+        });
+      }
+    } else {
+      show({
+        title: "Success",
+        description: "Weight bridge entry created successfully.",
+        variant: 'success',
+      });
+    }
+
     const truckEntry = {
       id: result.weight_entry_id,
       vehicleNumber: result.vehicle_no,
@@ -644,11 +682,6 @@ export function WeightBridgeComparisonModal({
 
     localStorage.removeItem('billData');
     onTruckProcessed(truckEntry);
-    show({
-      title: "Success",
-      description: "Weight bridge entry created successfully.",
-      variant: 'success',
-    });
     onOpenChange(false);
     onComplete();
   };
