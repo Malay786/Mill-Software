@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Filter, Download, Search, RefreshCw, Scale, ChevronLeft, ChevronRight } from "lucide-react";
+import { Filter, Download, Search, RefreshCw, Scale, ChevronLeft, ChevronRight, AlertCircle, Truck } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -30,7 +30,7 @@ export default function POComparison() {
     date_from: "",
     date_to: "",
     truckout: "all" as string,
-    qa_status: "all" as string,
+    qa_status: "true" as string,
     search: "",
   });
 
@@ -43,7 +43,7 @@ export default function POComparison() {
     date_from: "",
     date_to: "",
     truckout: "all" as string,
-    qa_status: "all" as string,
+    qa_status: "true" as string,
     search: "",
   });
 
@@ -190,7 +190,7 @@ export default function POComparison() {
       date_from: "",
       date_to: "",
       truckout: "all",
-      qa_status: "all",
+      qa_status: "true",
       search: "",
     };
     setFilters(clearedFilters);
@@ -334,14 +334,14 @@ export default function POComparison() {
             <div>
               <Label htmlFor="qa_status">QA Status</Label>
               <Select 
-                value={filters.qa_status || "all"} 
+                value={filters.qa_status === "" ? "all" : filters.qa_status} 
                 onValueChange={(value) => setFilters(prev => ({ 
                   ...prev, 
                   qa_status: value === "all" ? "" : value
                 }))}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="All QA statuses" />
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All QA statuses</SelectItem>
@@ -532,18 +532,30 @@ export default function POComparison() {
                         <TableCell>{formatCurrency(entry.deduction?.cd1_percentage_amount || 0)}</TableCell>
                         <TableCell>{getVehicleType(entry.vehicle_no)}</TableCell>
                         <TableCell>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              setSelectedEntry(entry);
-                              setPoMatchModalOpen(true);
-                            }}
-                            className="flex items-center gap-1"
-                          >
-                            <Scale className="h-3 w-3" />
-                            Match PO
-                          </Button>
+                          {!entry.qa_status ? (
+                            <Badge variant="secondary" className="flex items-center gap-1">
+                              <AlertCircle className="h-3 w-3" />
+                              QA Not Done
+                            </Badge>
+                          ) : !entry.truckout ? (
+                            <Badge variant="secondary" className="flex items-center gap-1">
+                              <Truck className="h-3 w-3" />
+                              Not Truckout Yet
+                            </Badge>
+                          ) : (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedEntry(entry);
+                                setPoMatchModalOpen(true);
+                              }}
+                              className="flex items-center gap-1"
+                            >
+                              <Scale className="h-3 w-3" />
+                              Match PO
+                            </Button>
+                          )}
                         </TableCell>
                       </TableRow>
                     ))
