@@ -3,7 +3,7 @@ import { RefreshTokenResponse } from './types';
 
 // Custom base query with authentication and error handling
 export const baseQuery = fetchBaseQuery({
-  baseUrl: 'http://localhost:8000/api/v1',
+  baseUrl: import.meta.env.VITE_API_URL,
   prepareHeaders: (headers, { getState }) => {
     const token = localStorage.getItem('access_token');
     if (token) {

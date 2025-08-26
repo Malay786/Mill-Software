@@ -174,7 +174,7 @@ export default function AllOrders() {
         return;
       }
 
-      const apiUrl = `http://localhost:8000/api/v1/purchase-orders/download-invoice/${poNo}/`;
+      const apiUrl = `${import.meta.env.VITE_API_URL}/purchase-orders/download-invoice/${poNo}/`;
       const response = await fetch(apiUrl, {
         method: "GET",
         headers: {
