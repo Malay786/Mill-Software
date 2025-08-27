@@ -103,7 +103,7 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
           }));
           
           show({
-            title: "9-Hour Document Scanned",
+            title: "9R Document Scanned",
             description: "Data extracted successfully.",
             variant: 'success',
           });
@@ -133,7 +133,7 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
     if (!uploadedFile) {
       show({
         title: "Document Required",
-        description: "Please upload and scan a 9-hour document first before validation.",
+        description: "Please upload and scan a 9R document first before validation.",
         variant: 'destructive',
       });
       return;
@@ -230,12 +230,12 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
       <Dialog open={open && !showGatePassModal} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Scan 9-Hour Document</DialogTitle>
+            <DialogTitle>Scan 9R Document</DialogTitle>
           </DialogHeader>
 
           <div className="space-y-6">
             <div>
-              <Label className="text-base font-medium">Upload 9-Hour Document</Label>
+              <Label className="text-base font-medium">Upload 9R Document</Label>
               <div className="mt-2 border-2 border-dashed border-border rounded-lg p-6 text-center">
                 <Upload className="mx-auto h-12 w-12 text-muted-foreground" />
                 <div className="mt-4">
