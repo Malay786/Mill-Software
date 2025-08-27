@@ -680,7 +680,13 @@ export function WeightBridgeComparisonModal({
       netWeight: result.net_weight
     };
 
+    // Clear all modal data
     localStorage.removeItem('billData');
+    localStorage.removeItem('sessionData');
+    localStorage.removeItem('nineHourData');
+    localStorage.removeItem('gatePassData');
+    localStorage.removeItem('anugyaPatraData');
+    
     onTruckProcessed(truckEntry);
     onOpenChange(false);
     onComplete();

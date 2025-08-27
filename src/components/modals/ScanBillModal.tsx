@@ -87,6 +87,13 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
   // Supplier lookup by PO number - only fetch when explicitly requested
   const [validatePOAndGetSupplier, { isLoading: isLoadingSupplier }] = useValidatePOAndGetSupplierMutation();
 
+  // Reset form data when modal closes to ensure clean state on reopening
+  useEffect(() => {
+    if (!open) {
+      resetFormData();
+    }
+  }, [open]);
+
   // Handle PO validation button click
   const handlePOValidation = async () => {
 

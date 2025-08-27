@@ -19,13 +19,8 @@ import { ViewTruckModal } from "@/components/modals/ViewTruckModal";
 import { useToast } from "@/hooks/use-toast-redux";
 import { useAppSelector } from "@/store/hooks";
 import {
-  useCreateOCRSessionMutation,
-  useGetOCRSessionsQuery,
-  useGetSessionSummaryQuery,
   useGetWeightBridgeEntriesQuery,
   useGetTodaySummaryQuery,
-  OCRSession,
-  ProcessingStatus,
   WeightBridgeEntry,
   useLazyDownloadEntryPDFQuery,
 } from "@/store/api";
@@ -59,8 +54,6 @@ export default function TruckIn() {
     search: "",
   });
 
-  // OCR Processing hooks
-  const { data: sessionsData, isLoading: sessionsLoading } = useGetOCRSessionsQuery(undefined);
 
   // Debouncing effect for search fields
   useEffect(() => {
@@ -99,7 +92,6 @@ export default function TruckIn() {
   } = useGetTodaySummaryQuery(undefined);
 
   // Derived data
-  const sessions = sessionsData?.data || [];
   const weightBridgeEntries = weightBridgeData?.results || [];
   const todaySummary = todaySummaryData;
   const totalPages = weightBridgeData?.count ? Math.ceil(weightBridgeData.count / 10) : 0;
@@ -172,7 +164,7 @@ export default function TruckIn() {
     setShowScanModal(true);
   };
 
-  if (sessionsLoading || weightBridgeLoading || todaySummaryLoading) {
+  if (weightBridgeLoading || todaySummaryLoading) {
     return <LoadingSpinner />;
   }
 
@@ -469,32 +461,6 @@ export default function TruckIn() {
         </CardContent>
       </Card>
 
-      {/* Recent OCR Sessions */}
-      {sessions.length > 0 && (
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle>Recent OCR Sessions</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              {sessions.slice(0, 5).map((session: OCRSession) => (
-                <div
-                  key={session.session_id}
-                  className="flex justify-between items-center p-3 border rounded-lg"
-                >
-                  <div>
-                    <p className="font-medium">{session.vehicle_number || 'No Vehicle'}</p>
-                    <p className="text-sm text-muted-foreground">{session.status}</p>
-                  </div>
-                  <div className="text-sm text-muted-foreground">
-                    {new Date(session.created_at).toLocaleDateString()}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
       <ScanBillModal
         open={showScanModal}
