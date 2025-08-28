@@ -128,6 +128,15 @@ export default function POComparison() {
     return vehicleNo.toUpperCase().startsWith('UP') ? 'UP' : 'Non-UP';
   };
 
+  const getBardanaQualitySum = (entry: WeightBridgeComprehensiveEntry) => {
+    if (!entry.deduction?.bardana_deductions?.length) return 0;
+    
+    return entry.deduction.bardana_deductions.reduce((sum, bardana) => {
+      const qualityValue = parseInt(bardana.quality) || 0;
+      return sum + qualityValue;
+    }, 0);
+  };
+
   const exportToCSV = () => {
     const headers = [
       'Sr.No', 'Party Name', 'Vehicle No', 'Bags', 'Bill Wt', 'Bill No', 'Bill Amount',
@@ -154,7 +163,7 @@ export default function POComparison() {
       entry.rate,
       entry.total_amt,
       entry.deduction?.bill_extra || 0,
-      entry.bag_quantity,
+      getBardanaQualitySum(entry),
       entry.deduction?.bardana_deduction || 0,
       entry.deduction?.labour_amount || 0,
       entry.deduction?.variation_deduction_amount || 0,
@@ -512,7 +521,7 @@ export default function POComparison() {
                         <TableCell>{formatCurrency(entry.rate)}</TableCell>
                         <TableCell>{formatCurrency(entry.total_amt)}</TableCell>
                         <TableCell>{formatCurrency(entry.deduction?.bill_extra || 0)}</TableCell>
-                        <TableCell>{formatNumber(entry.bag_quantity)}</TableCell>
+                        <TableCell>{getBardanaQualitySum(entry)}</TableCell>
                         <TableCell>{formatCurrency(entry.deduction?.bardana_deduction || 0)}</TableCell>
                         <TableCell>{formatCurrency(entry.deduction?.labour_amount || 0)}</TableCell>
                         <TableCell>{formatCurrency(entry.deduction?.variation_deduction_amount || 0)}</TableCell>
