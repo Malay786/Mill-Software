@@ -117,6 +117,11 @@ export function WeightBridgeComparisonModal({
   const [documentComparisons, setDocumentComparisons] = useState<DocumentComparison[]>([]);
   const [activeTab, setActiveTab] = useState("comparison");
   const [selectedData, setSelectedData] = useState<Record<string, string>>({}); // Track which document's data is selected for each field
+  const [errorDialog, setErrorDialog] = useState<{ show: boolean; title: string; message: string }>({
+    show: false,
+    title: "",
+    message: ""
+  });
 
   // API hooks
   const [createWeightBridgeEntry, { isLoading: isCreatingEntry }] = useCreateWeightBridgeEntryMutation();
@@ -129,6 +134,15 @@ export function WeightBridgeComparisonModal({
       updateFormDataFromSelections();
     }
   }, [selectedData, documentComparisons]);
+
+  // Helper function to show error dialog
+  const showErrorDialog = (title: string, message: string) => {
+    setErrorDialog({
+      show: true,
+      title,
+      message
+    });
+  };
 
   // Auto-select supplier based on scanned documents
   useEffect(() => {
@@ -607,11 +621,7 @@ export function WeightBridgeComparisonModal({
     const grossWeight = parseFloat(comparisonData.grossWeight);
 
     if (grossWeight <= 0) {
-      show({
-        title: "Invalid Weight",
-        description: "Gross weight must be greater than 0.",
-        variant: 'destructive',
-      });
+      showErrorDialog("Invalid Weight", "Gross weight must be greater than 0.");
       return;
     }
 
@@ -628,77 +638,118 @@ export function WeightBridgeComparisonModal({
       bill_no: comparisonData.billNo || undefined,
     };
 
-    const result = await createWeightBridgeEntry(createRequest).unwrap();
+    try {
+      const result = await createWeightBridgeEntry(createRequest).unwrap();
 
-    // Generate PDF after successful entry creation
-    if (currentSessionId) {
-      try {
-        const pdfResult = await generateEntryPDF({
-          entryId: result.weight_entry_id,
-          sessionId: currentSessionId
-        }).unwrap();
+      // Generate PDF after successful entry creation
+      if (currentSessionId) {
+        try {
+          const pdfResult = await generateEntryPDF({
+            entryId: result.weight_entry_id,
+            sessionId: currentSessionId
+          }).unwrap();
 
-        if (pdfResult.success) {
-          show({
-            title: "Success",
-            description: `Weight bridge entry created and PDF generated successfully.`,
-            variant: 'success',
-          });
-        } else {
-          show({
-            title: "Entry Created",
-            description: `Weight bridge entry created successfully, but PDF generation failed: ${pdfResult.error}`,
-            variant: 'default',
-          });
+          if (pdfResult.success) {
+            show({
+              title: "Success",
+              description: `Weight bridge entry created and PDF generated successfully.`,
+              variant: 'success',
+            });
+          } else {
+            show({
+              title: "Entry Created",
+              description: `Weight bridge entry created successfully, but PDF generation failed.`,
+              variant: 'default',
+            });
+          }
+        } catch (pdfError: any) {
+          console.error("PDF generation error:", pdfError);
+          let pdfErrorMessage = "Unknown PDF generation error";
+          
+          if (pdfError?.data?.error) {
+            pdfErrorMessage = pdfError.data.error;
+          } else if (pdfError?.data?.detail) {
+            pdfErrorMessage = pdfError.data.detail;
+          } else if (pdfError?.status === 400) {
+            pdfErrorMessage = "Invalid PDF generation request";
+          } else if (pdfError?.status === 404) {
+            pdfErrorMessage = "Entry not found for PDF generation";
+          } else if (pdfError?.status >= 500) {
+            pdfErrorMessage = "Server error during PDF generation";
+          } else if (pdfError?.message) {
+            pdfErrorMessage = pdfError.message;
+          }
+
+          showErrorDialog(
+            "PDF Generation Failed",
+            `Weight bridge entry was created successfully, but PDF generation failed: ${pdfErrorMessage}`
+          );
         }
-      } catch (pdfError: any) {
+      } else {
         show({
-          title: "Entry Created",
-          description: `Weight bridge entry created successfully, but PDF generation failed: ${pdfError.data?.error || 'Unknown error'}`,
-          variant: 'default',
+          title: "Success",
+          description: "Weight bridge entry created successfully.",
+          variant: 'success',
         });
       }
-    } else {
-      show({
-        title: "Success",
-        description: "Weight bridge entry created successfully.",
-        variant: 'success',
-      });
+
+      const truckEntry = {
+        id: result.weight_entry_id,
+        vehicleNumber: result.vehicle_no,
+        supplierName: result.supplier.name,
+        product: comparisonData.product,
+        quantity: result.net_weight,
+        bag: result.bag_quantity,
+        rate: result.rate,
+        totalAmount: result.total_amt,
+        entryTime: result.entry_time,
+        grossWeight: grossWeight,
+        netWeight: result.net_weight
+      };
+
+      // Clear all modal data
+      localStorage.removeItem('billData');
+      localStorage.removeItem('sessionData');
+      localStorage.removeItem('nineHourData');
+      localStorage.removeItem('gatePassData');
+      localStorage.removeItem('anugyaPatraData');
+      
+      onTruckProcessed(truckEntry);
+      onOpenChange(false);
+      onComplete();
+
+    } catch (error: any) {
+      console.error("Weight bridge entry creation error:", error);
+      let errorMessage = "Failed to create weight bridge entry";
+      
+      if (error?.data?.error) {
+        errorMessage = error.data.error;
+      } else if (error?.data?.detail) {
+        errorMessage = error.data.detail;
+      } else if (error?.data?.message) {
+        errorMessage = error.data.message;
+      } else if (error?.status === 400) {
+        errorMessage = "Invalid entry data - please check your input";
+      } else if (error?.status === 401) {
+        errorMessage = "Unauthorized - please login again";
+      } else if (error?.status === 403) {
+        errorMessage = "Forbidden - you do not have permission to create entries";
+      } else if (error?.status === 404) {
+        errorMessage = "Supplier or resource not found";
+      } else if (error?.status >= 500) {
+        errorMessage = "Server error - please try again later";
+      } else if (error?.message) {
+        errorMessage = error.message;
+      }
+
+      showErrorDialog("Entry Creation Failed", errorMessage);
+      throw error; // Re-throw to be caught by handleFinalSave
     }
-
-    const truckEntry = {
-      id: result.weight_entry_id,
-      vehicleNumber: result.vehicle_no,
-      supplierName: result.supplier.name,
-      product: comparisonData.product,
-      quantity: result.net_weight,
-      bag: result.bag_quantity,
-      rate: result.rate,
-      totalAmount: result.total_amt,
-      entryTime: result.entry_time,
-      grossWeight: grossWeight,
-      netWeight: result.net_weight
-    };
-
-    // Clear all modal data
-    localStorage.removeItem('billData');
-    localStorage.removeItem('sessionData');
-    localStorage.removeItem('nineHourData');
-    localStorage.removeItem('gatePassData');
-    localStorage.removeItem('anugyaPatraData');
-    
-    onTruckProcessed(truckEntry);
-    onOpenChange(false);
-    onComplete();
   };
 
   const handleFinalSave = async () => {
     if (isAnyRequiredFieldEmpty()) {
-      show({
-        title: "Missing Data",
-        description: "Please fill all required fields before final save.",
-        variant: 'destructive',
-      });
+      showErrorDialog("Missing Data", "Please fill all required fields before final save.");
       return;
     }
 
@@ -710,11 +761,8 @@ export function WeightBridgeComparisonModal({
     try {
       await finalizeEntry();
     } catch (error: any) {
-      show({
-        title: "Creation Failed",
-        description: error.data?.detail || error.data?.error || "Failed to create weight bridge entry",
-        variant: 'destructive',
-      });
+      // Error already handled in finalizeEntry, no need to handle again
+      console.error("Error in handleFinalSave:", error);
     }
   };
 
@@ -1063,13 +1111,18 @@ export function WeightBridgeComparisonModal({
                   <div className="flex justify-end mt-6">
                     <Button 
                       onClick={handleFinalSave}
-                      disabled={isCreatingEntry || isAnyRequiredFieldEmpty()}
+                      disabled={isCreatingEntry || isGeneratingPDF || isAnyRequiredFieldEmpty()}
                       className="flex items-center gap-2"
                     >
                       {isCreatingEntry ? (
                         <>
                           <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
                           Creating Entry...
+                        </>
+                      ) : isGeneratingPDF ? (
+                        <>
+                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
+                          Generating PDF...
                         </>
                       ) : (
                         <>
@@ -1107,7 +1160,37 @@ export function WeightBridgeComparisonModal({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={async () => { setShowConfirmFinalize(false); try { await finalizeEntry(); } catch (e) { /* handled upstream */ } }}>Proceed Anyway</AlertDialogAction>
+            <AlertDialogAction 
+              onClick={async () => { 
+                setShowConfirmFinalize(false); 
+                try { 
+                  await finalizeEntry(); 
+                } catch (error: any) {
+                  // Error already handled in finalizeEntry
+                  console.error("Error in proceed anyway:", error);
+                }
+              }}
+              disabled={isCreatingEntry || isGeneratingPDF}
+            >
+              {isCreatingEntry ? 'Creating Entry...' : isGeneratingPDF ? 'Generating PDF...' : 'Proceed Anyway'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Error Dialog */}
+      <AlertDialog open={errorDialog.show} onOpenChange={(open) => setErrorDialog(prev => ({ ...prev, show: open }))}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-red-600">{errorDialog.title}</AlertDialogTitle>
+            <AlertDialogDescription className="text-gray-700">
+              {errorDialog.message}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction onClick={() => setErrorDialog(prev => ({ ...prev, show: false }))}>
+              OK
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
