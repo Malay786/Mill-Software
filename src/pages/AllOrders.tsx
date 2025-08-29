@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/table";
 import { CreateOrderModal } from "@/components/modals/CreateOrderModal";
 import { Plus, Search, Download, ChevronDown, ChevronUp, Filter } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast-redux";
 import {
   useGetOrderItemsGroupedByPOQuery,
@@ -46,8 +47,6 @@ interface GroupedPO {
 
 export default function AllOrders() {
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [downloadingInvoice, setDownloadingInvoice] = useState<string | null>(
     null
@@ -74,17 +73,6 @@ export default function AllOrders() {
 
   const { show } = useToast();
 
-  // Debouncing effect for search
-  useEffect(() => {
-    const timeoutId = setTimeout(() => {
-      // Only update debounced search if it has at least 3 characters or is empty
-      if (searchQuery.length >= 3 || searchQuery.length === 0) {
-        setDebouncedSearchQuery(searchQuery);
-      }
-    }, 500); // 500ms delay
-
-    return () => clearTimeout(timeoutId);
-  }, [searchQuery]);
 
   // Debouncing effect for filters
   useEffect(() => {
@@ -102,11 +90,26 @@ export default function AllOrders() {
     return () => clearTimeout(timeoutId);
   }, [filters]);
 
+  // Check if filters are updating to show skeleton
+  const isFiltersUpdating = () => {
+    // For dropdown filters (status, date_from, date_to) - show skeleton immediately when changed
+    const dropdownFiltersChanged = 
+      filters.status !== debouncedFilters.status ||
+      filters.date_from !== debouncedFilters.date_from ||
+      filters.date_to !== debouncedFilters.date_to;
+    
+    // For text inputs - only show skeleton if they meet the 3-character rule and are different
+    const textFiltersChanged = 
+      (filters.supplier !== debouncedFilters.supplier && (filters.supplier.length >= 3 || filters.supplier.length === 0)) ||
+      (filters.po_no !== debouncedFilters.po_no && (filters.po_no.length >= 3 || filters.po_no.length === 0));
+    
+    return dropdownFiltersChanged || textFiltersChanged;
+  };
+
   // Debug logging for API parameters
   const apiParams = {
     page: currentPage,
     filters: {
-      search: debouncedSearchQuery,
       supplier: debouncedFilters.supplier,
       po_no: debouncedFilters.po_no,
       status: debouncedFilters.status === 'all' ? undefined : debouncedFilters.status,
@@ -234,9 +237,6 @@ export default function AllOrders() {
           <p className="text-muted-foreground mt-1">
             Manage all order items in the system.
           </p>
-          {searchQuery !== debouncedSearchQuery && (
-            <p className="text-xs text-yellow-600 mt-1">Search updating...</p>
-          )}
         </div>
         <Button onClick={() => setShowCreateModal(true)}>
           <Plus className="h-4 w-4 mr-2" />
@@ -244,25 +244,8 @@ export default function AllOrders() {
         </Button>
       </div>
 
-      {/* Search and Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center space-x-2">
-              <Search className="h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search orders... (min 3 chars)"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className={searchQuery.length > 0 && searchQuery.length < 3 ? "border-yellow-500" : ""}
-              />
-              {searchQuery.length > 0 && searchQuery.length < 3 && (
-                <p className="text-xs text-yellow-600 mt-1">Type at least 3 characters to search</p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
+      {/* Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium">Total Orders</CardTitle>
@@ -279,15 +262,6 @@ export default function AllOrders() {
           <CardTitle className="flex items-center gap-2">
             <Filter className="h-5 w-5" />
             Filters
-            {(filters.supplier !== debouncedFilters.supplier || 
-              filters.po_no !== debouncedFilters.po_no ||
-              filters.status !== debouncedFilters.status || 
-              filters.date_from !== debouncedFilters.date_from || 
-              filters.date_to !== debouncedFilters.date_to) && (
-              <Badge variant="secondary" className="ml-2">
-                Updating...
-              </Badge>
-            )}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -396,7 +370,18 @@ export default function AllOrders() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {isLoading ? (
+            {isFiltersUpdating() ? (
+              // Show skeleton rows while filters are updating
+              Array.from({ length: 5 }).map((_, index) => (
+                <TableRow key={`skeleton-${index}`}>
+                  {Array.from({ length: 10 }).map((_, cellIndex) => (
+                    <TableCell key={cellIndex} className="whitespace-nowrap">
+                      <Skeleton className="h-4 w-20" />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))
+            ) : isLoading ? (
               <TableRow>
                 <TableCell colSpan={10} className="text-center py-8">
                   <LoadingSpinner />

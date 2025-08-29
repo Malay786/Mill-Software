@@ -47,6 +47,16 @@ export const buildOCREndpoints = (builder: EndpointBuilder<any, any, any>) => ({
     invalidatesTags: ['OCRSession'],
   }),
 
+  // Cleanup Session (called when modal is closed)
+  cleanupSession: builder.mutation<{ success: boolean; message: string }, string>({
+    query: (sessionId) => ({
+      url: '/ocr/cleanup-session/',
+      method: 'POST',
+      body: { session_id: sessionId },
+    }),
+    invalidatesTags: ['OCRSession'],
+  }),
+
   // ==================== DOCUMENT SCANNING ====================
   
   // Scan Bill Document

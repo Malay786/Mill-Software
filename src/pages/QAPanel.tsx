@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { Input } from "@/components/ui/input";
 import { Search, Filter, ChevronLeft, ChevronRight } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { 
   Table,
   TableBody,
@@ -30,7 +31,6 @@ export default function QAPanel() {
     po_no: "",
     date_from: "",
     date_to: "",
-    search: "",
   });
 
   // Debounced filters for API calls
@@ -40,7 +40,6 @@ export default function QAPanel() {
     po_no: "",
     date_from: "",
     date_to: "",
-    search: "",
   });
   const { truckId } = useParams();
   const location = useLocation();
@@ -52,8 +51,7 @@ export default function QAPanel() {
       // Only update debounced filters if search fields have at least 3 characters or are empty
       const shouldUpdate = 
         (filters.vehicle_no.length >= 3 || filters.vehicle_no.length === 0) &&
-        (filters.po_no.length >= 3 || filters.po_no.length === 0) &&
-        (filters.search.length >= 3 || filters.search.length === 0);
+        (filters.po_no.length >= 3 || filters.po_no.length === 0);
       
       if (shouldUpdate) {
         setDebouncedFilters(filters);
@@ -62,6 +60,21 @@ export default function QAPanel() {
 
     return () => clearTimeout(timeoutId);
   }, [filters]);
+
+  // Check if filters are updating to show skeleton
+  const isFiltersUpdating = () => {
+    // For dropdown filters (date_from, date_to) - show skeleton immediately when changed
+    const dropdownFiltersChanged = 
+      filters.date_from !== debouncedFilters.date_from ||
+      filters.date_to !== debouncedFilters.date_to;
+    
+    // For text inputs - only show skeleton if they meet the 3-character rule and are different
+    const textFiltersChanged = 
+      (filters.vehicle_no !== debouncedFilters.vehicle_no && (filters.vehicle_no.length >= 3 || filters.vehicle_no.length === 0)) ||
+      (filters.po_no !== debouncedFilters.po_no && (filters.po_no.length >= 3 || filters.po_no.length === 0));
+    
+    return dropdownFiltersChanged || textFiltersChanged;
+  };
 
   // Fetch QA panel entries from API
   const { 
@@ -143,13 +156,6 @@ export default function QAPanel() {
         <div className="flex items-center gap-2 mb-4">
           <Filter className="h-5 w-5" />
           <h3 className="font-medium">Filters</h3>
-          {(filters.vehicle_no !== debouncedFilters.vehicle_no || 
-            filters.po_no !== debouncedFilters.po_no || 
-            filters.search !== debouncedFilters.search) && (
-            <Badge variant="secondary" className="ml-2">
-              Updating...
-            </Badge>
-          )}
         </div>
         
         <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 mb-4">
@@ -202,23 +208,6 @@ export default function QAPanel() {
           </div>
         </div>
 
-        {/* Search */}
-        <div className="mb-4">
-          <Label htmlFor="search">Search</Label>
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              id="search"
-              placeholder="Search by vehicle, supplier, PO, bill number, or license... (min 3 chars)"
-              value={filters.search}
-              onChange={(e) => setFilters(prev => ({ ...prev, search: e.target.value }))}
-              className={`pl-10 ${filters.search.length > 0 && filters.search.length < 3 ? "border-yellow-500" : ""}`}
-            />
-            {filters.search.length > 0 && filters.search.length < 3 && (
-              <p className="text-xs text-yellow-600 mt-1">Type at least 3 characters to search</p>
-            )}
-          </div>
-        </div>
 
         {/* Clear Filters Button */}
         <div>
@@ -231,7 +220,6 @@ export default function QAPanel() {
                 po_no: "",
                 date_from: "",
                 date_to: "",
-                search: "",
               };
               setFilters(clearedFilters);
               setDebouncedFilters(clearedFilters);
@@ -264,7 +252,18 @@ export default function QAPanel() {
             </TableRow>
           </TableHeader>
           <TableBody>
-                         {filteredEntries.length === 0 ? (
+            {isFiltersUpdating() ? (
+              // Show skeleton rows while filters are updating
+              Array.from({ length: 5 }).map((_, index) => (
+                <TableRow key={`skeleton-${index}`}>
+                  {Array.from({ length: 14 }).map((_, cellIndex) => (
+                    <TableCell key={cellIndex} className="whitespace-nowrap">
+                      <Skeleton className="h-4 w-20" />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))
+            ) : filteredEntries.length === 0 ? (
                <TableRow>
                  <TableCell colSpan={14} className="text-center py-8 text-muted-foreground">
                    {entries.length === 0 

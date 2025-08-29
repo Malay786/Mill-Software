@@ -11,6 +11,7 @@ import {
   useScanAnuyogPatraDocumentMutation,
   useValidateAnuyogPatraDocumentMutation,
   useSaveAnuyogPatraDocumentMutation,
+  useCleanupSessionMutation,
   DocumentUploadRequest,
 } from "@/store/api";
 
@@ -32,6 +33,17 @@ interface ScanAnugyaPatraModalProps {
 }
 
 export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckProcessed, sessionId }: ScanAnugyaPatraModalProps) {
+  // Cleanup function
+  const handleCleanup = async () => {
+    if (currentSessionId) {
+      try {
+        await cleanupSession(currentSessionId).unwrap();
+        console.log('Session cleaned up successfully');
+      } catch (error) {
+        console.error('Failed to cleanup session:', error);
+      }
+    }
+  };
   const [showWeightBridgeModal, setShowWeightBridgeModal] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [currentSessionId, setCurrentSessionId] = useState<string>(sessionId || "");
@@ -44,6 +56,7 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
   const [scanAnuyog, { isLoading: scanLoading }] = useScanAnuyogPatraDocumentMutation();
   const [validateAnuyog, { isLoading: validateLoading }] = useValidateAnuyogPatraDocumentMutation();
   const [saveAnuyog, { isLoading: saveLoading }] = useSaveAnuyogPatraDocumentMutation();
+  const [cleanupSession] = useCleanupSessionMutation();
 
   const [anugyaPatraData, setAnugyaPatraData] = useState<AnugyaPatraData>({
     anugyaPatraNo: "",
@@ -157,7 +170,12 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
 
   return (
     <>
-      <Dialog open={open && !showWeightBridgeModal} onOpenChange={onOpenChange}>
+      <Dialog open={open && !showWeightBridgeModal} onOpenChange={async (newOpen) => {
+        if (!newOpen) {
+          await handleCleanup();
+        }
+        onOpenChange(newOpen);
+      }}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>Scan Anugya Patra</DialogTitle>
@@ -269,7 +287,15 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
       {showWeightBridgeModal && (
         <WeightBridgeComparisonModal
           open={showWeightBridgeModal}
-          onOpenChange={setShowWeightBridgeModal}
+          onOpenChange={(open) => {
+            if (!open) {
+              // Close everything when WeightBridge modal is closed
+              setShowWeightBridgeModal(false);
+              onOpenChange(false); // Close this modal too
+            } else {
+              setShowWeightBridgeModal(open);
+            }
+          }}
           onComplete={handleWeightBridgeComplete}
           onTruckProcessed={onTruckProcessed}
           sessionId={currentSessionId}

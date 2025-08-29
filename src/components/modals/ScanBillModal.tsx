@@ -13,6 +13,7 @@ import {
   useScanBillDocumentMutation,
   useValidateBillDocumentMutation,
   useValidatePOAndGetSupplierMutation,
+  useCleanupSessionMutation,
   DocumentUploadRequest,
   ValidationRequest,
 } from "@/store/api";
@@ -83,6 +84,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
   // OCR Processing hooks
   const [scanBill, { isLoading: isScanningBill }] = useScanBillDocumentMutation();
   const [validateBill, { isLoading: isValidatingBill }] = useValidateBillDocumentMutation();
+  const [cleanupSession] = useCleanupSessionMutation();
 
   // Supplier lookup by PO number - only fetch when explicitly requested
   const [validatePOAndGetSupplier, { isLoading: isLoadingSupplier }] = useValidatePOAndGetSupplierMutation();
@@ -389,7 +391,18 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
     }
   };
 
-  const handleModalClose = () => {
+  const handleModalClose = async () => {
+    // Clean up session data when modal is closed
+    if (currentSessionId) {
+      try {
+        // Call cleanup API endpoint
+        await cleanupSession(currentSessionId).unwrap();
+        // Silent cleanup - no need to show message
+        console.log('Session cleaned up successfully');
+      } catch (error) {
+        console.error('Failed to cleanup session:', error);
+      }
+    }
     resetFormData();
     onOpenChange(false);
   };
@@ -696,7 +709,15 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
       {showNextModal && modalType === "9hour" && (
         <Scan9HourModal
           open={showNextModal}
-          onOpenChange={setShowNextModal}
+          onOpenChange={(open) => {
+            if (!open) {
+              // Close everything when child modal is closed
+              setShowNextModal(false);
+              handleModalClose();
+            } else {
+              setShowNextModal(open);
+            }
+          }}
           onComplete={handleNextModalComplete}
           onTruckProcessed={onTruckProcessed}
           sessionId={currentSessionId}
@@ -710,7 +731,15 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
       {showNextModal && modalType === "anugya" && (
         <ScanAnugyaPatraModal
           open={showNextModal}
-          onOpenChange={setShowNextModal}
+          onOpenChange={(open) => {
+            if (!open) {
+              // Close everything when child modal is closed
+              setShowNextModal(false);
+              handleModalClose();
+            } else {
+              setShowNextModal(open);
+            }
+          }}
           onComplete={handleNextModalComplete}
           onTruckProcessed={onTruckProcessed}
         />

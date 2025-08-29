@@ -278,7 +278,7 @@ export function CreateOrderModal({ open, onOpenChange, onOrderCreated }: CreateO
                 onChange={(e) => setSupplierName(e.target.value)}
                 placeholder={supplierName ? "Supplier name" : "Click 'Get' button to fetch supplier"}
                 readOnly
-                className={supplierName ? "bg-green-50 border-green-200" : ""}
+                className="bg-muted text-muted-foreground cursor-not-allowed"
               />
             </div>
           </div>

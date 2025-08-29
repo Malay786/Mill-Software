@@ -86,6 +86,7 @@ export {
   useGetOCRSessionsQuery,
   useGetOCRSessionDetailsQuery,
   useDiscardOCRSessionMutation,
+  useCleanupSessionMutation,
 
   // Document Scanning hooks
   useScanBillDocumentMutation,
@@ -111,6 +112,7 @@ export {
   // Weight Bridge Integration hooks
   useFinalizeWeightBridgeEntryMutation,
   useCreateOperatorDeductionsMutation,
+  useUpdateOperatorDeductionsMutation,
   useAdminUpdateDeductionMutation,
   useUpdateBalSaudaMutation,
 

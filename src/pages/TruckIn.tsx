@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Search, Filter, ChevronLeft, ChevronRight } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ScanBillModal } from "@/components/modals/ScanBillModal";
 import { ViewTruckModal } from "@/components/modals/ViewTruckModal";
 import { useToast } from "@/hooks/use-toast-redux";
@@ -41,7 +42,6 @@ export default function TruckIn() {
     po_no: "",
     date_from: "",
     date_to: "",
-    search: "",
   });
 
   // Debounced filters for API calls
@@ -51,7 +51,6 @@ export default function TruckIn() {
     po_no: "",
     date_from: "",
     date_to: "",
-    search: "",
   });
 
 
@@ -61,8 +60,7 @@ export default function TruckIn() {
       // Only update debounced filters if search fields have at least 3 characters or are empty
       const shouldUpdate = 
         (filters.vehicle_no.length >= 3 || filters.vehicle_no.length === 0) &&
-        (filters.po_no.length >= 3 || filters.po_no.length === 0) &&
-        (filters.search.length >= 3 || filters.search.length === 0);
+        (filters.po_no.length >= 3 || filters.po_no.length === 0);
       
       if (shouldUpdate) {
         setDebouncedFilters(filters);
@@ -71,6 +69,21 @@ export default function TruckIn() {
 
     return () => clearTimeout(timeoutId);
   }, [filters]);
+
+  // Check if filters are updating to show skeleton
+  const isFiltersUpdating = () => {
+    // For dropdown filters (date_from, date_to) - show skeleton immediately when changed
+    const dropdownFiltersChanged = 
+      filters.date_from !== debouncedFilters.date_from ||
+      filters.date_to !== debouncedFilters.date_to;
+    
+    // For text inputs - only show skeleton if they meet the 3-character rule and are different
+    const textFiltersChanged = 
+      (filters.vehicle_no !== debouncedFilters.vehicle_no && (filters.vehicle_no.length >= 3 || filters.vehicle_no.length === 0)) ||
+      (filters.po_no !== debouncedFilters.po_no && (filters.po_no.length >= 3 || filters.po_no.length === 0));
+    
+    return dropdownFiltersChanged || textFiltersChanged;
+  };
 
   // Weight Bridge hooks
   const { 
@@ -213,13 +226,6 @@ export default function TruckIn() {
             <CardTitle className="flex items-center gap-2">
               <Filter className="h-5 w-5" />
               Weight Bridge Entries
-              {(filters.vehicle_no !== debouncedFilters.vehicle_no || 
-                filters.po_no !== debouncedFilters.po_no || 
-                filters.search !== debouncedFilters.search) && (
-                <Badge variant="secondary" className="ml-2">
-                  Updating...
-                </Badge>
-              )}
             </CardTitle>
             <div className="flex items-center space-x-2">
               <Label htmlFor="status-filter" className="text-sm font-medium">Status:</Label>
@@ -285,20 +291,6 @@ export default function TruckIn() {
             </div>
           </div>
 
-          {/* Search */}
-          <div className="mb-4">
-            <Label htmlFor="search">Search</Label>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                id="search"
-                placeholder="Search by vehicle, supplier, PO, bill number, or license..."
-                value={filters.search}
-                onChange={(e) => setFilters(prev => ({ ...prev, search: e.target.value }))}
-                className="pl-10"
-              />
-            </div>
-          </div>
 
           {/* Clear Filters Button */}
           <div className="mb-4">
@@ -311,7 +303,6 @@ export default function TruckIn() {
                   po_no: "",
                   date_from: "",
                   date_to: "",
-                  search: "",
                 });
                 setCurrentPage(1);
               }}
@@ -341,7 +332,18 @@ export default function TruckIn() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredEntries.length > 0 ? (
+                {isFiltersUpdating() ? (
+                  // Show skeleton rows while filters are updating
+                  Array.from({ length: 5 }).map((_, index) => (
+                    <TableRow key={`skeleton-${index}`}>
+                      {Array.from({ length: 13 }).map((_, cellIndex) => (
+                        <TableCell key={cellIndex} className="whitespace-nowrap">
+                          <Skeleton className="h-4 w-20" />
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))
+                ) : filteredEntries.length > 0 ? (
                   filteredEntries.map((entry) => (
                     <TableRow key={entry.weight_entry_id}>
                       <TableCell className="font-medium whitespace-nowrap">

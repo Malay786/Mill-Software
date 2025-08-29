@@ -11,6 +11,7 @@ import {
   useCreateWeightBridgeEntryMutation,
   useGenerateEntryPDFMutation,
   useGetSuppliersDropdownQuery,
+  useCleanupSessionMutation,
 } from "@/store/api";
 import {
   AlertDialog,
@@ -116,6 +117,9 @@ export function WeightBridgeComparisonModal({
   const [showConfirmFinalize, setShowConfirmFinalize] = useState(false);
   const [documentComparisons, setDocumentComparisons] = useState<DocumentComparison[]>([]);
   const [activeTab, setActiveTab] = useState("comparison");
+  const [allFieldsFinalized, setAllFieldsFinalized] = useState(false);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [canAccessWeightEntry, setCanAccessWeightEntry] = useState(false);
   const [selectedData, setSelectedData] = useState<Record<string, string>>({}); // Track which document's data is selected for each field
   const [errorDialog, setErrorDialog] = useState<{ show: boolean; title: string; message: string }>({
     show: false,
@@ -127,6 +131,7 @@ export function WeightBridgeComparisonModal({
   const [createWeightBridgeEntry, { isLoading: isCreatingEntry }] = useCreateWeightBridgeEntryMutation();
   const [generateEntryPDF, { isLoading: isGeneratingPDF }] = useGenerateEntryPDFMutation();
   const { data: suppliersData, isLoading: isLoadingSuppliers } = useGetSuppliersDropdownQuery();
+  const [cleanupSession] = useCleanupSessionMutation();
 
   // Update form data when selections change
   useEffect(() => {
@@ -134,6 +139,40 @@ export function WeightBridgeComparisonModal({
       updateFormDataFromSelections();
     }
   }, [selectedData, documentComparisons]);
+
+  // Check if all mismatch fields have been finalized with dropdown selections
+  useEffect(() => {
+    if (fieldMismatches.length > 0) {
+      const allFieldsSelected = fieldMismatches.every(mismatch => 
+        selectedData[mismatch.field] !== undefined && selectedData[mismatch.field] !== ''
+      );
+      setAllFieldsFinalized(allFieldsSelected);
+    } else {
+      setAllFieldsFinalized(true); // No mismatches means all fields are finalized
+    }
+  }, [selectedData, fieldMismatches]);
+
+  // Auto-compare documents when modal opens
+  useEffect(() => {
+    if (open && !documentsCompared) {
+      // Small delay to ensure data is loaded
+      const timer = setTimeout(() => {
+        handleCompareDocuments();
+        setIsInitialLoading(false);
+      }, 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [open]);
+
+  // Reset states when modal opens
+  useEffect(() => {
+    if (open) {
+      setIsInitialLoading(true);
+      setDocumentsCompared(false);
+      setCanAccessWeightEntry(false);
+      setActiveTab("comparison");
+    }
+  }, [open]);
 
   // Helper function to show error dialog
   const showErrorDialog = (title: string, message: string) => {
@@ -217,7 +256,73 @@ export function WeightBridgeComparisonModal({
       comparisonData.vehicleNumber,
       comparisonData.supplierId
     ];
-    return required.some(v => !v || String(v).trim() === '');
+    return required.some(v => !v || (typeof v === 'string' ? v.trim() === '' : String(v).trim() === ''));
+  };
+
+  // Validate that a value is a positive number (> 0)
+  const isValidPositiveNumber = (value: string): boolean => {
+    const num = parseFloat(value);
+    return !isNaN(num) && num > 0;
+  };
+
+  // Handle numeric input with validation for positive numbers only
+  const handleNumericInput = (value: string, field: keyof ComparisonData) => {
+    // Allow empty string for clearing the field
+    if (value === '') {
+      setComparisonData(prev => ({...prev, [field]: value}));
+      return;
+    }
+
+    // Allow only numbers and decimal point
+    const numericRegex = /^\d*\.?\d*$/;
+    if (numericRegex.test(value)) {
+      setComparisonData(prev => ({...prev, [field]: value}));
+    }
+  };
+
+  // Handle integer input (for bag count) with validation for positive numbers only
+  const handleIntegerInput = (value: string, field: keyof ComparisonData) => {
+    // Allow empty string for clearing the field
+    if (value === '') {
+      setComparisonData(prev => ({...prev, [field]: value}));
+      return;
+    }
+
+    // Allow only integers
+    const integerRegex = /^\d+$/;
+    if (integerRegex.test(value)) {
+      setComparisonData(prev => ({...prev, [field]: value}));
+    }
+  };
+
+  // Check if numeric fields have valid positive values
+  const hasValidNumericFields = (): boolean => {
+    const numericFields = {
+      grossWeight: comparisonData.grossWeight,
+      scannedWeight: comparisonData.scannedWeight,
+      rate: comparisonData.rate,
+      bag: comparisonData.bag
+    };
+
+    // All numeric fields that have values should be positive
+    for (const [fieldName, value] of Object.entries(numericFields)) {
+      const stringValue = String(value || '');
+      if (value && stringValue.trim() !== '') {
+        if (fieldName === 'bag') {
+          // Bag count should be a positive integer
+          const num = parseInt(stringValue);
+          if (isNaN(num) || num <= 0) {
+            return false;
+          }
+        } else {
+          // Other fields should be positive numbers (can be decimal)
+          if (!isValidPositiveNumber(stringValue)) {
+            return false;
+          }
+        }
+      }
+    }
+    return true;
   };
 
   const getComparisonStatus = (field: string): 'match' | 'mismatch' | 'warning' => {
@@ -602,11 +707,22 @@ export function WeightBridgeComparisonModal({
     }
   };
 
-  const handleDiscardAndGoToStep1 = () => {
+  const handleDiscardAndGoToStep1 = async () => {
     localStorage.removeItem('billData');
+    
+    // Clean up session and images
+    if (currentSessionId) {
+      try {
+        await cleanupSession(currentSessionId).unwrap();
+        console.log('Session cleaned up successfully');
+      } catch (error) {
+        console.error('Failed to cleanup session:', error);
+      }
+    }
+    
     show({
       title: "Data Discarded",
-      description: "Returning to step 1.",
+      description: "Session cleared. Returning to step 1.",
       variant: 'default',
     });
     onOpenChange(false);
@@ -614,6 +730,29 @@ export function WeightBridgeComparisonModal({
       onGoToStep1();
     } else {
       onComplete();
+    }
+  };
+
+  const handleCancelAndClose = async () => {
+    localStorage.removeItem('billData');
+    
+    // Clean up session and images
+    if (currentSessionId) {
+      try {
+        await cleanupSession(currentSessionId).unwrap();
+        console.log('Session cleaned up successfully');
+      } catch (error) {
+        console.error('Failed to cleanup session:', error);
+      }
+    }
+    
+    onOpenChange(false);
+  };
+
+  const handleNextClick = () => {
+    if (allFieldsFinalized) {
+      setCanAccessWeightEntry(true);
+      setActiveTab('entry');
     }
   };
 
@@ -753,16 +892,17 @@ export function WeightBridgeComparisonModal({
       return;
     }
 
-    if (hasMismatch) {
+    // Since data is finalized with dropdown selections, no need to show mismatch warning
+    if (allFieldsFinalized || !hasMismatch) {
+      try {
+        await finalizeEntry();
+      } catch (error: any) {
+        // Error already handled in finalizeEntry, no need to handle again
+        console.error("Error in handleFinalSave:", error);
+      }
+    } else {
       setShowConfirmFinalize(true);
       return;
-    }
-
-    try {
-      await finalizeEntry();
-    } catch (error: any) {
-      // Error already handled in finalizeEntry, no need to handle again
-      console.error("Error in handleFinalSave:", error);
     }
   };
 
@@ -781,14 +921,12 @@ export function WeightBridgeComparisonModal({
             Frontend Document Comparison
           </div>
 
-          <div className="flex justify-end">
-            <Button 
-              onClick={handleCompareDocuments}
-              disabled={isComparing}
-            >
-              {isComparing ? 'Comparing Documents...' : 'Compare Documents'}
-            </Button>
-          </div>
+          {isInitialLoading && (
+            <div className="flex justify-center items-center py-8">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+              <span className="ml-2">Loading and comparing documents...</span>
+            </div>
+          )}
 
           {validationErrors.length > 0 && (
             <div className="bg-destructive/10 border border-destructive rounded-lg p-4">
@@ -816,13 +954,23 @@ export function WeightBridgeComparisonModal({
             </div>
           )}
 
-          <Tabs value={activeTab} onValueChange={setActiveTab}>
+          <Tabs value={activeTab} onValueChange={(value) => {
+            // Only allow tab change to 'entry' if canAccessWeightEntry is true
+            if (value === 'entry' && !canAccessWeightEntry) {
+              return; // Prevent tab change
+            }
+            setActiveTab(value);
+          }}>
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="comparison" className="flex items-center gap-2">
                 <FileText className="h-4 w-4" />
                 Document Comparison
               </TabsTrigger>
-              <TabsTrigger value="entry" className="flex items-center gap-2">
+              <TabsTrigger 
+                value="entry" 
+                className={`flex items-center gap-2 ${!canAccessWeightEntry ? 'opacity-50 cursor-not-allowed' : ''}`}
+                disabled={!canAccessWeightEntry}
+              >
                 <Scale className="h-4 w-4" />
                 Weight Bridge Entry
               </TabsTrigger>
@@ -970,10 +1118,19 @@ export function WeightBridgeComparisonModal({
                       <Label htmlFor="grossWeight">Gross Weight of Truck *</Label>
                       <Input
                         id="grossWeight"
+                        type="number"
+                        min="0"
+                        step="0.01"
                         value={comparisonData.grossWeight}
-                        onChange={(e) => setComparisonData(prev => ({...prev, grossWeight: e.target.value}))}
-                        placeholder="Enter gross weight"
+                        onChange={(e) => handleNumericInput(e.target.value, 'grossWeight')}
+                        placeholder="Enter gross weight (must be > 0)"
+                        className={comparisonData.grossWeight && !isValidPositiveNumber(String(comparisonData.grossWeight)) ? "border-destructive" : ""}
                       />
+                      {comparisonData.grossWeight && !isValidPositiveNumber(String(comparisonData.grossWeight)) && (
+                        <p className="text-destructive text-xs mt-1">
+                          Gross weight must be a positive number greater than 0
+                        </p>
+                      )}
                     </div>
 
 
@@ -984,7 +1141,6 @@ export function WeightBridgeComparisonModal({
                         id="vehicleNumber"
                         value={comparisonData.vehicleNumber}
                         onChange={(e) => setComparisonData(prev => ({...prev, vehicleNumber: e.target.value}))}
-                        className={hasFieldMismatch('vehicle_number') ? "border-destructive" : ""}
                         placeholder="Enter vehicle number"
                       />
                     </div>
@@ -996,7 +1152,7 @@ export function WeightBridgeComparisonModal({
                         onValueChange={(value) => setComparisonData(prev => ({...prev, supplierId: value}))}
                         disabled={isLoadingSuppliers}
                       >
-                        <SelectTrigger className={hasFieldMismatch('supplier_name') ? "border-destructive" : ""}>
+                        <SelectTrigger>
                           <SelectValue placeholder={isLoadingSuppliers ? "Loading suppliers..." : "Select supplier"} />
                         </SelectTrigger>
                         <SelectContent>
@@ -1033,14 +1189,9 @@ export function WeightBridgeComparisonModal({
                           )}
                         </SelectContent>
                       </Select>
-                      {hasFieldMismatch('supplier_name') && (
-                        <p className="text-destructive text-xs mt-1">
-                          Mismatch detected in supplier name across documents
-                        </p>
-                      )}
-                      {comparisonData.supplierId && !hasFieldMismatch('supplier_name') && (
+                      {comparisonData.supplierId && (
                         <p className="text-green-600 text-xs mt-1">
-                          ✓ Supplier auto-selected based on scanned documents
+                          ✓ Supplier selected based on document data
                         </p>
                       )}
                     </div>
@@ -1061,30 +1212,57 @@ export function WeightBridgeComparisonModal({
                       <Label htmlFor="rate">Rate</Label>
                       <Input
                         id="rate"
+                        type="number"
+                        min="0"
+                        step="0.01"
                         value={comparisonData.rate}
-                        onChange={(e) => setComparisonData(prev => ({...prev, rate: e.target.value}))}
-                        placeholder="Enter rate"
+                        onChange={(e) => handleNumericInput(e.target.value, 'rate')}
+                        placeholder="Enter rate (must be > 0)"
+                        className={comparisonData.rate && !isValidPositiveNumber(String(comparisonData.rate)) ? "border-destructive" : ""}
                       />
+                      {comparisonData.rate && !isValidPositiveNumber(String(comparisonData.rate)) && (
+                        <p className="text-destructive text-xs mt-1">
+                          Rate must be a positive number greater than 0
+                        </p>
+                      )}
                     </div>
 
                     <div>
                       <Label htmlFor="bag">Bag Count</Label>
                       <Input
                         id="bag"
+                        type="number"
+                        min="1"
+                        step="1"
                         value={comparisonData.bag}
-                        onChange={(e) => setComparisonData(prev => ({...prev, bag: e.target.value}))}
-                        placeholder="Enter bag count"
+                        onChange={(e) => handleIntegerInput(e.target.value, 'bag')}
+                        placeholder="Enter bag count (must be > 0)"
+                        className={comparisonData.bag && (isNaN(parseInt(String(comparisonData.bag))) || parseInt(String(comparisonData.bag)) <= 0) ? "border-destructive" : ""}
                       />
+                      {comparisonData.bag && (isNaN(parseInt(String(comparisonData.bag))) || parseInt(String(comparisonData.bag)) <= 0) && (
+                        <p className="text-destructive text-xs mt-1">
+                          Bag count must be a positive integer greater than 0
+                        </p>
+                      )}
                     </div>
 
                     <div>
                       <Label htmlFor="scannedWeight">Bill Weight</Label>
                       <Input
                         id="scannedWeight"
+                        type="number"
+                        min="0"
+                        step="0.01"
                         value={comparisonData.scannedWeight}
-                        onChange={(e) => setComparisonData(prev => ({...prev, scannedWeight: e.target.value}))}
-                        placeholder="Enter bill weight"
+                        onChange={(e) => handleNumericInput(e.target.value, 'scannedWeight')}
+                        placeholder="Enter bill weight (must be > 0)"
+                        className={comparisonData.scannedWeight && !isValidPositiveNumber(String(comparisonData.scannedWeight)) ? "border-destructive" : ""}
                       />
+                      {comparisonData.scannedWeight && !isValidPositiveNumber(String(comparisonData.scannedWeight)) && (
+                        <p className="text-destructive text-xs mt-1">
+                          Bill weight must be a positive number greater than 0
+                        </p>
+                      )}
                     </div>
 
                     <div>
@@ -1108,10 +1286,16 @@ export function WeightBridgeComparisonModal({
                     </div>
                   </div>
 
-                  <div className="flex justify-end mt-6">
+                  <div className="flex justify-between mt-6">
+                    <Button 
+                      variant="outline"
+                      onClick={handleCancelAndClose}
+                    >
+                      Cancel
+                    </Button>
                     <Button 
                       onClick={handleFinalSave}
-                      disabled={isCreatingEntry || isGeneratingPDF || isAnyRequiredFieldEmpty()}
+                      disabled={isCreatingEntry || isGeneratingPDF || isAnyRequiredFieldEmpty() || !hasValidNumericFields()}
                       className="flex items-center gap-2"
                     >
                       {isCreatingEntry ? (
@@ -1137,16 +1321,19 @@ export function WeightBridgeComparisonModal({
             </TabsContent>
           </Tabs>
 
-          <div className="flex justify-between">
-            <Button variant="destructive" onClick={handleDiscardAndGoToStep1}>
-              Discard and Go to Step 1
-            </Button>
-            <div className="flex gap-2 ml-auto">
-              <Button variant="outline" onClick={() => onOpenChange(false)}>
+          {activeTab === 'comparison' && (
+            <div className="flex justify-between">
+              <Button variant="outline" onClick={handleCancelAndClose}>
                 Cancel
               </Button>
+              <Button 
+                onClick={handleNextClick}
+                disabled={!documentsCompared || (hasMismatch && !allFieldsFinalized)}
+              >
+                Next
+              </Button>
             </div>
-          </div>
+          )}
         </div>
       </DialogContent>
 

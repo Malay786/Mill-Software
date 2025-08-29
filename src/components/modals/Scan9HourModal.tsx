@@ -12,6 +12,7 @@ import {
   useScanNineHourDocumentMutation,
   useValidateNineHourDocumentMutation,
   useSaveNineHourDocumentMutation,
+  useCleanupSessionMutation,
   DocumentUploadRequest,
   ValidationRequest,
 } from "@/store/api";
@@ -38,6 +39,17 @@ interface NineHourData {
 }
 
 export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcessed, initialData, sessionId }: Scan9HourModalProps) {
+  // Cleanup function
+  const handleCleanup = async () => {
+    if (currentSessionId) {
+      try {
+        await cleanupSession(currentSessionId).unwrap();
+        console.log('Session cleaned up successfully');
+      } catch (error) {
+        console.error('Failed to cleanup session:', error);
+      }
+    }
+  };
   const { show } = useToast();
   const { user: currentUser } = useAppSelector((state) => state.auth);
   
@@ -52,6 +64,7 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
   const [scanNineHour, { isLoading: isScanningNineHour }] = useScanNineHourDocumentMutation();
   const [validateNineHour, { isLoading: isValidatingNineHour }] = useValidateNineHourDocumentMutation();
   const [saveNineHour, { isLoading: isSavingNineHour }] = useSaveNineHourDocumentMutation();
+  const [cleanupSession] = useCleanupSessionMutation();
 
   const [nineHourData, setNineHourData] = useState<NineHourData>({
     supplierName: initialData?.supplierName || "",
@@ -227,7 +240,12 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
 
   return (
     <>
-      <Dialog open={open && !showGatePassModal} onOpenChange={onOpenChange}>
+      <Dialog open={open && !showGatePassModal} onOpenChange={async (newOpen) => {
+        if (!newOpen) {
+          await handleCleanup();
+        }
+        onOpenChange(newOpen);
+      }}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>Scan 9R Document</DialogTitle>
@@ -370,7 +388,15 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
       {showGatePassModal && (
         <ScanGatePassModal
           open={showGatePassModal}
-          onOpenChange={setShowGatePassModal}
+          onOpenChange={(open) => {
+            if (!open) {
+              // Close everything when GatePass modal is closed
+              setShowGatePassModal(false);
+              onOpenChange(false); // Close this modal too
+            } else {
+              setShowGatePassModal(open);
+            }
+          }}
           onComplete={handleGatePassComplete}
           onTruckProcessed={onTruckProcessed}
           sessionId={currentSessionId}

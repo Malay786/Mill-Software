@@ -138,6 +138,7 @@ export const {
   useGetOCRSessionsQuery,
   useGetOCRSessionDetailsQuery,
   useDiscardOCRSessionMutation,
+  useCleanupSessionMutation,
 
   // Document Scanning hooks
   useScanBillDocumentMutation,
@@ -163,6 +164,7 @@ export const {
   // Weight Bridge Integration hooks
   useFinalizeWeightBridgeEntryMutation,
   useCreateOperatorDeductionsMutation,
+  useUpdateOperatorDeductionsMutation,
   useAdminUpdateDeductionMutation,
   useUpdateBalSaudaMutation,
 

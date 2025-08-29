@@ -325,11 +325,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label className="text-sm font-medium text-muted-foreground">Delivery Type</Label>
-                    <Badge variant="outline">{firstEntry?.purchase_order?.delivery_type || "N/A"}</Badge>
-                  </div>
+                <div className="grid grid-cols-1 gap-4">
                   <div>
                     <Label className="text-sm font-medium text-muted-foreground">Broker</Label>
                     <p className="text-base font-medium">{firstEntry?.purchase_order?.broker_name || "N/A"}</p>
@@ -533,9 +529,6 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                               <div className="flex items-center gap-2">
                                 <Badge variant="outline">#{entry.order}</Badge>
                                 <span className="font-medium">{entry.vehicle_no}</span>
-                                <Badge variant={entry.delivery_type === 'FULL' ? 'default' : 'secondary'}>
-                                  {entry.delivery_type}
-                                </Badge>
                               </div>
                               <div className="text-right">
                                 <div className="text-sm font-medium">{formatNumber(entry.bill_weight)} qtl</div>

@@ -12,6 +12,7 @@ import {
   useScanGatePassDocumentMutation,
   useValidateGatePassDocumentMutation,
   useSaveGatePassDocumentMutation,
+  useCleanupSessionMutation,
   DocumentUploadRequest,
   ValidationRequest,
 } from "@/store/api";
@@ -37,6 +38,17 @@ interface GatePassData {
 }
 
 export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProcessed, sessionId }: ScanGatePassModalProps) {
+  // Cleanup function
+  const handleCleanup = async () => {
+    if (currentSessionId) {
+      try {
+        await cleanupSession(currentSessionId).unwrap();
+        console.log('Session cleaned up successfully');
+      } catch (error) {
+        console.error('Failed to cleanup session:', error);
+      }
+    }
+  };
   const { show } = useToast();
   const { user: currentUser } = useAppSelector((state) => state.auth);
   
@@ -51,6 +63,7 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
   const [scanGatePass, { isLoading: isScanningGatePass }] = useScanGatePassDocumentMutation();
   const [validateGatePass, { isLoading: isValidatingGatePass }] = useValidateGatePassDocumentMutation();
   const [saveGatePass, { isLoading: isSavingGatePass }] = useSaveGatePassDocumentMutation();
+  const [cleanupSession] = useCleanupSessionMutation();
 
   const [gatePassData, setGatePassData] = useState<GatePassData>({
     supplierName: "",
@@ -227,7 +240,12 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
 
   return (
     <>
-      <Dialog open={open && !showWeightBridgeModal} onOpenChange={onOpenChange}>
+      <Dialog open={open && !showWeightBridgeModal} onOpenChange={async (newOpen) => {
+        if (!newOpen) {
+          await handleCleanup();
+        }
+        onOpenChange(newOpen);
+      }}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>Scan Gate Pass</DialogTitle>
@@ -368,7 +386,15 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
       {showWeightBridgeModal && (
         <WeightBridgeComparisonModal
           open={showWeightBridgeModal}
-          onOpenChange={setShowWeightBridgeModal}
+          onOpenChange={(open) => {
+            if (!open) {
+              // Close everything when WeightBridge modal is closed
+              setShowWeightBridgeModal(false);
+              onOpenChange(false); // Close this modal too
+            } else {
+              setShowWeightBridgeModal(open);
+            }
+          }}
           onComplete={handleWeightBridgeComplete}
           onTruckProcessed={onTruckProcessed}
           sessionId={currentSessionId}

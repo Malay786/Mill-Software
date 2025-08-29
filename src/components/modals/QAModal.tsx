@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { X, Plus, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAppSelector } from "@/store/hooks";
-import { useCreateOperatorDeductionsMutation, useGetEntryDeductionQuery, useAdminUpdateDeductionMutation } from "@/store/api";
+import { useCreateOperatorDeductionsMutation, useUpdateOperatorDeductionsMutation, useGetEntryDeductionQuery, useAdminUpdateDeductionMutation } from "@/store/api";
 import { DeductionDetailResponse } from "@/store/api/types";
 
 interface QAModalProps {
@@ -67,7 +67,8 @@ interface RemarkData {
 export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
   const { user } = useAppSelector((state) => state.auth);
   const { toast } = useToast();
-  const [createOperatorDeductions, { isLoading: isSavingOperator }] = useCreateOperatorDeductionsMutation();
+  const [createOperatorDeductions, { isLoading: isCreatingOperator }] = useCreateOperatorDeductionsMutation();
+  const [updateOperatorDeductions, { isLoading: isUpdatingOperator }] = useUpdateOperatorDeductionsMutation();
   const [adminUpdateDeduction, { isLoading: isSavingAdmin }] = useAdminUpdateDeductionMutation();
 
   // Fetch existing deduction data if truck ID is available
@@ -100,6 +101,33 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
 
   // OP/INOP Section - only for admin
   const [opInopValue, setOpInopValue] = useState<string>("");
+
+  // Validation helper functions
+  const isValidDecimalNumber = (value: string): boolean => {
+    const num = parseFloat(value);
+    return !isNaN(num) && num >= 0;
+  };
+
+  const isValidPositiveInteger = (value: string): boolean => {
+    const num = parseInt(value);
+    return !isNaN(num) && num >= 0 && Number.isInteger(Number(value));
+  };
+
+  const handleDecimalInput = (value: string): string => {
+    // Allow empty string for clearing
+    if (value === '') return value;
+    // Allow only numbers and decimal point, up to 2 decimal places
+    const decimalRegex = /^\d*\.?\d{0,2}$/;
+    return decimalRegex.test(value) ? value : '';
+  };
+
+  const handleIntegerInput = (value: string): string => {
+    // Allow empty string for clearing
+    if (value === '') return value;
+    // Allow only positive integers
+    const integerRegex = /^\d*$/;
+    return integerRegex.test(value) ? value : '';
+  };
 
   // Effect to populate form with existing deduction data or reset to defaults
   useEffect(() => {
@@ -272,9 +300,38 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
           extra_deductions
         };
 
-        await createOperatorDeductions(payload).unwrap();
-
-        toast({ title: 'QA Data Submitted', description: 'Deductions submitted successfully.' });
+        // Use update if existing data exists, create if not
+        if (existingDeduction) {
+          // Use the deduction ID for updating
+          const updatePayload = {
+            protein_deductions: protein_deductions.map(p => ({
+              stack_no: p.stack_no,
+              protein_percentage: p.protein_percentage,
+              remark: p.remark,
+              no_of_bags: p.no_of_bags
+            })),
+            moisture_deductions: moisture_deductions.map(m => ({
+              stack_no: m.stack_no,
+              moisture_percentage: m.moisture_percentage,
+              remark: m.remark,
+              no_of_bags: m.no_of_bags
+            })),
+            bardana_deductions: bardana_deductions,
+            extra_deductions: extra_deductions.map(e => ({
+              remark: e.remark,
+              no_of_bags: e.no_of_bags
+            }))
+          };
+          
+          await updateOperatorDeductions({ 
+            deductionId: existingDeduction.deduction_id, 
+            payload: updatePayload 
+          }).unwrap();
+          toast({ title: 'QA Data Updated', description: 'Deductions updated successfully.' });
+        } else {
+          await createOperatorDeductions(payload).unwrap();
+          toast({ title: 'QA Data Submitted', description: 'Deductions submitted successfully.' });
+        }
         onOpenChange(false);
         return;
       } catch (error: any) {
@@ -495,14 +552,27 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                     <div>
                       <Input
                         id={`proteinContent-${index}`}
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.01"
                         value={row.proteinContent}
                         onChange={(e) => {
-                          const updated = [...proteinRows];
-                          updated[index].proteinContent = e.target.value;
-                          setProteinRows(updated);
+                          const newValue = handleDecimalInput(e.target.value);
+                          if (newValue !== '' || e.target.value === '') {
+                            const updated = [...proteinRows];
+                            updated[index].proteinContent = newValue;
+                            setProteinRows(updated);
+                          }
                         }}
-                        placeholder="Enter protein content"
+                        placeholder="Enter protein content % (0-100)"
+                        className={row.proteinContent && !isValidDecimalNumber(row.proteinContent) ? "border-destructive" : ""}
                       />
+                      {row.proteinContent && !isValidDecimalNumber(row.proteinContent) && (
+                        <p className="text-destructive text-xs mt-1">
+                          Protein content must be a valid decimal number
+                        </p>
+                      )}
                     </div>
                     <div>
                       <Input
@@ -520,28 +590,53 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                     <div>
                       <Input
                         id={`proteinDeduction-${index}`}
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.01"
                         value={row.deduction}
                         onChange={(e) => {
-                          const updated = [...proteinRows];
-                          updated[index].deduction = e.target.value;
-                          setProteinRows(updated);
+                          const newValue = handleDecimalInput(e.target.value);
+                          if (newValue !== '' || e.target.value === '') {
+                            const updated = [...proteinRows];
+                            updated[index].deduction = newValue;
+                            setProteinRows(updated);
+                          }
                         }}
-                        placeholder="Enter deduction"
+                        placeholder="Enter deduction % (0-100)"
+                        className={row.deduction && !isValidDecimalNumber(row.deduction) ? "border-destructive" : ""}
                       />
+                      {row.deduction && !isValidDecimalNumber(row.deduction) && (
+                        <p className="text-destructive text-xs mt-1">
+                          Deduction must be a valid decimal number
+                        </p>
+                      )}
                     </div>
                     )}
                     {user?.role === 'ADMIN' && (
                     <div>
                       <Input
                         id={`proteinBags-${index}`}
+                        type="number"
+                        min="0"
+                        step="1"
                         value={row.noOfBags}
                         onChange={(e) => {
-                          const updated = [...proteinRows];
-                          updated[index].noOfBags = e.target.value;
-                          setProteinRows(updated);
+                          const newValue = handleIntegerInput(e.target.value);
+                          if (newValue !== '' || e.target.value === '') {
+                            const updated = [...proteinRows];
+                            updated[index].noOfBags = newValue;
+                            setProteinRows(updated);
+                          }
                         }}
-                        placeholder="Enter number of bags"
+                        placeholder="Enter number of bags (integer)"
+                        className={row.noOfBags && !isValidPositiveInteger(row.noOfBags) ? "border-destructive" : ""}
                       />
+                      {row.noOfBags && !isValidPositiveInteger(row.noOfBags) && (
+                        <p className="text-destructive text-xs mt-1">
+                          No of bags must be a positive integer
+                        </p>
+                      )}
                     </div>
                     )}
                     <div className="flex justify-center">
@@ -872,25 +967,19 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
           {user?.role === 'ADMIN' && (
             <TabsContent value="op-inop" className="space-y-4">
               <h3 className="text-lg font-semibold">OP/INOP Section</h3>
-              <div className="flex justify-end mb-4">
-                <Button size="sm" onClick={() => setOpInopValue(opInopValue === 'OP' ? 'INOP' : 'OP')}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Toggle OP/INOP
-                </Button>
-              </div>
               <div className="space-y-4">
                 <div className="grid gap-4">
-                  <div className="grid gap-4 items-end grid-cols-1 md:grid-cols-2">
+                  <div className="grid gap-4 items-center grid-cols-1 md:grid-cols-2">
                     <div>
-                      <Label className="text-sm font-medium text-muted-foreground">OP/INOP</Label>
+                      <Label htmlFor="opInopSelect" className="text-sm font-medium">Select OP/INOP Status</Label>
                     </div>
                     <div>
                       <Select
                         value={opInopValue}
                         onValueChange={(value) => setOpInopValue(value)}
                       >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select OP/INOP" />
+                        <SelectTrigger id="opInopSelect">
+                          <SelectValue placeholder="Select OP/INOP status" />
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="OP">OP</SelectItem>
@@ -912,9 +1001,11 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                 <Button 
         onClick={handleSave} 
         className="w-full sm:w-auto" 
-        disabled={isSavingOperator || isSavingAdmin || isLoadingDeduction}
+        disabled={isCreatingOperator || isUpdatingOperator || isSavingAdmin || isLoadingDeduction}
       >
-        {isSavingOperator ? 'Saving...' : isSavingAdmin ? 'Updating...' : user?.role === 'ADMIN' ? 'Update Deduction Percentages' : 'Save QA Data'}
+        {isCreatingOperator ? 'Saving...' : isUpdatingOperator ? 'Updating...' : isSavingAdmin ? 'Updating...' : 
+         user?.role === 'ADMIN' ? 'Update Deduction Percentages' : 
+         (existingDeduction ? 'Update QA Data' : 'Save QA Data')}
           </Button>
         </div>
       </DialogContent>

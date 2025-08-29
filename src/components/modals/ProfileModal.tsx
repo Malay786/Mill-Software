@@ -43,6 +43,7 @@ interface ChangePasswordRequest {
 export function ProfileModal({ open, onOpenChange }: ProfileModalProps) {
   const { show } = useToast();
   const { user: currentUser } = useAppSelector((state) => state.auth);
+  const isAdmin = currentUser?.role === 'ADMIN';
   const [changePassword, { isLoading: isChangingPassword }] = useChangePasswordMutation();
   const [updateProfile, { isLoading: isUpdating }] = useUpdateProfileMutation();
   
@@ -222,9 +223,9 @@ export function ProfileModal({ open, onOpenChange }: ProfileModalProps) {
           </div>
         ) : profile ? (
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="grid w-full grid-cols-2">
+            <TabsList className={`grid w-full ${isAdmin ? 'grid-cols-2' : 'grid-cols-1'}`}>
               <TabsTrigger value="profile">Profile</TabsTrigger>
-              <TabsTrigger value="password">Change Password</TabsTrigger>
+              {isAdmin && <TabsTrigger value="password">Change Password</TabsTrigger>}
             </TabsList>
 
             <TabsContent value="profile" className="space-y-4">
@@ -297,125 +298,129 @@ export function ProfileModal({ open, onOpenChange }: ProfileModalProps) {
                     </div>
                   </div>
 
-                  <Button 
-                    onClick={handleUpdateProfile}
-                    disabled={isUpdating}
-                    className="w-full"
-                  >
-                    {isUpdating ? (
-                      <>
-                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
-                        Updating...
-                      </>
-                    ) : (
-                      <>
-                        <Save className="h-4 w-4 mr-2" />
-                        Update Profile
-                      </>
-                    )}
-                  </Button>
+                  {isAdmin && (
+                    <Button 
+                      onClick={handleUpdateProfile}
+                      disabled={isUpdating}
+                      className="w-full"
+                    >
+                      {isUpdating ? (
+                        <>
+                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
+                          Updating...
+                        </>
+                      ) : (
+                        <>
+                          <Save className="h-4 w-4 mr-2" />
+                          Update Profile
+                        </>
+                      )}
+                    </Button>
+                  )}
                 </CardContent>
               </Card>
             </TabsContent>
 
-            <TabsContent value="password" className="space-y-4">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Lock className="h-4 w-4" />
-                    Change Password
-                  </CardTitle>
-                  <CardDescription>
-                    Update your password to keep your account secure
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                                            <div>
-                            <Label htmlFor="old-password">Current Password</Label>
-                            <div className="relative">
-                              <Input
-                                id="old-password"
-                                type={showPasswords.current ? "text" : "password"}
-                                value={passwordForm.old_password}
-                                onChange={(e) => setPasswordForm(prev => ({ ...prev, old_password: e.target.value }))}
-                                placeholder="Enter current password"
-                              />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="absolute right-0 top-0 h-full px-3"
-                        onClick={() => setShowPasswords(prev => ({ ...prev, current: !prev.current }))}
-                      >
-                        {showPasswords.current ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </Button>
+            {isAdmin && (
+              <TabsContent value="password" className="space-y-4">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Lock className="h-4 w-4" />
+                      Change Password
+                    </CardTitle>
+                    <CardDescription>
+                      Update your password to keep your account secure
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                                              <div>
+                              <Label htmlFor="old-password">Current Password</Label>
+                              <div className="relative">
+                                <Input
+                                  id="old-password"
+                                  type={showPasswords.current ? "text" : "password"}
+                                  value={passwordForm.old_password}
+                                  onChange={(e) => setPasswordForm(prev => ({ ...prev, old_password: e.target.value }))}
+                                  placeholder="Enter current password"
+                                />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="absolute right-0 top-0 h-full px-3"
+                          onClick={() => setShowPasswords(prev => ({ ...prev, current: !prev.current }))}
+                        >
+                          {showPasswords.current ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </Button>
+                      </div>
                     </div>
-                  </div>
 
-                  <div>
-                    <Label htmlFor="new-password">New Password</Label>
-                    <div className="relative">
-                      <Input
-                        id="new-password"
-                        type={showPasswords.new ? "text" : "password"}
-                        value={passwordForm.new_password}
-                        onChange={(e) => setPasswordForm(prev => ({ ...prev, new_password: e.target.value }))}
-                        placeholder="Enter new password"
-                      />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="absolute right-0 top-0 h-full px-3"
-                        onClick={() => setShowPasswords(prev => ({ ...prev, new: !prev.new }))}
-                      >
-                        {showPasswords.new ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </Button>
+                    <div>
+                      <Label htmlFor="new-password">New Password</Label>
+                      <div className="relative">
+                        <Input
+                          id="new-password"
+                          type={showPasswords.new ? "text" : "password"}
+                          value={passwordForm.new_password}
+                          onChange={(e) => setPasswordForm(prev => ({ ...prev, new_password: e.target.value }))}
+                          placeholder="Enter new password"
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="absolute right-0 top-0 h-full px-3"
+                          onClick={() => setShowPasswords(prev => ({ ...prev, new: !prev.new }))}
+                        >
+                          {showPasswords.new ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </Button>
+                      </div>
                     </div>
-                  </div>
 
-                                            <div>
-                            <Label htmlFor="confirm-password">Confirm New Password</Label>
-                            <div className="relative">
-                              <Input
-                                id="confirm-password"
-                                type={showPasswords.confirm ? "text" : "password"}
-                                value={passwordForm.new_password_confirm}
-                                onChange={(e) => setPasswordForm(prev => ({ ...prev, new_password_confirm: e.target.value }))}
-                                placeholder="Confirm new password"
-                              />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="absolute right-0 top-0 h-full px-3"
-                        onClick={() => setShowPasswords(prev => ({ ...prev, confirm: !prev.confirm }))}
-                      >
-                        {showPasswords.confirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </Button>
+                                              <div>
+                              <Label htmlFor="confirm-password">Confirm New Password</Label>
+                              <div className="relative">
+                                <Input
+                                  id="confirm-password"
+                                  type={showPasswords.confirm ? "text" : "password"}
+                                  value={passwordForm.new_password_confirm}
+                                  onChange={(e) => setPasswordForm(prev => ({ ...prev, new_password_confirm: e.target.value }))}
+                                  placeholder="Confirm new password"
+                                />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="absolute right-0 top-0 h-full px-3"
+                          onClick={() => setShowPasswords(prev => ({ ...prev, confirm: !prev.confirm }))}
+                        >
+                          {showPasswords.confirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </Button>
+                      </div>
                     </div>
-                  </div>
 
-                  <Button 
-                    onClick={handleChangePassword}
-                    disabled={isChangingPassword}
-                    className="w-full"
-                  >
-                    {isChangingPassword ? (
-                      <>
-                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
-                        Changing Password...
-                      </>
-                    ) : (
-                      <>
-                        <Lock className="h-4 w-4 mr-2" />
-                        Change Password
-                      </>
-                    )}
-                  </Button>
-                </CardContent>
-              </Card>
-            </TabsContent>
+                    <Button 
+                      onClick={handleChangePassword}
+                      disabled={isChangingPassword}
+                      className="w-full"
+                    >
+                      {isChangingPassword ? (
+                        <>
+                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
+                          Changing Password...
+                        </>
+                      ) : (
+                        <>
+                          <Lock className="h-4 w-4 mr-2" />
+                          Change Password
+                        </>
+                      )}
+                    </Button>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+            )}
           </Tabs>
         ) : (
           <div className="text-center py-8 text-muted-foreground">
