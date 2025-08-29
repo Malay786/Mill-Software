@@ -49,11 +49,16 @@ export const buildOCREndpoints = (builder: EndpointBuilder<any, any, any>) => ({
 
   // Cleanup Session (called when modal is closed)
   cleanupSession: builder.mutation<{ success: boolean; message: string }, string>({
-    query: (sessionId) => ({
-      url: '/ocr/cleanup-session/',
-      method: 'POST',
-      body: { session_id: sessionId },
-    }),
+    query: (sessionId) => {
+      const formData = new FormData();
+      formData.append('session_id', sessionId);
+      
+      return {
+        url: '/ocr/cleanup-session/',
+        method: 'POST',
+        body: formData,
+      };
+    },
     invalidatesTags: ['OCRSession'],
   }),
 

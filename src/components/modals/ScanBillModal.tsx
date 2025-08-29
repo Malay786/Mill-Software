@@ -56,6 +56,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
   const [stateError, setStateError] = useState("");
   const [isScanning, setIsScanning] = useState(false);
   const [isValidating, setIsValidating] = useState(false);
+  const [isCleaningUp, setIsCleaningUp] = useState(false);
   const [currentSessionId, setCurrentSessionId] = useState<string>("");
   const [isPOValidated, setIsPOValidated] = useState(false);
   const [localSupplierData, setLocalSupplierData] = useState<any>(null);
@@ -391,16 +392,23 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
     }
   };
 
-  const handleModalClose = async () => {
+  const handleModalClose = async (openState?: boolean) => {
+    // If openState is false or undefined, close the modal
+    if (openState === true) {
+      return; // Don't do anything if trying to open
+    }
+    
     // Clean up session data when modal is closed
     if (currentSessionId) {
+      setIsCleaningUp(true);
       try {
         // Call cleanup API endpoint
         await cleanupSession(currentSessionId).unwrap();
-        // Silent cleanup - no need to show message
-        console.log('Session cleaned up successfully');
+        console.log('Session cleaned up successfully for session:', currentSessionId);
       } catch (error) {
         console.error('Failed to cleanup session:', error);
+      } finally {
+        setIsCleaningUp(false);
       }
     }
     resetFormData();
@@ -416,6 +424,14 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
     <>
       <Dialog open={open && !showNextModal} onOpenChange={handleModalClose}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          {isCleaningUp && (
+            <div className="absolute inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center">
+              <div className="flex flex-col items-center space-y-4">
+                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent"></div>
+                <p className="text-sm text-muted-foreground">Cleaning up session...</p>
+              </div>
+            </div>
+          )}
           <DialogHeader>
             <DialogTitle>Scan Bill Document</DialogTitle>
           </DialogHeader>

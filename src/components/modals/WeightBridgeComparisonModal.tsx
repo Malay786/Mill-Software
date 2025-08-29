@@ -112,6 +112,7 @@ export function WeightBridgeComparisonModal({
   const [warnings, setWarnings] = useState<string[]>([]);
   const [fieldMismatches, setFieldMismatches] = useState<FieldMismatch[]>([]);
   const [isComparing, setIsComparing] = useState(false);
+  const [isCleaningUp, setIsCleaningUp] = useState(false);
   const [hasMismatch, setHasMismatch] = useState(false);
   const [documentsCompared, setDocumentsCompared] = useState(false);
   const [showConfirmFinalize, setShowConfirmFinalize] = useState(false);
@@ -712,11 +713,14 @@ export function WeightBridgeComparisonModal({
     
     // Clean up session and images
     if (currentSessionId) {
+      setIsCleaningUp(true);
       try {
         await cleanupSession(currentSessionId).unwrap();
         console.log('Session cleaned up successfully');
       } catch (error) {
         console.error('Failed to cleanup session:', error);
+      } finally {
+        setIsCleaningUp(false);
       }
     }
     
@@ -738,11 +742,14 @@ export function WeightBridgeComparisonModal({
     
     // Clean up session and images
     if (currentSessionId) {
+      setIsCleaningUp(true);
       try {
         await cleanupSession(currentSessionId).unwrap();
         console.log('Session cleaned up successfully');
       } catch (error) {
         console.error('Failed to cleanup session:', error);
+      } finally {
+        setIsCleaningUp(false);
       }
     }
     
@@ -909,6 +916,14 @@ export function WeightBridgeComparisonModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
+        {isCleaningUp && (
+          <div className="absolute inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center">
+            <div className="flex flex-col items-center space-y-4">
+              <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent"></div>
+              <p className="text-sm text-muted-foreground">Cleaning up session...</p>
+            </div>
+          </div>
+        )}
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Scale className="h-5 w-5" />
