@@ -709,20 +709,7 @@ export function WeightBridgeComparisonModal({
   };
 
   const handleDiscardAndGoToStep1 = async () => {
-    localStorage.removeItem('billData');
-    
-    // Clean up session and images
-    if (currentSessionId) {
-      setIsCleaningUp(true);
-      try {
-        await cleanupSession(currentSessionId).unwrap();
-        console.log('Session cleaned up successfully');
-      } catch (error) {
-        console.error('Failed to cleanup session:', error);
-      } finally {
-        setIsCleaningUp(false);
-      }
-    }
+    await performCleanup();
     
     show({
       title: "Data Discarded",
@@ -737,7 +724,10 @@ export function WeightBridgeComparisonModal({
     }
   };
 
-  const handleCancelAndClose = async () => {
+  const performCleanup = async () => {
+    // Prevent multiple cleanup calls
+    if (isCleaningUp) return;
+    
     localStorage.removeItem('billData');
     
     // Clean up session and images
@@ -745,14 +735,16 @@ export function WeightBridgeComparisonModal({
       setIsCleaningUp(true);
       try {
         await cleanupSession(currentSessionId).unwrap();
-        console.log('Session cleaned up successfully');
       } catch (error) {
         console.error('Failed to cleanup session:', error);
       } finally {
         setIsCleaningUp(false);
       }
     }
-    
+  };
+
+  const handleCancelAndClose = async () => {
+    await performCleanup();
     onOpenChange(false);
   };
 
@@ -914,16 +906,14 @@ export function WeightBridgeComparisonModal({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={async (openState) => {
+      if (!openState) {
+        // Call cleanup when dialog is being closed
+        await performCleanup();
+        onOpenChange(false);
+      }
+    }}>
       <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
-        {isCleaningUp && (
-          <div className="absolute inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center">
-            <div className="flex flex-col items-center space-y-4">
-              <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent"></div>
-              <p className="text-sm text-muted-foreground">Cleaning up session...</p>
-            </div>
-          </div>
-        )}
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Scale className="h-5 w-5" />
@@ -1305,8 +1295,16 @@ export function WeightBridgeComparisonModal({
                     <Button 
                       variant="outline"
                       onClick={handleCancelAndClose}
+                      disabled={isCleaningUp}
                     >
-                      Cancel
+                      {isCleaningUp ? (
+                        <>
+                          <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent mr-2"></div>
+                          Cleaning...
+                        </>
+                      ) : (
+                        "Cancel"
+                      )}
                     </Button>
                     <Button 
                       onClick={handleFinalSave}
@@ -1338,8 +1336,15 @@ export function WeightBridgeComparisonModal({
 
           {activeTab === 'comparison' && (
             <div className="flex justify-between">
-              <Button variant="outline" onClick={handleCancelAndClose}>
-                Cancel
+              <Button variant="outline" onClick={handleCancelAndClose} disabled={isCleaningUp}>
+                {isCleaningUp ? (
+                  <>
+                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent mr-2"></div>
+                    Cleaning...
+                  </>
+                ) : (
+                  "Cancel"
+                )}
               </Button>
               <Button 
                 onClick={handleNextClick}

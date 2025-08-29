@@ -88,6 +88,9 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
       setUploadedFile(file);
       setIsScanning(true);
       
+      // Reset the input value to allow re-uploading the same file
+      event.target.value = '';
+      
       try {
         // Create upload request
         const uploadRequest: DocumentUploadRequest = {

@@ -76,6 +76,9 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
     if (!file) return;
     setUploadedFile(file);
     setIsScanning(true);
+    
+    // Reset the input value to allow re-uploading the same file
+    event.target.value = '';
     try {
       const payload: DocumentUploadRequest = {
         image: file,

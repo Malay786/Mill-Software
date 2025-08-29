@@ -177,11 +177,15 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
       setUploadedFile(file);
       setIsScanning(true);
       
+      // Reset the input value to allow re-uploading the same file
+      event.target.value = '';
+      
       try {
         // Create upload request
         const uploadRequest: DocumentUploadRequest = {
           image: file,
           document_type: 'BILL',
+          session_id: currentSessionId || undefined, // Pass existing session_id for reupload
         };
 
         const result = await scanBill(uploadRequest).unwrap();
