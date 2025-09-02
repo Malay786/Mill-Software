@@ -553,6 +553,11 @@ export default function POComparison() {
                               <Truck className="h-3 w-3" />
                               Not Truckout Yet
                             </Badge>
+                          ) : entry.delivery_type === 'PARTIAL' ? (
+                            <Badge variant="secondary" className="flex items-center gap-1">
+                              <AlertCircle className="h-3 w-3" />
+                              Partial Order
+                            </Badge>
                           ) : (
                             <Button
                               variant="outline"

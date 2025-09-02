@@ -165,6 +165,46 @@ export function WeightBridgeComparisonModal({
     }
   }, [open]);
 
+  // Auto-select matching fields
+  useEffect(() => {
+    if (documentComparisons.length > 0 && Object.keys(selectedData).length === 0) {
+      const autoSelections: Record<string, string> = {};
+      const fieldsToCheck = [
+        'supplier_name', 'vehicle_number', 'product_name', 
+        'quantity/weight', 'bag_count', 'rate', 'total_amount',
+        'po_no', 'bill_no', '9r_number', 'gate_pass_number'
+      ];
+      
+      fieldsToCheck.forEach(field => {
+        const status = getComparisonStatus(field);
+        if (status === 'match') {
+          // Auto-select the first document that has this field
+          const docWithField = documentComparisons.find(doc => {
+            if (field === 'quantity/weight') {
+              return doc.data.quantity || doc.data.weight;
+            } else if (field === 'total_amount') {
+              return doc.data.value_of_supply || doc.data.total_amount;
+            } else if (field === '9r_number') {
+              return doc.data.nine_hour_no;
+            } else if (field === 'gate_pass_number') {
+              return doc.data.gate_pass_no;
+            } else {
+              return doc.data[field];
+            }
+          });
+          
+          if (docWithField) {
+            autoSelections[field] = docWithField.documentType;
+          }
+        }
+      });
+      
+      if (Object.keys(autoSelections).length > 0) {
+        setSelectedData(autoSelections);
+      }
+    }
+  }, [documentComparisons]);
+
   // Reset states when modal opens
   useEffect(() => {
     if (open) {
@@ -335,7 +375,10 @@ export function WeightBridgeComparisonModal({
                         field === '9r_number' ? '9r_number' :
                         field === 'gate_pass_number' ? 'gate_pass_number' : field;
     
-    // Use string similarity for all text fields
+    // Determine if field is numeric
+    const numericFields = ['quantity/weight', 'total_amount', 'rate', 'bag_count'];
+    const isNumericField = numericFields.includes(field);
+    
     const fieldValues = documentComparisons
       .map(doc => {
         if (field === 'quantity/weight') {
@@ -357,6 +400,20 @@ export function WeightBridgeComparisonModal({
       .filter(val => val !== undefined && val !== null && val !== '');
     
     if (fieldValues.length > 1) {
+      if (isNumericField) {
+        // For numeric fields, convert to numbers and compare exactly
+        const numericValues = fieldValues.map(val => parseFloat(String(val)));
+        const allValid = numericValues.every(num => !isNaN(num));
+        
+        if (allValid) {
+          const firstValue = numericValues[0];
+          const allExact = numericValues.every(val => val === firstValue);
+          
+          return allExact ? 'match' : 'mismatch';
+        }
+      }
+      
+      // For text fields, use string similarity
       if (areAllStringsSimilar(fieldValues, 0.8, field)) {
         // Check if they're similar but not exact
         const representativeValue = getRepresentativeString(fieldValues, field);
@@ -499,7 +556,7 @@ export function WeightBridgeComparisonModal({
           'bag_count', 'rate'
         ];
 
-                // Special handling for quantity/weight comparison
+                // Special handling for quantity/weight comparison (numeric)
         const quantityValues = comparisons.map(doc => {
           // Bill uses 'quantity', others use 'weight'
           const value = doc.data.quantity || doc.data.weight;
@@ -507,26 +564,41 @@ export function WeightBridgeComparisonModal({
         }).filter(val => val !== undefined && val !== null && val !== '');
         
         if (quantityValues.length > 1) {
-          if (!areAllStringsSimilar(quantityValues, 0.8, 'quantity/weight')) {
-            mismatches.push({
-              field: 'quantity/weight',
-              documents: comparisons.map(doc => doc.documentType.toUpperCase()),
-              values: comparisons.reduce((acc, doc) => {
-                acc[doc.documentType] = doc.data.quantity || doc.data.weight;
-                return acc;
-              }, {} as Record<string, any>)
-            });
-            errors.push('Quantity/weight mismatch detected across documents');
-          } else {
-            const representativeValue = getRepresentativeString(quantityValues, 'quantity/weight');
-            const allExact = quantityValues.every(val => val === representativeValue);
+          const numericQuantities = quantityValues.map(val => parseFloat(String(val)));
+          const allValidNumbers = numericQuantities.every(num => !isNaN(num));
+          
+          if (allValidNumbers) {
+            const firstValue = numericQuantities[0];
+            const allExact = numericQuantities.every(val => val === firstValue);
+            
             if (!allExact) {
-              warnings.push(`Quantity/weight values are similar but not identical: ${quantityValues.join(' vs ')}`);
+              mismatches.push({
+                field: 'quantity/weight',
+                documents: comparisons.map(doc => doc.documentType.toUpperCase()),
+                values: comparisons.reduce((acc, doc) => {
+                  acc[doc.documentType] = doc.data.quantity || doc.data.weight;
+                  return acc;
+                }, {} as Record<string, any>)
+              });
+              errors.push('Quantity/weight mismatch detected across documents');
+            }
+          } else {
+            // Not all values are valid numbers, fall back to string comparison
+            if (!areAllStringsSimilar(quantityValues, 0.8, 'quantity/weight')) {
+              mismatches.push({
+                field: 'quantity/weight',
+                documents: comparisons.map(doc => doc.documentType.toUpperCase()),
+                values: comparisons.reduce((acc, doc) => {
+                  acc[doc.documentType] = doc.data.quantity || doc.data.weight;
+                  return acc;
+                }, {} as Record<string, any>)
+              });
+              errors.push('Quantity/weight mismatch detected across documents');
             }
           }
         }
 
-        // Special handling for total amount comparison
+        // Special handling for total amount comparison (numeric)
         const totalAmountValues = comparisons.map(doc => {
           // Bill uses 'value_of_supply', others use 'total_amount'
           const value = doc.data.value_of_supply || doc.data.total_amount;
@@ -534,21 +606,36 @@ export function WeightBridgeComparisonModal({
         }).filter(val => val !== undefined && val !== null && val !== '');
         
         if (totalAmountValues.length > 1) {
-          if (!areAllStringsSimilar(totalAmountValues, 0.8, 'total_amount')) {
-            mismatches.push({
-              field: 'total_amount',
-              documents: comparisons.map(doc => doc.documentType.toUpperCase()),
-              values: comparisons.reduce((acc, doc) => {
-                acc[doc.documentType] = doc.data.value_of_supply || doc.data.total_amount;
-                return acc;
-              }, {} as Record<string, any>)
-            });
-            errors.push('Total amount mismatch detected across documents');
-          } else {
-            const representativeValue = getRepresentativeString(totalAmountValues, 'total_amount');
-            const allExact = totalAmountValues.every(val => val === representativeValue);
+          const numericAmounts = totalAmountValues.map(val => parseFloat(String(val)));
+          const allValidNumbers = numericAmounts.every(num => !isNaN(num));
+          
+          if (allValidNumbers) {
+            const firstValue = numericAmounts[0];
+            const allExact = numericAmounts.every(val => val === firstValue);
+            
             if (!allExact) {
-              warnings.push(`Total amount values are similar but not identical: ${totalAmountValues.join(' vs ')}`);
+              mismatches.push({
+                field: 'total_amount',
+                documents: comparisons.map(doc => doc.documentType.toUpperCase()),
+                values: comparisons.reduce((acc, doc) => {
+                  acc[doc.documentType] = doc.data.value_of_supply || doc.data.total_amount;
+                  return acc;
+                }, {} as Record<string, any>)
+              });
+              errors.push('Total amount mismatch detected across documents');
+            }
+          } else {
+            // Not all values are valid numbers, fall back to string comparison
+            if (!areAllStringsSimilar(totalAmountValues, 0.8, 'total_amount')) {
+              mismatches.push({
+                field: 'total_amount',
+                documents: comparisons.map(doc => doc.documentType.toUpperCase()),
+                values: comparisons.reduce((acc, doc) => {
+                  acc[doc.documentType] = doc.data.value_of_supply || doc.data.total_amount;
+                  return acc;
+                }, {} as Record<string, any>)
+              });
+              errors.push('Total amount mismatch detected across documents');
             }
           }
         }
