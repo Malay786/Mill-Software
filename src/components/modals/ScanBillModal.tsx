@@ -31,6 +31,7 @@ interface BillData {
   supplierId: string;
   receiverName: string;
   billNo: string;
+  billDate: string;
   poNo: string;
   bag: string;
   hsnCode: string;
@@ -69,6 +70,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
     supplierId: initialData?.supplierId || "",
     receiverName: initialData?.receiverName || "Agra Rollers",
     billNo: initialData?.billNo || "",
+    billDate: initialData?.billDate || "",
     poNo: initialData?.poNo || "",
     bag: initialData?.bag || "",
     hsnCode: initialData?.hsnCode || "",
@@ -147,6 +149,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
       supplierId: "",
       receiverName: "Agra Rollers",
       billNo: "",
+      billDate: "",
       poNo: "",
       bag: "",
       hsnCode: "",
@@ -230,6 +233,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
             ...prev,
             supplierName: extractedData?.supplier_name || "Sample Supplier",
             billNo: extractedData?.bill_no || "",
+            billDate: extractedData?.bill_date || "",
             poNo: extractedData?.po_no || "",
             scannedWeight: extractedData?.quantity || "", // Use quantity as scanned weight
             bag: extractedData?.bag_count || "",
@@ -304,6 +308,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
           supplier_id: billData.supplierId,
           receiver_name: billData.receiverName,
           bill_no: billData.billNo,
+          bill_date: billData.billDate,
           po_no: billData.poNo,
           vehicle_number: billData.vehicleNumber,
           product_name: billData.product,
@@ -343,6 +348,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
             receiver_gst: billData.receiverGST,
             state: billData.state,
             bill_no: billData.billNo,
+            bill_date: billData.billDate,
             po_no: billData.poNo,
             nine_hour_no: billData.nineHourNo,
             gate_pass_no: billData.gatePassNo,
@@ -521,6 +527,26 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
                   value={billData.billNo}
                   onChange={(e) => setBillData(prev => ({...prev, billNo: e.target.value}))}
                   placeholder="Enter bill number"
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="billDate">Bill Date</Label>
+                <Input
+                  id="billDate"
+                  type="date"
+                  value={billData.billDate ? new Date(billData.billDate.split('-').reverse().join('-')).toISOString().split('T')[0] : ''}
+                  onChange={(e) => {
+                    // Convert from YYYY-MM-DD to DD-MM-YYYY format
+                    const dateValue = e.target.value;
+                    if (dateValue) {
+                      const [year, month, day] = dateValue.split('-');
+                      setBillData(prev => ({...prev, billDate: `${day}-${month}-${year}`}));
+                    } else {
+                      setBillData(prev => ({...prev, billDate: ''}));
+                    }
+                  }}
+                  placeholder="Select bill date"
                 />
               </div>
 
