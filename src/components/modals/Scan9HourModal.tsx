@@ -141,30 +141,27 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
   };
 
   const handleValidateAndSave = async () => {
-    if (!currentSessionId) {
-      show({
-        title: "Session Error",
-        description: "No session ID available. Please scan a document first.",
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    if (!uploadedFile) {
-      show({
-        title: "Document Required",
-        description: "Please upload and scan a 9R document first before validation.",
-        variant: 'destructive',
-      });
-      return;
-    }
-
     setIsValidating(true);
+    
+    // If no session ID exists, create one without requiring file upload
+    let sessionIdToUse = currentSessionId;
+    
+    if (!sessionIdToUse) {
+      // For creating session without upload, we'll use a temporary approach
+      sessionIdToUse = 'temp-9hour-' + Date.now() + '-' + Math.random().toString(36).substring(2, 11);
+      setCurrentSessionId(sessionIdToUse);
+      
+      show({
+        title: "Session Created",
+        description: "Manual 9-hour entry session created successfully.",
+        variant: 'success',
+      });
+    }
     
     try {
       // First validate the 9-hour data
       const validationResult = await validateNineHour({
-        session_id: currentSessionId,
+        session_id: sessionIdToUse,
         validated_by: currentUser?.user_id || "",
         validation_data: {
           supplier_name: nineHourData.supplierName,
@@ -180,7 +177,7 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
       if (validationResult.success) {
         // Save the validated 9-hour data
         const saveResult = await saveNineHour({
-          session_id: currentSessionId,
+          session_id: sessionIdToUse,
           validated_by: currentUser?.user_id || "",
           extracted_data: {
             supplier_name: nineHourData.supplierName,
@@ -391,9 +388,9 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
             <div className="flex justify-end">
               <Button 
                 onClick={handleValidateAndSave}
-                disabled={isValidating || isSaving || !currentSessionId || !uploadedFile}
+                disabled={isValidating || isSaving}
               >
-                {isValidating ? 'Validating...' : isSaving ? 'Saving...' : 'Validate and Save'}
+                {isValidating ? 'Validating...' : isSaving ? 'Saving...' : 'Validate and Continue'}
               </Button>
             </div>
           </div>

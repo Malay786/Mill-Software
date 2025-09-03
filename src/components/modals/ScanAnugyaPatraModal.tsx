@@ -116,15 +116,26 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
   };
 
   const handleValidateAndSave = async () => {
-    if (!currentSessionId) {
-      show({ title: "Session Error", description: "No session ID. Please scan the document first.", variant: 'destructive' });
-      return;
-    }
     setIsValidating(true);
+    
+    // If no session ID exists, create one without requiring file upload
+    let sessionIdToUse = currentSessionId;
+    
+    if (!sessionIdToUse) {
+      // For creating session without upload, we'll use a temporary approach
+      sessionIdToUse = 'temp-anugya-' + Date.now() + '-' + Math.random().toString(36).substring(2, 11);
+      setCurrentSessionId(sessionIdToUse);
+      
+      show({
+        title: "Session Created",
+        description: "Manual Anugya Patra entry session created successfully.",
+        variant: 'success',
+      });
+    }
     try {
       // Backend accepts form data with session_id and validated_by (validation_data optional)
       const vRes = await validateAnuyog({ 
-        session_id: currentSessionId, 
+        session_id: sessionIdToUse, 
         validated_by: currentUser?.user_id || "",
         validation_data: {
           anugya_patra_no: anugyaPatraData.anugyaPatraNo,
@@ -145,7 +156,7 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
       setIsSaving(true);
       // Save supports extracted_data[...] and confidence_score
       const sRes = await saveAnuyog({ 
-        session_id: currentSessionId, 
+        session_id: sessionIdToUse, 
         validated_by: currentUser?.user_id || "", 
         extracted_data: {
           anugya_patra_no: anugyaPatraData.anugyaPatraNo,
@@ -291,7 +302,7 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
             </div>
 
             <div className="flex justify-end">
-              <Button onClick={handleValidateAndSave} disabled={isValidating || isSaving || !currentSessionId || !uploadedFile}>
+              <Button onClick={handleValidateAndSave} disabled={isValidating || isSaving}>
                 {isValidating ? 'Validating...' : isSaving ? 'Saving...' : 'Validate and Save'}
               </Button>
             </div>

@@ -7,6 +7,7 @@ import { Check, X, Upload } from "lucide-react";
 
 import { Scan9HourModal } from "./Scan9HourModal";
 import { ScanAnugyaPatraModal } from "./ScanAnugyaPatraModal";
+import { ScanBiltiModal } from "./ScanBiltiModal";
 import { useToast } from "@/hooks/use-toast-redux";
 import { useAppSelector } from "@/store/hooks";
 import {
@@ -44,6 +45,7 @@ interface BillData {
   nineHourNo: string;
   gatePassNo: string;
   anugyaPatraNo: string;
+  biltiNo: string;
 }
 
 export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialData }: ScanBillModalProps) {
@@ -51,7 +53,8 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
   const { user: currentUser } = useAppSelector((state) => state.auth);
   
   const [showNextModal, setShowNextModal] = useState(false);
-  const [modalType, setModalType] = useState<"9hour" | "anugya">("9hour");
+  const [modalType, setModalType] = useState<"9hour" | "anugya" | "bilti">("9hour");
+  const [showBiltiModal, setShowBiltiModal] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [stateError, setStateError] = useState("");
   const [isScanning, setIsScanning] = useState(false);
@@ -79,7 +82,8 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
     scannedWeight: initialData?.scannedWeight || "",
     nineHourNo: initialData?.nineHourNo || "",
     gatePassNo: initialData?.gatePassNo || "",
-    anugyaPatraNo: initialData?.anugyaPatraNo || ""
+    anugyaPatraNo: initialData?.anugyaPatraNo || "",
+    biltiNo: initialData?.biltiNo || ""
   });
 
   // OCR Processing hooks
@@ -156,7 +160,8 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
       scannedWeight: "",
       nineHourNo: "",
       gatePassNo: "",
-      anugyaPatraNo: ""
+      anugyaPatraNo: "",
+      biltiNo: ""
     });
     setUploadedFile(null);
     setStateError("");
@@ -166,6 +171,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
     setIsPOValidated(false);
     setShowNextModal(false);
     setModalType("9hour");
+    setShowBiltiModal(false);
     setLocalSupplierData(null); // Clear local supplier data
   };
 
@@ -236,7 +242,8 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
             state: autoSelectedState, // Auto-select state based on vehicle number or is_up_vehicle
             nineHourNo: extractedData?.nine_hour_no || "",
             gatePassNo: extractedData?.gate_pass_no || "",
-            anugyaPatraNo: extractedData?.anugya_patra_no || ""
+            anugyaPatraNo: extractedData?.anugya_patra_no || "",
+            biltiNo: extractedData?.bilti_no || ""
           }));
           
           show({
@@ -273,19 +280,24 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
     setIsValidating(true);
     
     try {
-      // Check if we have a session ID
-      if (!currentSessionId) {
+      // If no session ID exists, create one without requiring file upload
+      let sessionIdToUse = currentSessionId;
+      
+      if (!sessionIdToUse) {
+        // For creating session without upload, we'll use a temporary approach
+        sessionIdToUse = 'temp-' + Date.now() + '-' + Math.random().toString(36).substring(2, 11);
+        setCurrentSessionId(sessionIdToUse);
+        
         show({
-          title: "Validation Failed",
-          description: "No active session found. Please scan a document first.",
-          variant: 'destructive',
+          title: "Session Created",
+          description: "Manual entry session created successfully.",
+          variant: 'success',
         });
-        return;
       }
       
       // First validate the bill data
       const validationRequest: ValidationRequest & { validation_data?: Record<string, any> } = {
-        session_id: currentSessionId,
+        session_id: sessionIdToUse,
         validated_by: currentUser?.user_id || "",
         validation_data: {
           supplier_name: billData.supplierName,
@@ -305,7 +317,8 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
           state: billData.state,
           nine_hour_no: billData.nineHourNo,
           gate_pass_no: billData.gatePassNo,
-          anugya_patra_no: billData.anugyaPatraNo
+          anugya_patra_no: billData.anugyaPatraNo,
+          bilti_no: billData.biltiNo
         }
       };
 
@@ -314,7 +327,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
       if (validationResult.success) {
         // Save session data to localStorage for frontend comparison
         const sessionData = {
-          session_id: currentSessionId,
+          session_id: sessionIdToUse,
           bill_data: {
             supplier_name: billData.supplierName,
             supplier_id: billData.supplierId,
@@ -333,7 +346,8 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
             po_no: billData.poNo,
             nine_hour_no: billData.nineHourNo,
             gate_pass_no: billData.gatePassNo,
-            anugya_patra_no: billData.anugyaPatraNo
+            anugya_patra_no: billData.anugyaPatraNo,
+            bilti_no: billData.biltiNo
           },
           timestamp: new Date().toISOString()
         };
@@ -421,12 +435,18 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
 
   const handleNextModalComplete = () => {
     setShowNextModal(false);
+    // Show bilti modal after completing the main flow
+    setShowBiltiModal(true);
+  };
+
+  const handleBiltiModalComplete = () => {
+    setShowBiltiModal(false);
     onOpenChange(false);
   };
 
   return (
     <>
-      <Dialog open={open && !showNextModal} onOpenChange={handleModalClose}>
+      <Dialog open={open && !showNextModal && !showBiltiModal} onOpenChange={handleModalClose}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           {isCleaningUp && (
             <div className="absolute inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center">
@@ -707,6 +727,16 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
                   placeholder="Enter Anugya Patra number"
                 />
               </div>
+
+              <div>
+                <Label htmlFor="biltiNo">Bilti Number (Optional)</Label>
+                <Input
+                  id="biltiNo"
+                  value={billData.biltiNo}
+                  onChange={(e) => setBillData(prev => ({...prev, biltiNo: e.target.value}))}
+                  placeholder="Enter Bilti number"
+                />
+              </div>
             </div>
 
             <div className="flex justify-between items-center">
@@ -717,7 +747,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
               )}
               <Button 
                 onClick={handleValidateAndSave}
-                disabled={isValidating || !currentSessionId || !isPOValidated}
+                disabled={isValidating || !isPOValidated}
               >
                 {isValidating ? 'Validating...' : 'Validate and Continue'}
               </Button>
@@ -762,6 +792,25 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
           }}
           onComplete={handleNextModalComplete}
           onTruckProcessed={onTruckProcessed}
+        />
+      )}
+
+      {showBiltiModal && (
+        <ScanBiltiModal
+          open={showBiltiModal}
+          onOpenChange={(open) => {
+            if (!open) {
+              setShowBiltiModal(false);
+              onOpenChange(false);
+            } else {
+              setShowBiltiModal(open);
+            }
+          }}
+          onComplete={handleBiltiModalComplete}
+          sessionId={currentSessionId}
+          initialData={{
+            biltiNo: billData.biltiNo
+          }}
         />
       )}
     </>

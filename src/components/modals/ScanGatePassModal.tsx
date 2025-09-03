@@ -134,30 +134,27 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
   };
 
   const handleValidateAndSave = async () => {
-    if (!currentSessionId) {
-      show({
-        title: "Session Error",
-        description: "No session ID available. Please scan a document first.",
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    if (!uploadedFile) {
-      show({
-        title: "Document Required",
-        description: "Please upload and scan a gate pass document first before validation.",
-        variant: 'destructive',
-      });
-      return;
-    }
-
     setIsValidating(true);
+    
+    // If no session ID exists, create one without requiring file upload
+    let sessionIdToUse = currentSessionId;
+    
+    if (!sessionIdToUse) {
+      // For creating session without upload, we'll use a temporary approach
+      sessionIdToUse = 'temp-gatepass-' + Date.now() + '-' + Math.random().toString(36).substring(2, 11);
+      setCurrentSessionId(sessionIdToUse);
+      
+      show({
+        title: "Session Created",
+        description: "Manual gate pass entry session created successfully.",
+        variant: 'success',
+      });
+    }
     
     try {
       // First validate the gate pass data
       const validationResult = await validateGatePass({
-        session_id: currentSessionId,
+        session_id: sessionIdToUse,
         validated_by: currentUser?.user_id || "",
         validation_data: {
           supplier_name: gatePassData.supplierName,
@@ -173,7 +170,7 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
       if (validationResult.success) {
         // Save the validated gate pass data
         const saveResult = await saveGatePass({
-          session_id: currentSessionId,
+          session_id: sessionIdToUse,
           validated_by: currentUser?.user_id || "",
           extracted_data: {
             supplier_name: gatePassData.supplierName,
@@ -374,7 +371,7 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
             <div className="flex justify-end">
               <Button 
                 onClick={handleValidateAndSave}
-                disabled={isValidating || isSaving || !currentSessionId || !uploadedFile}
+                disabled={isValidating || isSaving}
               >
                 {isValidating ? 'Validating...' : isSaving ? 'Saving...' : 'Validate and Save'}
               </Button>

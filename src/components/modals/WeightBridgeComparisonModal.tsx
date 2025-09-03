@@ -869,9 +869,18 @@ export function WeightBridgeComparisonModal({
       // Generate PDF after successful entry creation
       if (currentSessionId) {
         try {
+          // Get bilti data from localStorage if available
+          const sessionData = localStorage.getItem('sessionData');
+          let biltiData = null;
+          if (sessionData) {
+            const parsedData = JSON.parse(sessionData);
+            biltiData = parsedData.bilti_data;
+          }
+          
           const pdfResult = await generateEntryPDF({
             entryId: result.weight_entry_id,
-            sessionId: currentSessionId
+            sessionId: currentSessionId,
+            biltiData: biltiData
           }).unwrap();
 
           if (pdfResult.success) {
