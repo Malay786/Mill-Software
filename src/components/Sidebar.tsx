@@ -9,7 +9,8 @@ import {
   Package,
   Users,
   Building2,
-  Scale
+  Scale,
+  Settings
 } from "lucide-react";
 import { useAppSelector } from "@/store/hooks";
 
@@ -25,6 +26,25 @@ const getNavigationSections = (userRole: string) => {
         title: "ORDERS",
         items: [
           { name: "All Orders", path: "/all-orders", icon: ShoppingCart }
+        ]
+      }
+    ];
+  }
+
+  // Accountants can see Truck In, Truck Out, and PO Comparison
+  if (userRole === 'ACCOUNTANT') {
+    return [
+      {
+        title: "SCANNING",
+        items: [
+          { name: "Truck In", path: "/truck-in", icon: Truck },
+          { name: "Truck Out", path: "/truck-out", icon: Truck }
+        ]
+      },
+      {
+        title: "REPORTS",
+        items: [
+          { name: "PO Comparison", path: "/po-comparison", icon: BarChart3 }
         ]
       }
     ];
@@ -78,7 +98,8 @@ const getNavigationSections = (userRole: string) => {
           { name: "Users", path: "/user-management", icon: Users },
           { name: "Brokers", path: "/broker-management", icon: Building2 },
           { name: "Suppliers", path: "/supplier-management", icon: Building2 },
-          { name: "Products", path: "/product-management", icon: Package }
+          { name: "Products", path: "/product-management", icon: Package },
+          { name: "Settings", path: "/settings", icon: Settings }
         ]
       }
     ];

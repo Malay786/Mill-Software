@@ -38,7 +38,7 @@ import {
 export const apiSlice = createApi({
   reducerPath: 'api',
   baseQuery: baseQueryWithReauth,
-  tagTypes: ['User', 'Broker', 'Supplier', 'Product', 'OrderItem', 'PurchaseOrder', 'OCRSession', 'WeightBridgeEntry'],
+  tagTypes: ['User', 'Broker', 'Supplier', 'Product', 'OrderItem', 'PurchaseOrder', 'OCRSession', 'WeightBridgeEntry', 'DeductionConfig'],
   endpoints: (builder) => ({
     // Authentication endpoints
     ...buildAuthEndpoints(builder),
@@ -188,6 +188,8 @@ export const {
   useUpdateQAStatusMutation,
   useGetPOComparisonQuery,
   useGetAllWeightBridgeEntriesWithDeductionsQuery,
+  useGetDeductionConfigQuery,
+  useUpdateDeductionConfigMutation,
 
   // Utility hooks
   useGetProcessingStatusQuery,

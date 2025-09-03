@@ -304,4 +304,52 @@ export const buildWeightBridgeEndpoints = (builder: EndpointBuilder<any, any, an
     },
     providesTags: ['WeightBridgeEntry'],
   }),
+
+  // Get active deduction configuration
+  getDeductionConfig: builder.query<any, void>({
+    query: () => '/weight-bridge/deduction-configs/active/',
+    transformResponse: (response: any) => {
+      // If the response is an array
+      if (Array.isArray(response)) {
+        if (response.length > 0) {
+          // Return the first active config
+          return { success: true, data: response[0], exists: true };
+        } else {
+          // No config exists, return default values
+          return { 
+            success: true, 
+            data: { 
+              labour_factor: 6.00,
+              config_id: null 
+            },
+            exists: false 
+          };
+        }
+      }
+      // If response is not an array, return as is
+      return { success: true, data: response, exists: true };
+    },
+    providesTags: ['DeductionConfig'],
+  }),
+
+  // Update deduction configuration (admin only)
+  updateDeductionConfig: builder.mutation<any, { labour_factor: number; config_id?: string }>({
+    query: (data) => {
+      // If we have a config_id, update it, otherwise create a new one
+      if (data.config_id) {
+        return {
+          url: `/weight-bridge/deduction-configs/${data.config_id}/`,
+          method: 'PATCH',
+          body: { labour_factor: data.labour_factor },
+        };
+      }
+      // Create new config if none exists
+      return {
+        url: '/weight-bridge/deduction-configs/',
+        method: 'POST',
+        body: { labour_factor: data.labour_factor, is_active: true },
+      };
+    },
+    invalidatesTags: ['DeductionConfig'],
+  }),
 }); 

@@ -1101,7 +1101,7 @@ export function WeightBridgeComparisonModal({
                           { key: 'product_name', label: 'Product' },
                           { key: 'quantity/weight', label: 'Quantity/Weight' },
                           { key: 'bag_count', label: 'Bag Count' },
-                          { key: 'rate', label: 'Rate' },
+                          { key: 'rate', label: 'Bill Rate' },
                           { key: 'total_amount', label: 'Total Amount' },
                           { key: 'po_no', label: 'PO Number' },
                           { key: 'bill_no', label: 'Bill Number' },
@@ -1301,7 +1301,7 @@ export function WeightBridgeComparisonModal({
                     </div>
 
                     <div>
-                      <Label htmlFor="rate">Rate</Label>
+                      <Label htmlFor="rate">Bill Rate</Label>
                       <Input
                         id="rate"
                         type="number"
@@ -1309,12 +1309,12 @@ export function WeightBridgeComparisonModal({
                         step="0.01"
                         value={comparisonData.rate}
                         onChange={(e) => handleNumericInput(e.target.value, 'rate')}
-                        placeholder="Enter rate (must be > 0)"
+                        placeholder="Enter bill rate (must be > 0)"
                         className={comparisonData.rate && !isValidPositiveNumber(String(comparisonData.rate)) ? "border-destructive" : ""}
                       />
                       {comparisonData.rate && !isValidPositiveNumber(String(comparisonData.rate)) && (
                         <p className="text-destructive text-xs mt-1">
-                          Rate must be a positive number greater than 0
+                          Bill rate must be a positive number greater than 0
                         </p>
                       )}
                     </div>

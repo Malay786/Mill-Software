@@ -130,8 +130,23 @@ export default function POComparison() {
 
   const getBagType = (entry: WeightBridgeComprehensiveEntry) => {
     if (!entry.deduction?.bardana_deductions?.length) return "-";
-    const bardana = entry.deduction.bardana_deductions[0];
-    return `${bardana.bag_type} (${bardana.quality})`;
+    
+    // Group bardana deductions by bag type
+    const bagTypes = entry.deduction.bardana_deductions.reduce((acc, bardana) => {
+      const type = bardana.bag_type.charAt(0).toUpperCase() + bardana.bag_type.slice(1); // Capitalize first letter
+      if (!acc[type]) {
+        acc[type] = [];
+      }
+      acc[type].push(bardana.quality);
+      return acc;
+    }, {} as Record<string, string[]>);
+    
+    // Format output: "Plastic (2), Jute (3)" etc.
+    const formattedBagTypes = Object.entries(bagTypes)
+      .map(([type, qualities]) => `${type} (${qualities.join(', ')})`)
+      .join(', ');
+    
+    return formattedBagTypes || "-";
   };
 
   const getBroker = (entry: WeightBridgeComprehensiveEntry) => {

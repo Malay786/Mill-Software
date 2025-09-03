@@ -44,6 +44,17 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     }
   }
 
+  // Accountant can only access Truck In, Truck Out, and PO Comparison routes
+  if (user.role === 'ACCOUNTANT') {
+    const allowedRoutes = ['/truck-in', '/truck-out', '/po-comparison'];
+    const isAllowedRoute = allowedRoutes.some(route => 
+      location.pathname === route || location.pathname.startsWith(route + '/')
+    );
+    if (!isAllowedRoute) {
+      return <Navigate to="/truck-in" replace />;
+    }
+  }
+
   // Check if user role is allowed
   if (allowedRoles && !allowedRoles.includes(user.role)) {
     return <Navigate to="/" replace />;

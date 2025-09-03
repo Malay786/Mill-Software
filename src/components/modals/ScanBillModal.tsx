@@ -606,7 +606,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
               </div>
 
               <div>
-                <Label htmlFor="rate">Rate</Label>
+                <Label htmlFor="rate">Bill Rate</Label>
                 <Input
                   id="rate"
                   value={billData.rate}

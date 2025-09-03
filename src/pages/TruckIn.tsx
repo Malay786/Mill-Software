@@ -161,7 +161,7 @@ export default function TruckIn() {
   };
 
   // Check permissions
-  const canProcessOCR = ['ADMIN', 'WEIGHT_OPERATOR', 'DATA_ENTRY'].includes(currentUser?.role || '');
+  const canProcessOCR = ['ADMIN', 'WEIGHT_OPERATOR', 'DATA_ENTRY', 'ACCOUNTANT'].includes(currentUser?.role || '');
   
 
 

@@ -627,52 +627,58 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                     />
                   </div>
                   
-                  {/* Show appropriate button based on weight comparison */}
+                  {/* Single Calculate Bal Sauda button with new logic */}
                   {marketWeightData?.marketRate && (
                     <div>
-                      {weightValidation.totalBillWeight < weightValidation.poWeight ? (
-                        <Button
-                          variant="outline"
-                          onClick={() => {
-                            const balSauda = weightValidation.poWeight - weightValidation.totalBillWeight;
-                            const difference = balSauda;
-                            const poRate = firstEntry?.po_rate || 0;
-                            const marketRate = marketWeightData?.marketRate || 0;
-                            const verifyBalSauda = difference * Math.max(poRate, marketRate);
-                            setMarketWeightData(prev => ({
-                              ...prev,
-                              balSauda,
-                              verifyBalSauda,
-                              action: 'deduct',
-                              isVerified: false
-                            }));
-                          }}
-                          className="w-full"
-                        >
-                          Deduct
-                        </Button>
-                      ) : (
-                        <Button
-                          variant="outline"
-                          onClick={() => {
-                            const balSauda = weightValidation.totalBillWeight - weightValidation.poWeight;
-                            const difference = balSauda;
-                            const poRate = firstEntry?.po_rate || 0;
-                            const marketRate = marketWeightData?.marketRate || 0;
-                            const verifyBalSauda = difference * Math.min(poRate, marketRate);
-                            setMarketWeightData(prev => ({
-                              ...prev,
-                              balSauda,
-                              verifyBalSauda,
-                              action: 'procure',
-                              isVerified: false
-                            }));
-                          }}
-                          className="w-full"
-                        >
-                          Procure
-                        </Button>
-                      )}
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          const poWeight = weightValidation.poWeight;
+                          const actualWeight = weightValidation.totalBillWeight; // Sum of all bill weights
+                          const poRate = firstEntry?.po_rate || 0;
+                          const currentRate = marketWeightData?.marketRate || 0; // Market rate entered by user
+                          
+                          let verifyBalSauda = 0;
+                          let action: 'deduct' | 'procure' | null = null;
+                          
+                          // Apply the calculation logic from the provided table
+                          if (actualWeight < poWeight) {
+                            // Actual Weight < PO Weight
+                            if (currentRate > poRate) {
+                              // Calculate: (current rate - po rate) * (PO weight - Actual Weight)
+                              verifyBalSauda = (currentRate - poRate) * (poWeight - actualWeight);
+                              action = 'deduct';
+                            }
+                            // If currentRate <= poRate, no bal sauda
+                          } else if (actualWeight > poWeight) {
+                            // Actual Weight > PO Weight (checking with tolerance)
+                            const tolerance = 5; // 5 qtl tolerance
+                            if (actualWeight > poWeight + tolerance) {
+                              if (currentRate < poRate) {
+                                // Calculate: (PO rate - current rate) * (Actual weight - PO weight)
+                                verifyBalSauda = (poRate - currentRate) * (actualWeight - poWeight);
+                                action = 'procure';
+                              }
+                              // If currentRate >= poRate, no bal sauda
+                            }
+                            // If within tolerance (±5 qtl), no bal sauda
+                          }
+                          // If actualWeight == poWeight (within tolerance), no bal sauda
+                          
+                          const weightDifference = Math.abs(poWeight - actualWeight);
+                          
+                          setMarketWeightData(prev => ({
+                            ...prev,
+                            balSauda: weightDifference,
+                            verifyBalSauda,
+                            action: verifyBalSauda > 0 ? action : null,
+                            isVerified: false
+                          }));
+                        }}
+                        className="w-full"
+                      >
+                        Calculate Bal Sauda
+                      </Button>
                     </div>
                   )}
                 </div>
@@ -680,11 +686,26 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                 {/* Bal Sauda Display */}
                 {marketWeightData?.action && (
                   <div className="space-y-4">
+                    {/* Show existing bal sauda if present */}
+                    {firstEntry?.deduction?.bal_sauda > 0 && !marketWeightData.isVerified && (
+                      <div className="p-4 border rounded-lg bg-blue-50">
+                        <Label className="text-sm font-medium text-muted-foreground">
+                          Existing Bal Sauda
+                        </Label>
+                        <p className="text-lg font-bold text-blue-600">
+                          {formatCurrency(firstEntry.deduction.bal_sauda)}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          New calculation will be added to this amount
+                        </p>
+                      </div>
+                    )}
+                    
                     <div className="p-4 border rounded-lg bg-gray-50">
                       <div className="flex items-center justify-between">
                         <div>
                           <Label className="text-sm font-medium text-muted-foreground">
-                            Bal Sauda ({marketWeightData.action === 'deduct' ? 'Deduct' : 'Procure'})
+                            Bal Sauda Weight Difference ({marketWeightData.action === 'deduct' ? 'Deduct' : 'Procure'})
                           </Label>
                           <p className="text-xl font-bold text-blue-600">
                             {formatNumber(marketWeightData.balSauda)} qtl
@@ -704,24 +725,32 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                           </p>
                           <p className="text-sm text-muted-foreground">
                             {marketWeightData.action === 'deduct' 
-                              ? `Difference × Max(PO Rate, Market Rate) = ${formatNumber(marketWeightData.balSauda)} × Max(${formatCurrency(firstEntry?.po_rate)}, ${formatCurrency(marketWeightData.marketRate)})`
-                              : `Difference × Min(PO Rate, Market Rate) = ${formatNumber(marketWeightData.balSauda)} × Min(${formatCurrency(firstEntry?.po_rate)}, ${formatCurrency(marketWeightData.marketRate)})`
+                              ? `(Market Rate - PO Rate) × Weight Difference = (${formatCurrency(marketWeightData.marketRate)} - ${formatCurrency(firstEntry?.po_rate)}) × ${formatNumber(marketWeightData.balSauda)} qtl`
+                              : marketWeightData.action === 'procure'
+                              ? `(PO Rate - Market Rate) × Weight Difference = (${formatCurrency(firstEntry?.po_rate)} - ${formatCurrency(marketWeightData.marketRate)}) × ${formatNumber(marketWeightData.balSauda)} qtl`
+                              : 'No bal sauda calculation required'
                             }
                           </p>
                         </div>
                         <Button
                           onClick={async () => {
                             try {
-                              // Call the bal sauda update API with the calculated amount (difference × rate)
+                              // Get existing bal sauda if any
+                              const existingBalSauda = firstEntry?.deduction?.bal_sauda || 0;
+                              // Add new calculation to existing bal sauda
+                              const totalBalSauda = existingBalSauda + marketWeightData.verifyBalSauda;
+                              
+                              // Call the bal sauda update API with the total amount
                               await updateBalSauda({
                                 weightEntryId: firstEntry?.weight_entry_id,
-                                payload: { bal_sauda: marketWeightData.verifyBalSauda }
+                                payload: { bal_sauda: totalBalSauda }
                               }).unwrap();
                               
                               // Mark as verified and updated
                               setMarketWeightData(prev => ({
                                 ...prev,
-                                isVerified: true
+                                isVerified: true,
+                                verifyBalSauda: totalBalSauda // Update to show total
                               }));
                               setBalSaudaUpdated(true);
                               

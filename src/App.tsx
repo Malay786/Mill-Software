@@ -18,6 +18,7 @@ import UserManagement from "./pages/UserManagement";
 import BrokerManagement from "./pages/BrokerManagement";
 import SupplierManagement from './pages/SupplierManagement';
 import ProductManagement from './pages/ProductManagement';
+import Settings from './pages/Settings';
 
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
@@ -54,12 +55,12 @@ const App = () => (
                   </ProtectedRoute>
                 } />
                 <Route path="qa-panel" element={
-                  <ProtectedRoute restrictedRoles={['BROKER']}>
+                  <ProtectedRoute restrictedRoles={['BROKER', 'ACCOUNTANT']}>
                     <QAPanel />
                   </ProtectedRoute>
                 } />
                 <Route path="qa-panel/:truckId" element={
-                  <ProtectedRoute restrictedRoles={['BROKER']}>
+                  <ProtectedRoute restrictedRoles={['BROKER', 'ACCOUNTANT']}>
                     <QAPanel />
                   </ProtectedRoute>
                 } />
@@ -69,7 +70,7 @@ const App = () => (
                   </ProtectedRoute>
                 } />
                 <Route path="all-orders" element={
-                  <ProtectedRoute>
+                  <ProtectedRoute restrictedRoles={['ACCOUNTANT']}>
                     <AllOrders />
                   </ProtectedRoute>
                 } />
@@ -89,8 +90,13 @@ const App = () => (
                   </ProtectedRoute>
                 } />
                 <Route path="product-management" element={
-                  <ProtectedRoute restrictedRoles={['BROKER']}>
+                  <ProtectedRoute restrictedRoles={['BROKER', 'ACCOUNTANT']}>
                     <ProductManagement />
+                  </ProtectedRoute>
+                } />
+                <Route path="settings" element={
+                  <ProtectedRoute allowedRoles={['ADMIN']}>
+                    <Settings />
                   </ProtectedRoute>
                 } />
                 
