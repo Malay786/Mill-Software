@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Filter, Download, Search, RefreshCw, Scale, ChevronLeft, ChevronRight, AlertCircle, Truck } from "lucide-react";
+import { Filter, Download, Search, RefreshCw, Scale, ChevronLeft, ChevronRight, AlertCircle, Truck, Eye } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,6 +22,7 @@ import {
 } from "@/store/api";
 import { WeightBridgeComprehensiveEntry } from "@/store/api/types";
 import { POMatchModal } from "@/components/modals/POMatchModal";
+import { POEntriesModal } from "@/components/modals/POEntriesModal";
 
 export default function POComparison() {
   const [filters, setFilters] = useState({
@@ -48,6 +49,8 @@ export default function POComparison() {
 
   const [poMatchModalOpen, setPoMatchModalOpen] = useState(false);
   const [selectedEntry, setSelectedEntry] = useState<WeightBridgeComprehensiveEntry | null>(null);
+  const [poEntriesModalOpen, setPoEntriesModalOpen] = useState(false);
+  const [selectedPONumber, setSelectedPONumber] = useState<string | null>(null);
 
   // Debouncing effect for search fields
   useEffect(() => {
@@ -558,35 +561,53 @@ export default function POComparison() {
                         <TableCell>{formatCurrency(entry.deduction?.cd1_percentage_amount || 0)}</TableCell>
                         <TableCell>{getVehicleType(entry.vehicle_no)}</TableCell>
                         <TableCell>
-                          {!entry.qa_status ? (
-                            <Badge variant="secondary" className="flex items-center gap-1">
-                              <AlertCircle className="h-3 w-3" />
-                              QA Not Done
-                            </Badge>
-                          ) : !entry.truckout ? (
-                            <Badge variant="secondary" className="flex items-center gap-1">
-                              <Truck className="h-3 w-3" />
-                              Not Truckout Yet
-                            </Badge>
-                          ) : entry.delivery_type === 'PARTIAL' ? (
-                            <Badge variant="secondary" className="flex items-center gap-1">
-                              <AlertCircle className="h-3 w-3" />
-                              Partial Order
-                            </Badge>
-                          ) : (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => {
-                                setSelectedEntry(entry);
-                                setPoMatchModalOpen(true);
-                              }}
-                              className="flex items-center gap-1"
-                            >
-                              <Scale className="h-3 w-3" />
-                              Match PO
-                            </Button>
-                          )}
+                          <div className="flex flex-col gap-2">
+                            {!entry.qa_status ? (
+                              <Badge variant="secondary" className="flex items-center gap-1">
+                                <AlertCircle className="h-3 w-3" />
+                                QA Not Done
+                              </Badge>
+                            ) : !entry.truckout ? (
+                              <Badge variant="secondary" className="flex items-center gap-1">
+                                <Truck className="h-3 w-3" />
+                                Not Truckout Yet
+                              </Badge>
+                            ) : entry.delivery_type === 'PARTIAL' ? (
+                              <>
+                                <Badge variant="secondary" className="flex items-center gap-1">
+                                  <AlertCircle className="h-3 w-3" />
+                                  Partial Order
+                                </Badge>
+                                <div className="flex gap-1">
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                      setSelectedPONumber(entry.po_no);
+                                      setPoEntriesModalOpen(true);
+                                    }}
+                                    className="flex items-center gap-1 text-xs px-2 py-1"
+                                  >
+                                    <Eye className="h-3 w-3" />
+                                    View
+                                  </Button>
+                                </div>
+                              </>
+                            ) : (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  setSelectedEntry(entry);
+                                  setPoMatchModalOpen(true);
+                                }}
+                                className="flex items-center gap-1"
+                              >
+                                <Scale className="h-3 w-3" />
+                                Match PO
+                              </Button>
+                            )}
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))
@@ -647,6 +668,16 @@ export default function POComparison() {
         open={poMatchModalOpen}
         onOpenChange={setPoMatchModalOpen}
         poNumber={selectedEntry?.po_no || null}
+      />
+
+      {/* PO Entries Modal */}
+      <POEntriesModal
+        open={poEntriesModalOpen}
+        onOpenChange={setPoEntriesModalOpen}
+        poNumber={selectedPONumber}
+        onPOClosed={() => {
+          refetch(); // Refresh data after PO is closed
+        }}
       />
     </div>
   );

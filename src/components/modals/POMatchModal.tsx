@@ -33,9 +33,18 @@ interface MarketWeightData {
   isVerified: boolean;
 }
 
+interface BillRateWeightData {
+  billRate: number;
+  balSauda: number;
+  verifyBalSauda: number;
+  action: 'extra' | 'less' | null;
+  isVerified: boolean;
+}
+
 export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps) {
   const [weightValidation, setWeightValidation] = useState<WeightValidation | null>(null);
   const [marketWeightData, setMarketWeightData] = useState<MarketWeightData | null>(null);
+  const [billRateWeightData, setBillRateWeightData] = useState<BillRateWeightData | null>(null);
   const [isValidating, setIsValidating] = useState(false);
   const [balSaudaUpdated, setBalSaudaUpdated] = useState(false);
   
@@ -62,6 +71,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
     if (open && poNumber) {
       setWeightValidation(null);
       setMarketWeightData(null);
+      setBillRateWeightData(null);
       setBalSaudaUpdated(false);
     }
   }, [open, poNumber]);
@@ -121,6 +131,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
         // Reset states if no existing bal sauda
         setBalSaudaUpdated(false);
         setMarketWeightData(null);
+        setBillRateWeightData(null);
       }
     }
   }, [open, poNumber, entries, loadingEntries]);
@@ -164,9 +175,10 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
     
     // If there's a weight difference, check if bal sauda exists (either from API or existing)
     const existingBalSauda = firstEntry?.deduction?.bal_sauda || 0;
-    const calculatedBalSauda = marketWeightData?.verifyBalSauda || 0;
+    const marketCalculatedBalSauda = marketWeightData?.verifyBalSauda || 0;
+    const billRateCalculatedBalSauda = billRateWeightData?.verifyBalSauda || 0;
     
-    return existingBalSauda > 0 || (balSaudaUpdated && calculatedBalSauda > 0);
+    return existingBalSauda > 0 || (balSaudaUpdated && (marketCalculatedBalSauda > 0 || billRateCalculatedBalSauda > 0));
   };
 
   // Check if PO is already completed
@@ -438,34 +450,12 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
 
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <Label className="text-sm font-medium text-muted-foreground">Gross Weight</Label>
-                        <p className="text-base font-medium">{formatNumber(firstEntry?.gross_weight || 0)} qtl</p>
-                      </div>
-                      <div>
-                        <Label className="text-sm font-medium text-muted-foreground">Tare Weight</Label>
-                        <p className="text-base font-medium">{formatNumber(firstEntry?.tare_weight || 0)} qtl</p>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <Label className="text-sm font-medium text-muted-foreground">Net Weight</Label>
-                        <p className="text-base font-medium">{formatNumber(firstEntry?.net_weight || 0)} qtl</p>
-                      </div>
-                      <div>
-                        <Label className="text-sm font-medium text-muted-foreground">Rate per Quintal</Label>
+                        <Label className="text-sm font-medium text-muted-foreground">Bill Rate per Quintal</Label>
                         <p className="text-base font-medium">{formatCurrency(firstEntry?.rate || 0)}</p>
                       </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <Label className="text-sm font-medium text-muted-foreground">PO Rate</Label>
+                        <Label className="text-sm font-medium text-muted-foreground">PO Rate per Quintal</Label>
                         <p className="text-base font-medium">{formatCurrency(firstEntry?.po_rate || 0)}</p>
-                      </div>
-                      <div>
-                        <Label className="text-sm font-medium text-muted-foreground">Total Amount</Label>
-                        <p className="text-base font-medium">{formatCurrency(firstEntry?.total_amt || 0)}</p>
                       </div>
                     </div>
 
@@ -565,7 +555,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                   <div className={`text-center p-4 border rounded-lg ${
                     weightValidation.difference === 0 
                       ? 'bg-green-50 border-green-200' 
-                      : (firstEntry?.deduction?.bal_sauda > 0 || (balSaudaUpdated && marketWeightData?.verifyBalSauda > 0))
+                      : (firstEntry?.deduction?.bal_sauda > 0 || (balSaudaUpdated && (marketWeightData?.verifyBalSauda > 0 || billRateWeightData?.verifyBalSauda > 0)))
                         ? 'bg-green-50 border-green-200'
                         : (weightValidation.isValid ? 'bg-orange-50 border-orange-200' : 'bg-red-50 border-red-200')
                   }`}>
@@ -574,18 +564,18 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                       <p className={`text-2xl font-bold ${
                         weightValidation.difference === 0 
                           ? 'text-green-600' 
-                          : (firstEntry?.deduction?.bal_sauda > 0 || (balSaudaUpdated && marketWeightData?.verifyBalSauda > 0))
+                          : (firstEntry?.deduction?.bal_sauda > 0 || (balSaudaUpdated && (marketWeightData?.verifyBalSauda > 0 || billRateWeightData?.verifyBalSauda > 0)))
                             ? 'text-green-600'
                             : (weightValidation.isValid ? 'text-orange-600' : 'text-red-600')
                       }`}>
                         {formatNumber(weightValidation.difference)} qtl
                       </p>
-                      {(firstEntry?.deduction?.bal_sauda > 0 || (balSaudaUpdated && marketWeightData?.verifyBalSauda > 0)) && (
+                      {(firstEntry?.deduction?.bal_sauda > 0 || (balSaudaUpdated && (marketWeightData?.verifyBalSauda > 0 || billRateWeightData?.verifyBalSauda > 0))) && (
                         <CheckCircle className="h-6 w-6 text-green-600" />
                       )}
                     </div>
                     <p className="text-sm text-muted-foreground">
-                      {(firstEntry?.deduction?.bal_sauda > 0 || (balSaudaUpdated && marketWeightData?.verifyBalSauda > 0))
+                      {(firstEntry?.deduction?.bal_sauda > 0 || (balSaudaUpdated && (marketWeightData?.verifyBalSauda > 0 || billRateWeightData?.verifyBalSauda > 0)))
                         ? "Difference cleared with bal sauda"
                         : `Tolerance: ${weightValidation.tolerance} qtl`
                       }
@@ -775,30 +765,261 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
             </Card>
           )}
 
-          {/* Existing Bal Sauda Display */}
-          {!loadingEntries && entries.length > 0 && weightValidation && weightValidation.difference > 0 && balSaudaUpdated && marketWeightData && (
+          {/* Bill Rate Weight Section */}
+          {!loadingEntries && entries.length > 0 && weightValidation && weightValidation.difference > 0 && !balSaudaUpdated && (
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg">Existing Bal Sauda</CardTitle>
+                <CardTitle className="text-lg">Bill Rate Adjustment</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-4">
+                  <div>
+                    <Label htmlFor="billRate" className="text-sm font-medium text-muted-foreground">
+                      Bill Rate (₹/qtl)
+                    </Label>
+                    <Input
+                      id="billRate"
+                      type="number"
+                      step="0.01"
+                      placeholder="Enter bill rate"
+                      value={billRateWeightData?.billRate || ''}
+                      onChange={(e) => {
+                        const value = parseFloat(e.target.value) || 0;
+                        setBillRateWeightData(prev => ({
+                          ...prev,
+                          billRate: value,
+                          balSauda: 0,
+                          action: null,
+                          isVerified: false
+                        }));
+                      }}
+                    />
+                  </div>
+                  
+                  {/* Calculate Bal Sauda button with Bill Rate logic */}
+                  {billRateWeightData?.billRate && (
+                    <div>
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          const poWeight = weightValidation.poWeight;
+                          const actualWeight = weightValidation.totalBillWeight; // Sum of all bill weights
+                          const poRate = firstEntry?.po_rate || 0;
+                          const billRate = billRateWeightData?.billRate || 0; // Bill rate entered by user
+                          const tolerance = 5; // 5 qtl tolerance/variance
+                          
+                          let verifyBalSauda = 0;
+                          let action: 'extra' | 'less' | null = null;
+                          
+                          // Apply the calculation logic from the provided image
+                          // Only calculate when Bill Rate > PO Rate
+                          if (billRate > poRate) {
+                            if (actualWeight < poWeight) {
+                              // Less weight: (Bill rate - PO rate) × (Actual wt)
+                              verifyBalSauda = (billRate - poRate) * actualWeight;
+                              action = 'less';
+                            } else if (actualWeight > poWeight) {
+                              // Extra weight: (Bill rate - PO rate) × (Actual wt - variance)
+                              const effectiveWeight = Math.max(0, actualWeight - tolerance);
+                              if (effectiveWeight > 0) {
+                                verifyBalSauda = (billRate - poRate) * effectiveWeight;
+                                action = 'extra';
+                              }
+                            }
+                          }
+                          // If billRate <= poRate, no bal sauda calculation
+                          
+                          const weightDifference = Math.abs(poWeight - actualWeight);
+                          
+                          setBillRateWeightData(prev => ({
+                            ...prev,
+                            balSauda: weightDifference,
+                            verifyBalSauda,
+                            action: verifyBalSauda > 0 ? action : null,
+                            isVerified: false
+                          }));
+                        }}
+                        className="w-full"
+                      >
+                        Calculate Bal Sauda (Bill Rate)
+                      </Button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Bill Rate Bal Sauda Display */}
+                {billRateWeightData?.action && (
+                  <div className="space-y-4">
+                    {/* Show existing bal sauda if present */}
+                    {firstEntry?.deduction?.bal_sauda > 0 && !billRateWeightData.isVerified && (
+                      <div className="p-4 border rounded-lg bg-blue-50">
+                        <Label className="text-sm font-medium text-muted-foreground">
+                          Existing Bal Sauda
+                        </Label>
+                        <p className="text-lg font-bold text-blue-600">
+                          {formatCurrency(firstEntry.deduction.bal_sauda)}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          New calculation will be added to this amount
+                        </p>
+                      </div>
+                    )}
+                    
+                    <div className="p-4 border rounded-lg bg-gray-50">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <Label className="text-sm font-medium text-muted-foreground">
+                            Bal Sauda Weight Difference ({billRateWeightData.action === 'extra' ? 'Extra Weight' : 'Less Weight'})
+                          </Label>
+                          <p className="text-xl font-bold text-blue-600">
+                            {formatNumber(billRateWeightData.balSauda)} qtl
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="p-4 border rounded-lg bg-purple-50">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <Label className="text-sm font-medium text-muted-foreground">
+                            Verify Bal Sauda (₹) - Bill Rate Based
+                          </Label>
+                          <p className="text-xl font-bold text-purple-700">
+                            {formatCurrency(billRateWeightData.verifyBalSauda)}
+                          </p>
+                          <p className="text-sm text-muted-foreground">
+                            {billRateWeightData.action === 'extra'
+                              ? `(Bill Rate - PO Rate) × (Actual wt - variance) = (${formatCurrency(billRateWeightData.billRate)} - ${formatCurrency(firstEntry?.po_rate)}) × ${formatNumber(Math.max(0, weightValidation.totalBillWeight - 5))} qtl`
+                              : billRateWeightData.action === 'less'
+                              ? `(Bill Rate - PO Rate) × Actual wt = (${formatCurrency(billRateWeightData.billRate)} - ${formatCurrency(firstEntry?.po_rate)}) × ${formatNumber(weightValidation.totalBillWeight)} qtl`
+                              : 'No bal sauda calculation required'
+                            }
+                          </p>
+                        </div>
+                        <Button
+                          onClick={async () => {
+                            try {
+                              // Get existing bal sauda if any
+                              const existingBalSauda = firstEntry?.deduction?.bal_sauda || 0;
+                              // Add new calculation to existing bal sauda
+                              const totalBalSauda = existingBalSauda + billRateWeightData.verifyBalSauda;
+                              
+                              // Call the bal sauda update API with the total amount
+                              await updateBalSauda({
+                                weightEntryId: firstEntry?.weight_entry_id,
+                                payload: { bal_sauda: totalBalSauda }
+                              }).unwrap();
+                              
+                              // Mark as verified and updated
+                              setBillRateWeightData(prev => ({
+                                ...prev,
+                                isVerified: true,
+                                verifyBalSauda: totalBalSauda // Update to show total
+                              }));
+                              setBalSaudaUpdated(true);
+                              
+                              // Refresh bal sauda data to ensure it's loaded
+                              await refreshBalSaudaData();
+                              
+                            } catch (error) {
+                              console.error('Error updating bal sauda:', error);
+                              // You might want to show an error message to the user here
+                            }
+                          }}
+                          disabled={billRateWeightData.isVerified || isUpdatingBalSauda}
+                          className={billRateWeightData.isVerified ? "bg-green-600" : ""}
+                        >
+                          {isUpdatingBalSauda ? "Updating..." : billRateWeightData.isVerified ? "Verified ✓" : "Verify"}
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Existing Bal Sauda Display */}
+          {!loadingEntries && entries.length > 0 && weightValidation && weightValidation.difference > 0 && balSaudaUpdated && (marketWeightData || billRateWeightData) && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Verified Bal Sauda Summary</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="p-4 border rounded-lg bg-green-50">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label className="text-sm font-medium text-muted-foreground">
-                        Bal Sauda Amount (₹)
-                      </Label>
-                      <p className="text-xl font-bold text-green-700">
-                        {formatCurrency(marketWeightData.verifyBalSauda)}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        Weight difference: {formatNumber(marketWeightData.balSauda)} qtl
-                      </p>
+                <div className="space-y-4">
+                  {/* Market Rate Bal Sauda */}
+                  {marketWeightData && marketWeightData.isVerified && (
+                    <div className="p-4 border rounded-lg bg-yellow-50">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <Label className="text-sm font-medium text-muted-foreground">
+                            Market Rate Based Bal Sauda (₹)
+                          </Label>
+                          <p className="text-xl font-bold text-yellow-700">
+                            {formatCurrency(marketWeightData.verifyBalSauda)}
+                          </p>
+                          <p className="text-sm text-muted-foreground">
+                            Weight difference: {formatNumber(marketWeightData.balSauda)} qtl
+                          </p>
+                        </div>
+                        <Badge variant="outline" className="bg-yellow-100 text-yellow-800">
+                          Market Rate ✓
+                        </Badge>
+                      </div>
                     </div>
-                    <Badge variant="outline" className="bg-green-100 text-green-800">
-                      Already Verified ✓
-                    </Badge>
-                  </div>
+                  )}
+
+                  {/* Bill Rate Bal Sauda */}
+                  {billRateWeightData && billRateWeightData.isVerified && (
+                    <div className="p-4 border rounded-lg bg-purple-50">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <Label className="text-sm font-medium text-muted-foreground">
+                            Bill Rate Based Bal Sauda (₹)
+                          </Label>
+                          <p className="text-xl font-bold text-purple-700">
+                            {formatCurrency(billRateWeightData.verifyBalSauda)}
+                          </p>
+                          <p className="text-sm text-muted-foreground">
+                            Weight difference: {formatNumber(billRateWeightData.balSauda)} qtl ({billRateWeightData.action === 'extra' ? 'Extra Weight' : 'Less Weight'})
+                          </p>
+                        </div>
+                        <Badge variant="outline" className="bg-purple-100 text-purple-800">
+                          Bill Rate ✓
+                        </Badge>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Total Bal Sauda */}
+                  {((marketWeightData && marketWeightData.isVerified) || (billRateWeightData && billRateWeightData.isVerified)) && (
+                    <div className="p-4 border-2 rounded-lg bg-green-50 border-green-200">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <Label className="text-sm font-medium text-muted-foreground">
+                            Total Bal Sauda (₹)
+                          </Label>
+                          <p className="text-2xl font-bold text-green-700">
+                            {formatCurrency(
+                              (marketWeightData?.isVerified ? marketWeightData.verifyBalSauda : 0) + 
+                              (billRateWeightData?.isVerified ? billRateWeightData.verifyBalSauda : 0)
+                            )}
+                          </p>
+                          <p className="text-sm text-muted-foreground">
+                            {marketWeightData?.isVerified && billRateWeightData?.isVerified 
+                              ? `Market Rate: ${formatCurrency(marketWeightData.verifyBalSauda)} + Bill Rate: ${formatCurrency(billRateWeightData.verifyBalSauda)}`
+                              : marketWeightData?.isVerified 
+                              ? 'Market Rate Based Only'
+                              : 'Bill Rate Based Only'
+                            }
+                          </p>
+                        </div>
+                        <Badge variant="outline" className="bg-green-100 text-green-800">
+                          Total ✓
+                        </Badge>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>

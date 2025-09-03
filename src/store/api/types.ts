@@ -18,7 +18,7 @@ export interface LoginResponse {
   user_id: string;
   name: string;
   email: string;
-  role: 'ADMIN' | 'WEIGHT_OPERATOR' | 'DATA_ENTRY' | 'ACCOUNTANT' | 'SUPERVISOR' | 'SUPPLIER' | 'BROKER';
+  role: 'ADMIN' | 'WEIGHT_OPERATOR' | 'ACCOUNTANT' | 'BROKER';
   is_active: boolean;
 }
 
@@ -32,7 +32,7 @@ export interface User {
   name: string;
   email: string;
   phone: string;
-  role: 'ADMIN' | 'WEIGHT_OPERATOR' | 'DATA_ENTRY' | 'ACCOUNTANT' | 'SUPERVISOR' | 'SUPPLIER' | 'BROKER';
+  role: 'ADMIN' | 'WEIGHT_OPERATOR' | 'ACCOUNTANT' | 'BROKER';
   is_active: boolean;
   created_at: string;
   updated_at: string;

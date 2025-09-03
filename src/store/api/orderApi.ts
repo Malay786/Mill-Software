@@ -227,4 +227,41 @@ export const buildPurchaseOrderEndpoints = (builder: EndpointBuilder<any, any, a
   validatePOAndGetSupplier: builder.mutation<ApiResponse<{ supplier_id: string; supplier_name: string; license_no: string; gst_no: string; po_no: string }>, string>({
     query: (poNo) => `/purchase-orders/supplier-by-po/${poNo}/`,
   }),
+
+  // Get all entries for a specific PO
+  getPOEntries: builder.query<ApiResponse<{
+    data: any[];
+    po_details: {
+      po_no: string;
+      supplier_name: string;
+      po_date: string;
+      rate: number;
+      status: string;
+      po_total_weight_quintals: number;
+    };
+    summary: {
+      total_entries: number;
+      total_quantity: number;
+      total_amount: number;
+    };
+  }>, string>({
+    query: (poNo) => `/purchase-orders/entries/${poNo}/`,
+    providesTags: (result, error, poNo) => [
+      { type: 'PurchaseOrder', id: poNo },
+      'WeightBridgeEntry',
+    ],
+  }),
+
+  // Close a PO prematurely
+  closePO: builder.mutation<ApiResponse<{ po_no: string; status: string; message: string }>, string>({
+    query: (poNo) => ({
+      url: `/purchase-orders/close/${poNo}/`,
+      method: 'PATCH',
+    }),
+    invalidatesTags: (result, error, poNo) => [
+      { type: 'PurchaseOrder', id: poNo },
+      'PurchaseOrder',
+      'WeightBridgeEntry',
+    ],
+  }),
 }); 

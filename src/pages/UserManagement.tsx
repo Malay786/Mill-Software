@@ -24,10 +24,7 @@ import { LoadingSpinner } from '@/components/LoadingSpinner';
 const roles = [
   { value: 'ADMIN', label: 'Administrator' },
   { value: 'WEIGHT_OPERATOR', label: 'Weight Operator' },
-  { value: 'DATA_ENTRY', label: 'Data Entry' },
   { value: 'ACCOUNTANT', label: 'Accountant' },
-  { value: 'SUPERVISOR', label: 'Supervisor' },
-  { value: 'SUPPLIER', label: 'Supplier' },
   { value: 'BROKER', label: 'Broker' },
 ];
 
@@ -45,7 +42,7 @@ export default function UserManagement() {
     name: '',
     email: '',
     phone: '',
-    role: 'DATA_ENTRY',
+    role: 'WEIGHT_OPERATOR',
     password: '',
     password_confirm: '',
   });
@@ -54,7 +51,7 @@ export default function UserManagement() {
     name: '',
     email: '',
     phone: '',
-    role: 'DATA_ENTRY',
+    role: 'WEIGHT_OPERATOR',
     is_active: true,
   });
 
