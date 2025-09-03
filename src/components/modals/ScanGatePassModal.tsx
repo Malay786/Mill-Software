@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 import { WeightBridgeComparisonModal } from "./WeightBridgeComparisonModal";
+import { ScanBiltiModal } from "./ScanBiltiModal";
 import { Upload, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast-redux";
 import { useAppSelector } from "@/store/hooks";
@@ -28,8 +29,6 @@ interface ScanGatePassModalProps {
 interface GatePassData {
   supplierName: string;
   receiverName: string;
-  rate: string;
-  totalAmount: string;
   product: string;
   vehicleNumber: string;
   weight: string;
@@ -53,6 +52,7 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
   const { user: currentUser } = useAppSelector((state) => state.auth);
   
   const [showWeightBridgeModal, setShowWeightBridgeModal] = useState(false);
+  const [showBiltiModal, setShowBiltiModal] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [isValidating, setIsValidating] = useState(false);
@@ -68,8 +68,6 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
   const [gatePassData, setGatePassData] = useState<GatePassData>({
     supplierName: "",
     receiverName: "Agra Rollers",
-    rate: "",
-    totalAmount: "",
     product: "",
     vehicleNumber: "",
     weight: "",
@@ -106,8 +104,6 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
           setGatePassData(prev => ({
             ...prev,
             supplierName: extractedData?.supplier_name || "Sample Supplier",
-            rate: extractedData?.rate || "2500",
-            totalAmount: extractedData?.total_amount || "250000",
             product: extractedData?.product_name || "Wheat",
             vehicleNumber: extractedData?.vehicle_number || "UP80AB1234",
             weight: extractedData?.weight || "100000",
@@ -159,8 +155,6 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
         validation_data: {
           supplier_name: gatePassData.supplierName,
           receiver_name: gatePassData.receiverName,
-          rate: gatePassData.rate,
-          total_amount: gatePassData.totalAmount,
           weight: gatePassData.weight,
           product_name: gatePassData.product,
           gate_pass_no: gatePassData.gatePassNo
@@ -168,15 +162,17 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
       } as any).unwrap();
       
       if (validationResult.success) {
+        // Update session ID if it was converted from temp to UUID
+        const finalSessionId = validationResult.data?.session_id || sessionIdToUse;
+        setCurrentSessionId(finalSessionId);
+        
         // Save the validated gate pass data
         const saveResult = await saveGatePass({
-          session_id: sessionIdToUse,
+          session_id: finalSessionId,
           validated_by: currentUser?.user_id || "",
           extracted_data: {
             supplier_name: gatePassData.supplierName,
             receiver_name: gatePassData.receiverName,
-            rate: gatePassData.rate,
-            total_amount: gatePassData.totalAmount,
             weight: gatePassData.weight,
             product_name: gatePassData.product,
             gate_pass_no: gatePassData.gatePassNo
@@ -192,8 +188,6 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
             gate_pass_data: {
               supplier_name: gatePassData.supplierName,
               receiver_name: gatePassData.receiverName,
-              rate: gatePassData.rate,
-              total_amount: gatePassData.totalAmount,
               weight: gatePassData.weight,
               product_name: gatePassData.product,
               vehicle_number: gatePassData.vehicleNumber,
@@ -215,8 +209,8 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
             variant: 'success',
           });
           
-          // Show Weight Bridge Comparison modal
-          setShowWeightBridgeModal(true);
+          // Show Bilti modal first
+          setShowBiltiModal(true);
         }
       }
     } catch (error: any) {
@@ -230,6 +224,12 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
     }
   };
 
+  const handleBiltiComplete = () => {
+    setShowBiltiModal(false);
+    // After bilti completion, show weight bridge modal
+    setShowWeightBridgeModal(true);
+  };
+
   const handleWeightBridgeComplete = () => {
     setShowWeightBridgeModal(false);
     onComplete();
@@ -237,7 +237,7 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
 
   return (
     <>
-      <Dialog open={open && !showWeightBridgeModal} onOpenChange={async (newOpen) => {
+      <Dialog open={open && !showWeightBridgeModal && !showBiltiModal} onOpenChange={async (newOpen) => {
         if (!newOpen) {
           await handleCleanup();
         }
@@ -302,23 +302,6 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
                 />
               </div>
 
-              <div>
-                <Label htmlFor="rate">Rate</Label>
-                <Input
-                  id="rate"
-                  value={gatePassData.rate}
-                  onChange={(e) => setGatePassData(prev => ({...prev, rate: e.target.value}))}
-                />
-              </div>
-
-              <div>
-                <Label htmlFor="totalAmount">Total Amount</Label>
-                <Input
-                  id="totalAmount"
-                  value={gatePassData.totalAmount}
-                  onChange={(e) => setGatePassData(prev => ({...prev, totalAmount: e.target.value}))}
-                />
-              </div>
 
               <div>
                 <Label htmlFor="product">Product</Label>
@@ -379,6 +362,21 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
           </div>
         </DialogContent>
       </Dialog>
+
+      {showBiltiModal && (
+        <ScanBiltiModal
+          open={showBiltiModal}
+          onOpenChange={(open) => {
+            if (!open) {
+              handleBiltiComplete();
+            } else {
+              setShowBiltiModal(open);
+            }
+          }}
+          onComplete={handleBiltiComplete}
+          sessionId={currentSessionId}
+        />
+      )}
 
       {showWeightBridgeModal && (
         <WeightBridgeComparisonModal

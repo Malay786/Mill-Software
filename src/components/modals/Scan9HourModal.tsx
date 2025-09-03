@@ -175,9 +175,13 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
       }).unwrap();
       
       if (validationResult.success) {
+        // Update session ID if it was converted from temp to UUID
+        const finalSessionId = validationResult.data?.session_id || sessionIdToUse;
+        setCurrentSessionId(finalSessionId);
+        
         // Save the validated 9-hour data
         const saveResult = await saveNineHour({
-          session_id: sessionIdToUse,
+          session_id: finalSessionId,
           validated_by: currentUser?.user_id || "",
           extracted_data: {
             supplier_name: nineHourData.supplierName,

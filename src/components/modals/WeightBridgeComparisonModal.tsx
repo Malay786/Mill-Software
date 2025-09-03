@@ -107,6 +107,10 @@ export function WeightBridgeComparisonModal({
   });
 
   const [currentSessionId, setCurrentSessionId] = useState<string>(sessionId || "");
+  
+  // Debug logging for session ID
+  console.log('🔍 WeightBridgeModal - Received sessionId:', sessionId);
+  console.log('🔍 WeightBridgeModal - currentSessionId state:', currentSessionId);
   const [weightBridgeData, setWeightBridgeData] = useState<WeightBridgeData | null>(null);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -863,19 +867,35 @@ export function WeightBridgeComparisonModal({
       bill_no: comparisonData.billNo || undefined,
     };
 
+    console.log('🔍 Weight Bridge Entry - Creating entry with request:', createRequest);
+    console.log('🔍 Weight Bridge Entry - currentSessionId:', currentSessionId);
+
     try {
       const result = await createWeightBridgeEntry(createRequest).unwrap();
+      console.log('🔍 Weight Bridge Entry - Creation successful:', result);
 
       // Generate PDF after successful entry creation
+      console.log('🔍 PDF Generation - currentSessionId:', currentSessionId);
+      console.log('🔍 PDF Generation - result.weight_entry_id:', result.weight_entry_id);
+      
       if (currentSessionId) {
         try {
           // Get bilti data from localStorage if available
           const sessionData = localStorage.getItem('sessionData');
+          console.log('🔍 PDF Generation - Raw sessionData from localStorage:', sessionData);
           let biltiData = null;
           if (sessionData) {
             const parsedData = JSON.parse(sessionData);
+            console.log('🔍 PDF Generation - Parsed sessionData:', parsedData);
             biltiData = parsedData.bilti_data;
+            console.log('🔍 PDF Generation - biltiData:', biltiData);
           }
+          
+          console.log('🔍 PDF Generation - Calling generateEntryPDF with:', {
+            entryId: result.weight_entry_id,
+            sessionId: currentSessionId,
+            biltiData: biltiData
+          });
           
           const pdfResult = await generateEntryPDF({
             entryId: result.weight_entry_id,
@@ -897,7 +917,12 @@ export function WeightBridgeComparisonModal({
             });
           }
         } catch (pdfError: any) {
-          console.error("PDF generation error:", pdfError);
+          console.error("🔍 PDF generation error:", pdfError);
+          console.error("🔍 PDF error details:", {
+            status: pdfError?.status,
+            data: pdfError?.data,
+            message: pdfError?.message
+          });
           let pdfErrorMessage = "Unknown PDF generation error";
           
           if (pdfError?.data?.error) {
@@ -920,6 +945,7 @@ export function WeightBridgeComparisonModal({
           );
         }
       } else {
+        console.log('🔍 PDF Generation - No currentSessionId, skipping PDF generation');
         show({
           title: "Success",
           description: "Weight bridge entry created successfully.",
@@ -953,7 +979,12 @@ export function WeightBridgeComparisonModal({
       onComplete();
 
     } catch (error: any) {
-      console.error("Weight bridge entry creation error:", error);
+      console.error("🔍 Weight bridge entry creation error:", error);
+      console.error("🔍 Weight bridge error details:", {
+        status: error?.status,
+        data: error?.data,
+        message: error?.message
+      });
       let errorMessage = "Failed to create weight bridge entry";
       
       if (error?.data?.error) {

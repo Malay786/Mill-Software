@@ -151,12 +151,17 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
         setIsValidating(false);
         return;
       }
+      
+      // Update session ID if it was converted from temp to UUID
+      const finalSessionId = vRes.data?.session_id || sessionIdToUse;
+      setCurrentSessionId(finalSessionId);
+      
       setIsValidating(false);
 
       setIsSaving(true);
       // Save supports extracted_data[...] and confidence_score
       const sRes = await saveAnuyog({ 
-        session_id: sessionIdToUse, 
+        session_id: finalSessionId, 
         validated_by: currentUser?.user_id || "", 
         extracted_data: {
           anugya_patra_no: anugyaPatraData.anugyaPatraNo,
