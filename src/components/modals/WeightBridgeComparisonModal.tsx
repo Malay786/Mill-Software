@@ -878,30 +878,33 @@ export function WeightBridgeComparisonModal({
       console.log('🔍 PDF Generation - currentSessionId:', currentSessionId);
       console.log('🔍 PDF Generation - result.weight_entry_id:', result.weight_entry_id);
       
-      if (currentSessionId) {
+      // Always try to generate PDF, even if some documents are manual entries
+      const sessionData = localStorage.getItem('sessionData');
+      const parsedSessionData = sessionData ? JSON.parse(sessionData) : null;
+      const effectiveSessionId = currentSessionId || parsedSessionData?.session_id || `manual_${Date.now()}`;
+      
+      console.log('🔍 PDF Generation - effectiveSessionId:', effectiveSessionId);
+      console.log('🔍 PDF Generation - parsedSessionData:', parsedSessionData);
+      
+      if (effectiveSessionId) {
         try {
-          // Get bilti data from localStorage if available
-          const sessionData = localStorage.getItem('sessionData');
-          console.log('🔍 PDF Generation - Raw sessionData from localStorage:', sessionData);
           let biltiData = null;
-          if (sessionData) {
-            const parsedData = JSON.parse(sessionData);
-            console.log('🔍 PDF Generation - Parsed sessionData:', parsedData);
-            biltiData = parsedData.bilti_data;
+          if (parsedSessionData) {
+            biltiData = parsedSessionData.bilti_data;
             console.log('🔍 PDF Generation - biltiData:', biltiData);
           }
           
-          console.log('🔍 PDF Generation - Calling generateEntryPDF with:', {
+          // Include all document data (both scanned and manual) for PDF generation
+          const pdfRequestData = {
             entryId: result.weight_entry_id,
-            sessionId: currentSessionId,
-            biltiData: biltiData
-          });
+            sessionId: effectiveSessionId,
+            biltiData: biltiData,
+            sessionData: parsedSessionData // Pass entire session data including manual entries
+          };
           
-          const pdfResult = await generateEntryPDF({
-            entryId: result.weight_entry_id,
-            sessionId: currentSessionId,
-            biltiData: biltiData
-          }).unwrap();
+          console.log('🔍 PDF Generation - Calling generateEntryPDF with:', pdfRequestData);
+          
+          const pdfResult = await generateEntryPDF(pdfRequestData).unwrap();
 
           if (pdfResult.success) {
             show({
@@ -944,13 +947,6 @@ export function WeightBridgeComparisonModal({
             `Weight bridge entry was created successfully, but PDF generation failed: ${pdfErrorMessage}`
           );
         }
-      } else {
-        console.log('🔍 PDF Generation - No currentSessionId, skipping PDF generation');
-        show({
-          title: "Success",
-          description: "Weight bridge entry created successfully.",
-          variant: 'success',
-        });
       }
 
       const truckEntry = {

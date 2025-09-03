@@ -92,13 +92,14 @@ export const buildWeightBridgeEndpoints = (builder: EndpointBuilder<any, any, an
   }),
 
   // Generate PDF for weight bridge entry
-  generateEntryPDF: builder.mutation<{ success: boolean; data: any }, { entryId: string; sessionId: string; biltiData?: any }>({
-    query: ({ entryId, sessionId, biltiData }) => ({
+  generateEntryPDF: builder.mutation<{ success: boolean; data: any }, { entryId: string; sessionId: string; biltiData?: any; sessionData?: any }>({
+    query: ({ entryId, sessionId, biltiData, sessionData }) => ({
       url: `/weight-bridge/entries/${entryId}/generate_pdf/`,
       method: 'POST',
       body: { 
         session_id: sessionId,
-        bilti_data: biltiData
+        bilti_data: biltiData,
+        session_data: sessionData
       },
     }),
     invalidatesTags: ['WeightBridgeEntry'],
