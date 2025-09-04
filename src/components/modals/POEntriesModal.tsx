@@ -70,9 +70,9 @@ export function POEntriesModal({
   const [closePO, { isLoading: isClosing }] = useClosePOMutation();
   const [updateBalSauda, { isLoading: isUpdatingBalSauda }] = useUpdateBalSaudaMutation();
 
-  const entries = entriesData?.data || [];
-  const poDetails = entriesData?.po_details;
-  const summary = entriesData?.summary;
+  const entries = (entriesData as any)?.data || [];
+  const poDetails = (entriesData as any)?.po_details;
+  const summary = (entriesData as any)?.summary;
   
   // Get the current entry by ID (if provided), otherwise fall back to latest entry
   const currentEntry = currentEntryId 
@@ -237,6 +237,15 @@ export function POEntriesModal({
     const hasExistingBalSauda = currentEntry.deduction && (parseFloat(currentEntry.deduction.bal_sauda) || 0) > 0;
     return billRate > poRate && !hasExistingBalSauda;
   };
+  
+  // Debug logging
+  console.log('POEntriesModal Render:', {
+    poDetails: poDetails,
+    status: poDetails?.status,
+    hasPoDetails: !!poDetails,
+    shouldShowCloseButton: poDetails && poDetails.status === 'OPEN',
+    shouldShowForceClose: poDetails && poDetails.status && poDetails.status !== 'CLOSED'
+  });
 
   return (
     <>
@@ -391,19 +400,62 @@ export function POEntriesModal({
                           <span className="text-xs text-muted-foreground">Bill Amount</span>
                           <span className="font-bold text-green-600">{formatCurrency(currentEntry.total_amt)}</span>
                         </div>
-                        <div className="flex justify-between items-center">
-                          <span className="text-xs text-muted-foreground">Bal Sauda</span>
-                          <span className="font-medium text-orange-600">
-                            {formatCurrency(currentEntry.deduction?.bal_sauda || 0)}
-                          </span>
-                        </div>
+                        
+                        {/* Detailed Deductions */}
                         {currentEntry.deduction && (
-                          <div className="flex justify-between items-center">
-                            <span className="text-xs text-muted-foreground">Total Deduction</span>
-                            <span className="font-medium text-red-600">
-                              {formatCurrency(currentEntry.deduction.total_deduction_amount || 0)}
-                            </span>
-                          </div>
+                          <>
+                            <Separator className="my-2" />
+                            <div className="text-xs font-semibold text-muted-foreground mb-1">DEDUCTIONS:</div>
+                            
+                            <div className="grid grid-cols-2 gap-1 text-xs">
+                              <div className="flex justify-between">
+                                <span>Dalali:</span>
+                                <span>{formatCurrency(currentEntry.deduction.dalali_amount || 0)}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span>Labour:</span>
+                                <span>{formatCurrency(currentEntry.deduction.labour_amount || 0)}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span>Quality:</span>
+                                <span>{formatCurrency(currentEntry.deduction.quality_deduction || 0)}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span>TDS:</span>
+                                <span>{formatCurrency(currentEntry.deduction.tds_amount || 0)}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span>Bardana:</span>
+                                <span>{formatCurrency(currentEntry.deduction.bardana_deduction || 0)}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span>CD1%:</span>
+                                <span>{formatCurrency(currentEntry.deduction.cd1_percentage_amount || 0)}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span>Variation:</span>
+                                <span>{formatCurrency(currentEntry.deduction.variation_deduction_amount || 0)}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span>Bill Extra:</span>
+                                <span>{formatCurrency(currentEntry.deduction.bill_extra || 0)}</span>
+                              </div>
+                            </div>
+                            
+                            <div className="flex justify-between items-center pt-1 border-t">
+                              <span className="text-xs font-semibold text-muted-foreground">Bal Sauda:</span>
+                              <span className="font-medium text-orange-600">
+                                {formatCurrency(currentEntry.deduction.bal_sauda || 0)}
+                              </span>
+                            </div>
+                            
+                            <div className="flex justify-between items-center pt-1 border-t">
+                              <span className="text-xs font-semibold text-muted-foreground">Total Deduction:</span>
+                              <span className="font-bold text-red-600">
+                                {formatCurrency(currentEntry.deduction.total_deduction_amount || 0)}
+                              </span>
+                            </div>
+                          </>
                         )}
                       </div>
 
@@ -445,7 +497,7 @@ export function POEntriesModal({
                 </div>
 
                 {/* Bottom Section - All Other Entries Table */}
-                <div className="px-6 pb-6">
+                <div className="px-6 pb-24"> {/* Added pb-24 to give space for sticky buttons */}
                   <Card>
                     <CardHeader className="pb-3">
                       <CardTitle className="text-base">
@@ -539,35 +591,31 @@ export function POEntriesModal({
             </ScrollArea>
           )}
 
-          <DialogFooter className="px-6 py-4 border-t flex justify-between">
-            <div className="flex gap-2">
-              {poDetails?.status === 'OPEN' && (
-                <Button
-                  variant="destructive"
-                  onClick={() => setShowCloseConfirm(true)}
-                  disabled={isClosing}
-                  className="flex items-center gap-2"
-                >
-                  <Lock className="h-4 w-4" />
-                  Close PO
-                </Button>
-              )}
-              {poDetails?.status !== 'CLOSED' && poDetails?.status !== 'COMPLETED' && (
-                <Button
-                  variant="destructive"
-                  onClick={() => setShowPrematureCloseConfirm(true)}
-                  disabled={isClosing}
-                  className="flex items-center gap-2 bg-orange-600 hover:bg-orange-700"
-                >
-                  <X className="h-4 w-4" />
-                  Force Close PO
-                </Button>
-              )}
+          {/* Fixed Button Section - Always at bottom */}
+          <div className="sticky bottom-0 px-6 py-4 border-t bg-white z-10 shadow-lg">
+            <div className="flex justify-between items-center">
+              <div className="flex gap-2">
+                {/* Force Close PO Button - Always visible, disabled when CLOSED */}
+                {!isLoading && (
+                  <Button
+                    variant="destructive"
+                    onClick={() => setShowPrematureCloseConfirm(true)}
+                    disabled={isClosing || !poDetails || poDetails.status === 'CLOSED'}
+                    className="flex items-center gap-2 bg-orange-600 hover:bg-orange-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+                  >
+                    <X className="h-4 w-4" />
+                    Force Close PO
+                  </Button>
+                )}
+                {isLoading && (
+                  <div className="text-sm text-muted-foreground">Loading...</div>
+                )}
+              </div>
+              <Button variant="outline" onClick={() => onOpenChange(false)}>
+                Close
+              </Button>
             </div>
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
-              Close
-            </Button>
-          </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
 

@@ -12,14 +12,11 @@ interface ViewTruckModalProps {
     id?: string;
     vehicleNumber?: string;
     supplierName?: string;
-    product?: string;
-    quantity?: number;
     bag?: number;
     rate?: number;
     grossWeight?: number;
     scannedWeight?: number;
     totalAmount?: number;
-    state?: string;
     entryTime?: string;
     receiverName?: string;
     senderGST?: string;
@@ -75,15 +72,6 @@ export function ViewTruckModal({ open, onOpenChange, truck }: ViewTruckModalProp
               <p className="text-base font-medium">{truck.supplierName}</p>
             </div>
 
-            <div>
-              <Label className="text-sm font-medium text-muted-foreground">Product</Label>
-              <p className="text-base font-medium">{truck.product}</p>
-            </div>
-
-            <div>
-              <Label className="text-sm font-medium text-muted-foreground">Quantity</Label>
-              <p className="text-base font-medium">{truck.quantity}</p>
-            </div>
 
             <div>
               <Label className="text-sm font-medium text-muted-foreground">Bag Count</Label>
@@ -91,7 +79,7 @@ export function ViewTruckModal({ open, onOpenChange, truck }: ViewTruckModalProp
             </div>
 
             <div>
-              <Label className="text-sm font-medium text-muted-foreground">Rate</Label>
+              <Label className="text-sm font-medium text-muted-foreground">Bill Rate</Label>
               <p className="text-base font-medium">₹{Number(truck.rate ?? 0).toFixed(2)}</p>
             </div>
 
@@ -110,10 +98,6 @@ export function ViewTruckModal({ open, onOpenChange, truck }: ViewTruckModalProp
               <p className="text-base font-medium">₹{Number(truck.totalAmount ?? 0).toFixed(2)}</p>
             </div>
 
-            <div>
-              <Label className="text-sm font-medium text-muted-foreground">State</Label>
-              <p className="text-base font-medium">{truck.state}</p>
-            </div>
 
             <div>
               <Label className="text-sm font-medium text-muted-foreground">Entry Time</Label>
@@ -148,40 +132,30 @@ export function ViewTruckModal({ open, onOpenChange, truck }: ViewTruckModalProp
           </div>
 
           {/* Truck Out Controls */}
-          {truck.state !== 'Completed' && (
-            <div className="grid grid-cols-2 gap-4 items-end">
-              <div>
-                <Label className="text-sm font-medium text-muted-foreground">Tare Weight (kg)</Label>
-                <Input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={tareWeight}
-                  onChange={(e) => setTareWeight(e.target.value)}
-                  placeholder="Enter tare weight"
-                />
-                {error && (
-                  <p className="text-sm text-destructive mt-1">{error}</p>
-                )}
-              </div>
-              <div className="flex gap-2">
-                <Button variant="outline" onClick={() => onOpenChange(false)}>
-                  Close
-                </Button>
-                <Button onClick={handleTruckOut} disabled={markingOut || !tareWeight}>
-                  {markingOut ? 'Marking Out...' : 'Mark as Out'}
-                </Button>
-              </div>
+          <div className="grid grid-cols-2 gap-4 items-end">
+            <div>
+              <Label className="text-sm font-medium text-muted-foreground">Tare Weight (kg)</Label>
+              <Input
+                type="number"
+                min="0"
+                step="0.01"
+                value={tareWeight}
+                onChange={(e) => setTareWeight(e.target.value)}
+                placeholder="Enter tare weight"
+              />
+              {error && (
+                <p className="text-sm text-destructive mt-1">{error}</p>
+              )}
             </div>
-          )}
-
-          {truck.state === 'Completed' && (
-            <div className="flex justify-end">
+            <div className="flex gap-2">
               <Button variant="outline" onClick={() => onOpenChange(false)}>
                 Close
               </Button>
+              <Button onClick={handleTruckOut} disabled={markingOut || !tareWeight}>
+                {markingOut ? 'Marking Out...' : 'Mark as Out'}
+              </Button>
             </div>
-          )}
+          </div>
         </div>
       </DialogContent>
     </Dialog>
