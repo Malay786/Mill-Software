@@ -166,6 +166,7 @@ export const {
   // Weight Bridge Integration hooks
   useFinalizeWeightBridgeEntryMutation,
   useCreateOperatorDeductionsMutation,
+  useCreateAdminDeductionsMutation,
   useUpdateOperatorDeductionsMutation,
   useAdminUpdateDeductionMutation,
   useUpdateBalSaudaMutation,

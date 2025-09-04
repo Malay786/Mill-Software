@@ -171,10 +171,10 @@ export default function TruckOut() {
             <TableRow>
               <TableHead className="whitespace-nowrap">Vehicle No</TableHead>
               <TableHead className="whitespace-nowrap">Supplier</TableHead>
-              <TableHead className="whitespace-nowrap">Gross Wt</TableHead>
-              <TableHead className="whitespace-nowrap">Tare Wt</TableHead>
-              <TableHead className="whitespace-nowrap">Net Wt</TableHead>
-              <TableHead className="whitespace-nowrap">Bill Wt</TableHead>
+              <TableHead className="whitespace-nowrap">Gross Wt (kg)</TableHead>
+              <TableHead className="whitespace-nowrap">Tare Wt (kg)</TableHead>
+              <TableHead className="whitespace-nowrap">Net Wt (kg)</TableHead>
+              <TableHead className="whitespace-nowrap">Bill Wt (quintal)</TableHead>
               <TableHead className="whitespace-nowrap">Bags</TableHead>
               <TableHead className="whitespace-nowrap">Rate</TableHead>
               <TableHead className="whitespace-nowrap">Total Amount</TableHead>

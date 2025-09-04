@@ -223,6 +223,16 @@ export const buildWeightBridgeEndpoints = (builder: EndpointBuilder<any, any, an
     invalidatesTags: ['WeightBridgeEntry'],
   }),
 
+  // Admin create deductions
+  createAdminDeductions: builder.mutation<OperatorCreateDeductionsResponse, OperatorCreateDeductionsRequest>({
+    query: (payload) => ({
+      url: '/weight-bridge/deductions/admin_create/',
+      method: 'POST',
+      body: payload,
+    }),
+    invalidatesTags: ['WeightBridgeEntry'],
+  }),
+
   // Operator update deductions  
   updateOperatorDeductions: builder.mutation<OperatorCreateDeductionsResponse, { deductionId: string; payload: any }>({
     query: ({ deductionId, payload }) => ({

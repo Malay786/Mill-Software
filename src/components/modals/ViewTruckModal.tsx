@@ -101,8 +101,8 @@ export function ViewTruckModal({ open, onOpenChange, truck }: ViewTruckModalProp
             </div>
 
             <div>
-              <Label className="text-sm font-medium text-muted-foreground">Scanned Weight</Label>
-              <p className="text-base font-medium">{truck.scannedWeight} kg</p>
+              <Label className="text-sm font-medium text-muted-foreground">Scanned Weight (Bill Weight)</Label>
+              <p className="text-base font-medium">{truck.scannedWeight} quintal</p>
             </div>
 
             <div>

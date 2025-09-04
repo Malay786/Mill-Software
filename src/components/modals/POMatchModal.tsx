@@ -318,13 +318,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label className="text-sm font-medium text-muted-foreground">Delivery Date</Label>
-                    <p className="text-base font-medium">
-                      {firstEntry?.purchase_order?.delivery_date ? formatDate(firstEntry.purchase_order.delivery_date) : "N/A"}
-                    </p>
-                  </div>
+                <div className="grid grid-cols-1 gap-4">
                   <div>
                     <Label className="text-sm font-medium text-muted-foreground">Status</Label>
                     <Badge 
@@ -587,7 +581,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
           )}
 
                     {/* Market Weight Section */}
-          {!loadingEntries && entries.length > 0 && weightValidation && weightValidation.difference > 0 && !balSaudaUpdated && (
+          {!loadingEntries && entries.length > 0 && weightValidation && !balSaudaUpdated && (
             <Card>
               <CardHeader>
                 <CardTitle className="text-lg">Market Weight Adjustment</CardTitle>
@@ -766,7 +760,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
           )}
 
           {/* Bill Rate Weight Section */}
-          {!loadingEntries && entries.length > 0 && weightValidation && weightValidation.difference > 0 && !balSaudaUpdated && (
+          {!loadingEntries && entries.length > 0 && weightValidation && !balSaudaUpdated && (
             <Card>
               <CardHeader>
                 <CardTitle className="text-lg">Bill Rate Adjustment</CardTitle>
@@ -818,6 +812,10 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                               // Less weight: (Bill rate - PO rate) × (Actual wt)
                               verifyBalSauda = (billRate - poRate) * actualWeight;
                               action = 'less';
+                            } else if (actualWeight === poWeight) {
+                              // Equal weight but higher bill rate: (Bill rate - PO rate) × (Actual wt)
+                              verifyBalSauda = (billRate - poRate) * actualWeight;
+                              action = 'extra';
                             } else if (actualWeight > poWeight) {
                               // Extra weight: (Bill rate - PO rate) × (Actual wt - variance)
                               const effectiveWeight = Math.max(0, actualWeight - tolerance);
@@ -869,7 +867,13 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                       <div className="flex items-center justify-between">
                         <div>
                           <Label className="text-sm font-medium text-muted-foreground">
-                            Bal Sauda Weight Difference ({billRateWeightData.action === 'extra' ? 'Extra Weight' : 'Less Weight'})
+                            Bal Sauda Weight ({
+                              billRateWeightData.action === 'extra' && weightValidation.totalBillWeight === weightValidation.poWeight
+                                ? 'Equal Weight, Higher Rate'
+                                : billRateWeightData.action === 'extra' 
+                                  ? 'Extra Weight' 
+                                  : 'Less Weight'
+                            })
                           </Label>
                           <p className="text-xl font-bold text-blue-600">
                             {formatNumber(billRateWeightData.balSauda)} qtl
@@ -888,8 +892,10 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                             {formatCurrency(billRateWeightData.verifyBalSauda)}
                           </p>
                           <p className="text-sm text-muted-foreground">
-                            {billRateWeightData.action === 'extra'
+                            {billRateWeightData.action === 'extra' && weightValidation.totalBillWeight > weightValidation.poWeight
                               ? `(Bill Rate - PO Rate) × (Actual wt - variance) = (${formatCurrency(billRateWeightData.billRate)} - ${formatCurrency(firstEntry?.po_rate)}) × ${formatNumber(Math.max(0, weightValidation.totalBillWeight - 5))} qtl`
+                              : billRateWeightData.action === 'extra' && weightValidation.totalBillWeight === weightValidation.poWeight
+                              ? `(Bill Rate - PO Rate) × Actual wt = (${formatCurrency(billRateWeightData.billRate)} - ${formatCurrency(firstEntry?.po_rate)}) × ${formatNumber(weightValidation.totalBillWeight)} qtl (Equal weight, higher rate)`
                               : billRateWeightData.action === 'less'
                               ? `(Bill Rate - PO Rate) × Actual wt = (${formatCurrency(billRateWeightData.billRate)} - ${formatCurrency(firstEntry?.po_rate)}) × ${formatNumber(weightValidation.totalBillWeight)} qtl`
                               : 'No bal sauda calculation required'
@@ -940,7 +946,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
           )}
 
           {/* Existing Bal Sauda Display */}
-          {!loadingEntries && entries.length > 0 && weightValidation && weightValidation.difference > 0 && balSaudaUpdated && (marketWeightData || billRateWeightData) && (
+          {!loadingEntries && entries.length > 0 && weightValidation && balSaudaUpdated && (marketWeightData || billRateWeightData) && (
             <Card>
               <CardHeader>
                 <CardTitle className="text-lg">Verified Bal Sauda Summary</CardTitle>
@@ -981,7 +987,13 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                             {formatCurrency(billRateWeightData.verifyBalSauda)}
                           </p>
                           <p className="text-sm text-muted-foreground">
-                            Weight difference: {formatNumber(billRateWeightData.balSauda)} qtl ({billRateWeightData.action === 'extra' ? 'Extra Weight' : 'Less Weight'})
+                            Weight difference: {formatNumber(billRateWeightData.balSauda)} qtl ({
+                              billRateWeightData.action === 'extra' && weightValidation?.totalBillWeight === weightValidation?.poWeight
+                                ? 'Equal Weight, Higher Rate'
+                                : billRateWeightData.action === 'extra' 
+                                  ? 'Extra Weight' 
+                                  : 'Less Weight'
+                            })
                           </p>
                         </div>
                         <Badge variant="outline" className="bg-purple-100 text-purple-800">

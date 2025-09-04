@@ -5,6 +5,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { WeightBridgeComparisonModal } from "./WeightBridgeComparisonModal";
 import { Upload } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast-redux";
 import { useAppSelector } from "@/store/hooks";
 import {
@@ -33,6 +43,8 @@ interface ScanAnugyaPatraModalProps {
 }
 
 export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckProcessed, sessionId }: ScanAnugyaPatraModalProps) {
+  const [showCloseConfirm, setShowCloseConfirm] = useState(false);
+  
   // Cleanup function
   const handleCleanup = async () => {
     if (currentSessionId) {
@@ -195,9 +207,11 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
     <>
       <Dialog open={open && !showWeightBridgeModal} onOpenChange={async (newOpen) => {
         if (!newOpen) {
-          await handleCleanup();
+          // Show confirmation dialog instead of closing directly
+          setShowCloseConfirm(true);
+        } else {
+          onOpenChange(newOpen);
         }
-        onOpenChange(newOpen);
       }}>
         <DialogContent className="max-w-2xl">
           {isCleaningUp && (
@@ -314,6 +328,30 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Close Confirmation Dialog */}
+      <AlertDialog open={showCloseConfirm} onOpenChange={setShowCloseConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Close Anugya Patra Scanner?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to close this window? Any unsaved data will be lost.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={async () => {
+                await handleCleanup();
+                onOpenChange(false);
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Close
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {showWeightBridgeModal && (
         <WeightBridgeComparisonModal

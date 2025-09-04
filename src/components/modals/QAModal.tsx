@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { X, Plus, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAppSelector } from "@/store/hooks";
-import { useCreateOperatorDeductionsMutation, useUpdateOperatorDeductionsMutation, useGetEntryDeductionQuery, useAdminUpdateDeductionMutation } from "@/store/api";
+import { useCreateOperatorDeductionsMutation, useCreateAdminDeductionsMutation, useUpdateOperatorDeductionsMutation, useGetEntryDeductionQuery, useAdminUpdateDeductionMutation } from "@/store/api";
 import { DeductionDetailResponse } from "@/store/api/types";
 
 interface QAModalProps {
@@ -68,6 +68,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
   const { user } = useAppSelector((state) => state.auth);
   const { toast } = useToast();
   const [createOperatorDeductions, { isLoading: isCreatingOperator }] = useCreateOperatorDeductionsMutation();
+  const [createAdminDeductions, { isLoading: isCreatingAdmin }] = useCreateAdminDeductionsMutation();
   const [updateOperatorDeductions, { isLoading: isUpdatingOperator }] = useUpdateOperatorDeductionsMutation();
   const [adminUpdateDeduction, { isLoading: isSavingAdmin }] = useAdminUpdateDeductionMutation();
 
@@ -127,6 +128,48 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
     // Allow only positive integers
     const integerRegex = /^\d*$/;
     return integerRegex.test(value) ? value : '';
+  };
+
+  // Auto-select all text when focus on input field
+  const handleInputFocus = (e: React.FocusEvent<HTMLInputElement>) => {
+    e.target.select();
+  };
+
+  // Validation function to check if at least one row is filled in each section
+  const validateRequiredSections = (): { isValid: boolean; message?: string } => {
+    // Only validate when creating new deductions (no existing data)
+    if (existingDeduction) {
+      return { isValid: true };
+    }
+
+    // Check if at least one protein row is filled
+    const hasValidProteinRow = proteinRows.some(row => 
+      row.stackName.trim() !== '' && row.proteinContent.trim() !== ''
+    );
+
+    // Check if at least one moisture row is filled  
+    const hasValidMoistureRow = moistureRows.some(row => 
+      row.stackName.trim() !== '' && row.moistureContent.trim() !== ''
+    );
+
+    // Check if at least one bardana row is filled
+    const hasValidBardanaRow = bardanaCountData.some(row => 
+      row.numberOfBags.trim() !== '' && row.typeOfBag.trim() !== ''
+    );
+
+    if (!hasValidProteinRow) {
+      return { isValid: false, message: "At least one protein deduction row must be filled (Stack Name and Protein Content)" };
+    }
+
+    if (!hasValidMoistureRow) {
+      return { isValid: false, message: "At least one moisture deduction row must be filled (Stack Name and Moisture Content)" };
+    }
+
+    if (!hasValidBardanaRow) {
+      return { isValid: false, message: "At least one bardana count row must be filled (Number of Bags and Type of Bag)" };
+    }
+
+    return { isValid: true };
   };
 
   // Effect to populate form with existing deduction data or reset to defaults
@@ -254,8 +297,16 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
   };
 
   const handleSave = async () => {
-
-    
+    // Validate required sections when creating new deductions
+    const validation = validateRequiredSections();
+    if (!validation.isValid) {
+      toast({
+        title: "Validation Error",
+        description: validation.message,
+        variant: "destructive",
+      });
+      return;
+    }
     
     // If weight operator, create deductions
     if (user?.role === 'WEIGHT_OPERATOR' && truck?.id) {
@@ -280,10 +331,10 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
           }));
 
         const bardana_deductions = bardanaCountData
-          .filter((row) => row.numberOfBags?.toString().trim())
+          .filter((row) => row.numberOfBags?.toString().trim() && row.typeOfBag?.trim())
           .map((row) => ({
             number_of_bags: Number(row.numberOfBags) || 0,
-            bag_type: row.typeOfBag || '', // Now jute or plastic
+            bag_type: row.typeOfBag, // Now jute or plastic
             quality: row.quality || '0', // Now numeric value
             remark: row.remark || ''
           }));
@@ -360,16 +411,84 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
       }
     }
 
-    // If admin, update deduction percentages (only if deduction exists)
+    // If admin, update deduction percentages (or create if none exist)
     if (user?.role === 'ADMIN' && truck?.id) {
       console.log('🔍 Taking ADMIN path');
+      
       if (!existingDeduction) {
-        toast({ 
-          title: 'No Deduction Found', 
-          description: 'No existing deduction found. Please ask a weight operator to create the initial deduction first.', 
-          variant: 'destructive' 
-        });
-        return;
+        // No existing deduction - use create operator deduction approach for admin
+        console.log('🔍 No existing deduction found, creating new deduction as admin');
+        try {
+          const createPayload = {
+            weight_entry_id: truck.id,
+            protein_deductions: proteinRows
+              .filter((row) => row.proteinContent?.trim() && row.deduction?.trim())
+              .map((row, index) => ({
+                stack_no: index + 1,
+                protein_percentage: row.proteinContent,
+                remark: row.remark || "",
+                deduction_percentage: parseFloat(row.deduction) || 0,
+                no_of_bags: Number(row.noOfBags) || 0
+              })),
+            moisture_deductions: moistureRows
+              .filter((row) => row.moistureContent?.trim() && row.deduction?.trim())
+              .map((row, index) => ({
+                stack_no: index + 1,
+                moisture_percentage: row.moistureContent,
+                remark: row.remark || "",
+                deduction_percentage: parseFloat(row.deduction) || 0,
+                no_of_bags: Number(row.noOfBags) || 0
+              })),
+            bardana_deductions: bardanaCountData
+              .filter((row) => row.numberOfBags?.trim() && row.typeOfBag?.trim())
+              .map((row) => ({
+                number_of_bags: Number(row.numberOfBags) || 0,
+                bag_type: row.typeOfBag,
+                quality: row.quality || "",
+                remark: row.remark || ""
+              })),
+            extra_deductions: remarkRows
+              .filter((row) => row.remark?.trim() && row.deduction?.trim())
+              .map((row) => ({
+                remark: row.remark,
+                deduction_percentage: parseFloat(row.deduction) || 0,
+                no_of_bags: Number(row.noOfBags) || 0
+              })),
+            op_inop: opInopValue || 'op'
+          };
+
+          console.log('🔍 Admin create payload:', createPayload);
+          const result = await createAdminDeductions(createPayload).unwrap();
+          console.log('🔍 Admin create result:', result);
+
+          toast({ 
+            title: 'Deductions Created', 
+            description: 'Deduction data created successfully by admin.' 
+          });
+          onOpenChange(false);
+          return;
+        } catch (error: any) {
+          const data = error?.data;
+          let description = 'Could not create deductions. Please try again.';
+          if (data) {
+            if (typeof data.detail === 'string') {
+              description = data.detail;
+            } else if (typeof data.message === 'string') {
+              description = data.message;
+            } else if (typeof data === 'object') {
+              try {
+                const parts: string[] = [];
+                Object.entries(data).forEach(([key, val]) => {
+                  const msgs = Array.isArray(val) ? val.join(', ') : String(val);
+                  parts.push(`${key}: ${msgs}`);
+                });
+                if (parts.length) description = parts.join(' | ');
+              } catch {}
+            }
+          }
+          toast({ title: 'Creation failed', description, variant: 'destructive' });
+          return;
+        }
       }
       try {
         const protein_deductions = proteinRows
@@ -541,6 +660,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                       <Input
                         id={`proteinStack-${index}`}
                         value={row.stackName}
+                        onFocus={handleInputFocus}
                         onChange={(e) => {
                           const updated = [...proteinRows];
                           updated[index].stackName = e.target.value;
@@ -556,7 +676,9 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                         min="0"
                         max="100"
                         step="0.01"
+                        onFocus={handleInputFocus}
                         value={row.proteinContent}
+                        onFocus={handleInputFocus}
                         onChange={(e) => {
                           const newValue = handleDecimalInput(e.target.value);
                           if (newValue !== '' || e.target.value === '') {
@@ -577,6 +699,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                     <div>
                       <Input
                         id={`proteinRemark-${index}`}
+                        onFocus={handleInputFocus}
                         value={row.remark}
                         onChange={(e) => {
                           const updated = [...proteinRows];
@@ -594,6 +717,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                         min="0"
                         max="100"
                         step="0.01"
+                        onFocus={handleInputFocus}
                         value={row.deduction}
                         onChange={(e) => {
                           const newValue = handleDecimalInput(e.target.value);
@@ -620,6 +744,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                         type="number"
                         min="0"
                         step="1"
+                        onFocus={handleInputFocus}
                         value={row.noOfBags}
                         onChange={(e) => {
                           const newValue = handleIntegerInput(e.target.value);
@@ -688,6 +813,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                     <div>
                       <Input
                         id={`moistureStack-${index}`}
+                        onFocus={handleInputFocus}
                         value={row.stackName}
                         onChange={(e) => {
                           const updated = [...moistureRows];
@@ -700,6 +826,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                     <div>
                       <Input
                         id={`moistureContent-${index}`}
+                        onFocus={handleInputFocus}
                         value={row.moistureContent}
                         onChange={(e) => {
                           const updated = [...moistureRows];
@@ -712,6 +839,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                     <div>
                       <Input
                         id={`moistureRemark-${index}`}
+                        onFocus={handleInputFocus}
                         value={row.remark}
                         onChange={(e) => {
                           const updated = [...moistureRows];
@@ -725,6 +853,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                     <div>
                       <Input
                         id={`moistureDeduction-${index}`}
+                        onFocus={handleInputFocus}
                         value={row.deduction}
                         onChange={(e) => {
                           const updated = [...moistureRows];
@@ -739,6 +868,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                     <div>
                       <Input
                         id={`moistureBags-${index}`}
+                        onFocus={handleInputFocus}
                         value={row.noOfBags}
                         onChange={(e) => {
                           const updated = [...moistureRows];
@@ -792,6 +922,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                   <div key={index} className="grid gap-4 items-end grid-cols-1 md:grid-cols-2 lg:grid-cols-5">
                     <div>
                       <Input
+                        onFocus={handleInputFocus}
                         value={row.numberOfBags}
                         onChange={(e) => {
                           const updated = [...bardanaCountData];
@@ -803,6 +934,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                     </div>
                     <div>
                       <Select
+                        onFocus={handleInputFocus}
                         value={row.typeOfBag}
                         onValueChange={(value) => {
                           const updated = [...bardanaCountData];
@@ -827,6 +959,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                     </div>
                     <div>
                       <Select
+                        onFocus={handleInputFocus}
                         value={row.quality}
                         onValueChange={(value) => {
                           const updated = [...bardanaCountData];
@@ -859,6 +992,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                     </div>
                     <div>
                       <Input
+                        onFocus={handleInputFocus}
                         value={row.remark}
                         onChange={(e) => {
                           const updated = [...bardanaCountData];
@@ -911,6 +1045,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                     <div>
                       <Input
                         id={`extraRemark-${index}`}
+                        onFocus={handleInputFocus}
                         value={row.remark}
                         onChange={(e) => {
                           const updated = [...remarkRows];
@@ -924,7 +1059,8 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                       <div>
                         <Input
                           id={`extraDeduction-${index}`}
-                          value={row.deduction}
+                          onFocus={handleInputFocus}
+                        value={row.deduction}
                           onChange={(e) => {
                             const updated = [...remarkRows];
                             updated[index].deduction = e.target.value;
@@ -938,7 +1074,8 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                       <div>
                         <Input
                           id={`extraBags-${index}`}
-                          value={row.noOfBags}
+                          onFocus={handleInputFocus}
+                        value={row.noOfBags}
                           onChange={(e) => {
                             const updated = [...remarkRows];
                             updated[index].noOfBags = e.target.value;
@@ -1001,10 +1138,10 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                 <Button 
         onClick={handleSave} 
         className="w-full sm:w-auto" 
-        disabled={isCreatingOperator || isUpdatingOperator || isSavingAdmin || isLoadingDeduction}
+        disabled={isCreatingOperator || isCreatingAdmin || isUpdatingOperator || isSavingAdmin || isLoadingDeduction}
       >
-        {isCreatingOperator ? 'Saving...' : isUpdatingOperator ? 'Updating...' : isSavingAdmin ? 'Updating...' : 
-         user?.role === 'ADMIN' ? 'Update Deduction Percentages' : 
+        {isCreatingOperator ? 'Saving...' : isCreatingAdmin ? 'Creating...' : isUpdatingOperator ? 'Updating...' : isSavingAdmin ? 'Updating...' : 
+         user?.role === 'ADMIN' ? (existingDeduction ? 'Update Deduction Percentages' : 'Create Deductions') : 
          (existingDeduction ? 'Update QA Data' : 'Save QA Data')}
           </Button>
         </div>

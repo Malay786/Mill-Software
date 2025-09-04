@@ -238,10 +238,10 @@ export default function QAPanel() {
               <TableHead className="whitespace-nowrap">PO No</TableHead>
               <TableHead className="whitespace-nowrap">Vehicle Number</TableHead>
               <TableHead className="whitespace-nowrap">Supplier Name</TableHead>
-              <TableHead className="whitespace-nowrap">Gross Weight</TableHead>
-              <TableHead className="whitespace-nowrap">Tare Weight</TableHead>
-              <TableHead className="whitespace-nowrap">Net Weight</TableHead>
-              <TableHead className="whitespace-nowrap">Bill Weight</TableHead>
+              <TableHead className="whitespace-nowrap">Gross Weight (kg)</TableHead>
+              <TableHead className="whitespace-nowrap">Tare Weight (kg)</TableHead>
+              <TableHead className="whitespace-nowrap">Net Weight (kg)</TableHead>
+              <TableHead className="whitespace-nowrap">Bill Weight (quintal)</TableHead>
               <TableHead className="whitespace-nowrap">Bag Quantity</TableHead>
               <TableHead className="whitespace-nowrap">Rate</TableHead>
               <TableHead className="whitespace-nowrap">Bill Amount</TableHead>
@@ -285,16 +285,16 @@ export default function QAPanel() {
                     {entry.supplier.name}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
-                    {Number(entry.gross_weight).toFixed(2)} kg
+                    {Number(entry.gross_weight).toFixed(2)}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
-                    {Number(entry.tare_weight).toFixed(2)} kg
+                    {Number(entry.tare_weight).toFixed(2)}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
-                    {Number(entry.net_weight).toFixed(2)} kg
+                    {Number(entry.net_weight).toFixed(2)}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
-                    {Number(entry.bill_weight).toFixed(2)} kg
+                    {Number(entry.bill_weight).toFixed(2)}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
                     {entry.bag_quantity}

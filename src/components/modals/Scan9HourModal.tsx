@@ -3,6 +3,16 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 import { ScanGatePassModal } from "./ScanGatePassModal";
 import { Upload, X } from "lucide-react";
@@ -39,6 +49,8 @@ interface NineHourData {
 }
 
 export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcessed, initialData, sessionId }: Scan9HourModalProps) {
+  const [showCloseConfirm, setShowCloseConfirm] = useState(false);
+  
   // Cleanup function
   const handleCleanup = async () => {
     if (currentSessionId) {
@@ -250,9 +262,11 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
     <>
       <Dialog open={open && !showGatePassModal} onOpenChange={async (newOpen) => {
         if (!newOpen) {
-          await handleCleanup();
+          // Show confirmation dialog instead of closing directly
+          setShowCloseConfirm(true);
+        } else {
+          onOpenChange(newOpen);
         }
-        onOpenChange(newOpen);
       }}>
         <DialogContent className="max-w-2xl">
           {isCleaningUp && (
@@ -400,6 +414,30 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Close Confirmation Dialog */}
+      <AlertDialog open={showCloseConfirm} onOpenChange={setShowCloseConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Close 9R Document Scanner?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to close this window? Any unsaved data will be lost.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={async () => {
+                await handleCleanup();
+                onOpenChange(false);
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Close
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {showGatePassModal && (
         <ScanGatePassModal

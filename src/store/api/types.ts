@@ -213,6 +213,7 @@ export interface PurchaseOrder {
   po_status: string;
   po_date: string;
   total_amount: string;
+  left_quantity: number;
   created_at: string;
   updated_at: string;
 }
@@ -265,6 +266,7 @@ export interface GroupedPurchaseOrder {
   };
   total_quantity: number;
   total_amount: number;
+  left_quantity: number;
   created_at: string;
   updated_at: string;
   items: GroupedPurchaseOrderItem[];
@@ -638,6 +640,7 @@ export interface WeightBridgeComprehensiveEntry {
     delivery_type: string;
     total_quantity: number;
     total_amount: number;
+    left_quantity: number;
     supplier_name: string | null;
     created_by: string | null;
     broker_name: string | null;

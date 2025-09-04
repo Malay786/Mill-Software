@@ -363,6 +363,7 @@ export default function AllOrders() {
               <TableHead>PO Date</TableHead>
               <TableHead>Items</TableHead>
               <TableHead>Total Quantity</TableHead>
+              <TableHead>Left Quantity</TableHead>
               <TableHead>Total Amount</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Created</TableHead>
@@ -374,7 +375,7 @@ export default function AllOrders() {
               // Show skeleton rows while filters are updating
               Array.from({ length: 5 }).map((_, index) => (
                 <TableRow key={`skeleton-${index}`}>
-                  {Array.from({ length: 10 }).map((_, cellIndex) => (
+                  {Array.from({ length: 11 }).map((_, cellIndex) => (
                     <TableCell key={cellIndex} className="whitespace-nowrap">
                       <Skeleton className="h-4 w-20" />
                     </TableCell>
@@ -383,20 +384,20 @@ export default function AllOrders() {
               ))
             ) : isLoading ? (
               <TableRow>
-                <TableCell colSpan={10} className="text-center py-8">
+                <TableCell colSpan={11} className="text-center py-8">
                   <LoadingSpinner />
                 </TableCell>
               </TableRow>
             ) : error ? (
               <TableRow>
-                <TableCell colSpan={10} className="text-center py-8 text-red-500">
+                <TableCell colSpan={11} className="text-center py-8 text-red-500">
                   Error loading orders: {JSON.stringify(error)}
                 </TableCell>
               </TableRow>
             ) : groupedOrders.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={10}
+                  colSpan={11}
                   className="text-center py-8 text-muted-foreground"
                 >
                   No purchase orders found. Create your first order to get started.
@@ -430,6 +431,13 @@ export default function AllOrders() {
                     <TableCell>{po.items?.length ?? 0}</TableCell>
                     <TableCell>
                       {(po.total_quantity ?? 0).toLocaleString()} quintals
+                    </TableCell>
+                    <TableCell className={
+                      (po.left_quantity ?? 0) <= 0 
+                        ? "text-green-600 font-medium" 
+                        : "text-orange-600 font-medium"
+                    }>
+                      {(po.left_quantity ?? 0).toLocaleString()} quintals
                     </TableCell>
                     <TableCell>₹{(po.total_amount ?? 0).toLocaleString()}</TableCell>
                     <TableCell>

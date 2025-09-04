@@ -3,6 +3,16 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 import { WeightBridgeComparisonModal } from "./WeightBridgeComparisonModal";
 import { ScanBiltiModal } from "./ScanBiltiModal";
@@ -37,6 +47,8 @@ interface GatePassData {
 }
 
 export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProcessed, sessionId }: ScanGatePassModalProps) {
+  const [showCloseConfirm, setShowCloseConfirm] = useState(false);
+  
   // Cleanup function
   const handleCleanup = async () => {
     if (currentSessionId) {
@@ -239,9 +251,11 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
     <>
       <Dialog open={open && !showWeightBridgeModal && !showBiltiModal} onOpenChange={async (newOpen) => {
         if (!newOpen) {
-          await handleCleanup();
+          // Show confirmation dialog instead of closing directly
+          setShowCloseConfirm(true);
+        } else {
+          onOpenChange(newOpen);
         }
-        onOpenChange(newOpen);
       }}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
@@ -362,6 +376,30 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Close Confirmation Dialog */}
+      <AlertDialog open={showCloseConfirm} onOpenChange={setShowCloseConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Close Gate Pass Scanner?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to close this window? Any unsaved data will be lost.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={async () => {
+                await handleCleanup();
+                onOpenChange(false);
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Close
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {showBiltiModal && (
         <ScanBiltiModal

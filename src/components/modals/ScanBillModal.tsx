@@ -724,45 +724,44 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
                 />
               </div>
 
-              <div>
-                <Label htmlFor="nineHourNo">9R Number</Label>
-                <Input
-                  id="nineHourNo"
-                  value={billData.nineHourNo}
-                  onChange={(e) => setBillData(prev => ({...prev, nineHourNo: e.target.value}))}
-                  placeholder="Enter 9R number"
-                />
-              </div>
+              {/* Show 9R Number and Gate Pass only for UP vehicles */}
+              {billData.state === "UP" && (
+                <>
+                  <div>
+                    <Label htmlFor="nineHourNo">9R Number</Label>
+                    <Input
+                      id="nineHourNo"
+                      value={billData.nineHourNo}
+                      onChange={(e) => setBillData(prev => ({...prev, nineHourNo: e.target.value}))}
+                      placeholder="Enter 9R number"
+                    />
+                  </div>
 
-              <div>
-                <Label htmlFor="gatePassNo">Gate Pass Number</Label>
-                <Input
-                  id="gatePassNo"
-                  value={billData.gatePassNo}
-                  onChange={(e) => setBillData(prev => ({...prev, gatePassNo: e.target.value}))}
-                  placeholder="Enter gate pass number"
-                />
-              </div>
+                  <div>
+                    <Label htmlFor="gatePassNo">Gate Pass Number</Label>
+                    <Input
+                      id="gatePassNo"
+                      value={billData.gatePassNo}
+                      onChange={(e) => setBillData(prev => ({...prev, gatePassNo: e.target.value}))}
+                      placeholder="Enter gate pass number"
+                    />
+                  </div>
+                </>
+              )}
 
-              <div>
-                <Label htmlFor="anugyaPatraNo">Anugya Patra Number</Label>
-                <Input
-                  id="anugyaPatraNo"
-                  value={billData.anugyaPatraNo}
-                  onChange={(e) => setBillData(prev => ({...prev, anugyaPatraNo: e.target.value}))}
-                  placeholder="Enter Anugya Patra number"
-                />
-              </div>
+              {/* Show Anugya Patra Number only for non-UP vehicles */}
+              {billData.state === "xUP" && (
+                <div>
+                  <Label htmlFor="anugyaPatraNo">Anugya Patra Number</Label>
+                  <Input
+                    id="anugyaPatraNo"
+                    value={billData.anugyaPatraNo}
+                    onChange={(e) => setBillData(prev => ({...prev, anugyaPatraNo: e.target.value}))}
+                    placeholder="Enter Anugya Patra number"
+                  />
+                </div>
+              )}
 
-              <div>
-                <Label htmlFor="biltiNo">Bilti Number (Optional)</Label>
-                <Input
-                  id="biltiNo"
-                  value={billData.biltiNo}
-                  onChange={(e) => setBillData(prev => ({...prev, biltiNo: e.target.value}))}
-                  placeholder="Enter Bilti number"
-                />
-              </div>
             </div>
 
             <div className="flex justify-between items-center">

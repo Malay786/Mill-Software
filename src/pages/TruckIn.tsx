@@ -322,6 +322,7 @@ export default function TruckIn() {
                   <TableHead className="whitespace-nowrap">Gross Weight (kg)</TableHead>
                   <TableHead className="whitespace-nowrap">Tare Weight (kg)</TableHead>
                   <TableHead className="whitespace-nowrap">Bill Weight (quintal)</TableHead>
+                  <TableHead className="whitespace-nowrap">Net Weight (kg)</TableHead>
                   <TableHead className="whitespace-nowrap">Bag Quantity</TableHead>
                   <TableHead className="whitespace-nowrap">Rate (₹)</TableHead>
                   <TableHead className="whitespace-nowrap">Bill Amount (₹)</TableHead>
@@ -336,7 +337,7 @@ export default function TruckIn() {
                   // Show skeleton rows while filters are updating
                   Array.from({ length: 5 }).map((_, index) => (
                     <TableRow key={`skeleton-${index}`}>
-                      {Array.from({ length: 13 }).map((_, cellIndex) => (
+                      {Array.from({ length: 14 }).map((_, cellIndex) => (
                         <TableCell key={cellIndex} className="whitespace-nowrap">
                           <Skeleton className="h-4 w-20" />
                         </TableCell>
@@ -363,6 +364,9 @@ export default function TruckIn() {
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
                         {Number(entry.bill_weight).toFixed(2)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {Number(entry.net_weight).toFixed(2)}
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
                         {entry.bag_quantity}
@@ -405,7 +409,7 @@ export default function TruckIn() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={13} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={14} className="text-center py-8 text-muted-foreground">
                       {weightBridgeEntries.length === 0 
                         ? "No weight bridge entries found" 
                         : `No entries found with status: ${statusFilter}`

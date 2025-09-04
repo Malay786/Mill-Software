@@ -114,6 +114,7 @@ export {
   // Weight Bridge Integration hooks
   useFinalizeWeightBridgeEntryMutation,
   useCreateOperatorDeductionsMutation,
+  useCreateAdminDeductionsMutation,
   useUpdateOperatorDeductionsMutation,
   useAdminUpdateDeductionMutation,
   useUpdateBalSaudaMutation,

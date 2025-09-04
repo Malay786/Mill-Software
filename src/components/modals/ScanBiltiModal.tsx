@@ -4,6 +4,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Upload } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast-redux";
 
 interface ScanBiltiModalProps {
@@ -24,6 +34,7 @@ export function ScanBiltiModal({
   initialData 
 }: ScanBiltiModalProps) {
   const { show } = useToast();
+  const [showCloseConfirm, setShowCloseConfirm] = useState(false);
   const [isSkipping, setIsSkipping] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -118,7 +129,15 @@ export function ScanBiltiModal({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <>
+      <Dialog open={open} onOpenChange={(newOpen) => {
+        if (!newOpen) {
+          // Show confirmation dialog instead of closing directly
+          setShowCloseConfirm(true);
+        } else {
+          onOpenChange(newOpen);
+        }
+      }}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>Scan Bilti Document (Optional)</DialogTitle>
@@ -179,6 +198,30 @@ export function ScanBiltiModal({
           </div>
         </div>
       </DialogContent>
-    </Dialog>
+      </Dialog>
+
+      {/* Close Confirmation Dialog */}
+      <AlertDialog open={showCloseConfirm} onOpenChange={setShowCloseConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Close Bilti Scanner?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to close this window? Any uploaded document will be lost.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                onOpenChange(false);
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Close
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

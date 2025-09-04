@@ -51,6 +51,7 @@ export default function POComparison() {
   const [selectedEntry, setSelectedEntry] = useState<WeightBridgeComprehensiveEntry | null>(null);
   const [poEntriesModalOpen, setPoEntriesModalOpen] = useState(false);
   const [selectedPONumber, setSelectedPONumber] = useState<string | null>(null);
+  const [selectedEntryForPOEntries, setSelectedEntryForPOEntries] = useState<string | null>(null);
 
   // Debouncing effect for search fields
   useEffect(() => {
@@ -174,7 +175,7 @@ export default function POComparison() {
   const exportToCSV = () => {
     const headers = [
       'Sr.No', 'Party Name', 'Vehicle No', 'Bags', 'Bill Wt', 'Bill No', 'Bill Amount',
-      'Bag Type', 'Gross', 'Tare', 'Var', 'PO Date', 'PO No', 'PO Rate', 'Bill Rate',
+      'Bag Type', 'Gross', 'Tare', 'Var', 'PO Date', 'PO No', 'Left Quantity', 'PO Rate', 'Bill Rate',
       'PO Rate * Bill Wt', 'Bill Extra', 'Bar', 'Bar Ded', 'Labour', 'Var Ded',
       'Bal Sauda', 'QualityDed', 'Dalali', 'Total Ded', 'Broker', 'TDS', 'OP/INOP', 'CD 1%', 'UP/Non-UP'
     ];
@@ -193,6 +194,7 @@ export default function POComparison() {
       entry.deduction?.variation || 0,
       entry.purchase_order?.po_date ? formatDate(entry.purchase_order.po_date) : "-",
       entry.po_no || "-",
+      entry.purchase_order?.left_quantity ?? 0,
       entry.po_rate,
       entry.rate,
       entry.total_amt,
@@ -467,15 +469,16 @@ export default function POComparison() {
                     <TableHead>Party Name</TableHead>
                     <TableHead>Vehicle No</TableHead>
                     <TableHead>Bags</TableHead>
-                    <TableHead>Bill Wt</TableHead>
+                    <TableHead>Bill Wt (quintal)</TableHead>
                     <TableHead>Bill No</TableHead>
                     <TableHead>Bill Amount</TableHead>
                     <TableHead>Bag Type</TableHead>
-                    <TableHead>Gross</TableHead>
-                    <TableHead>Tare</TableHead>
+                    <TableHead>Gross (kg)</TableHead>
+                    <TableHead>Tare (kg)</TableHead>
                     <TableHead>Var</TableHead>
                     <TableHead>PO Date</TableHead>
                     <TableHead>PO No</TableHead>
+                    <TableHead>Left Quantity (qtl)</TableHead>
                     <TableHead>PO Rate</TableHead>
                     <TableHead>Bill Rate</TableHead>
                     <TableHead>PO Rate * Bill Wt</TableHead>
@@ -501,7 +504,7 @@ export default function POComparison() {
                     // Show skeleton rows while filters are updating
                     Array.from({ length: 5 }).map((_, index) => (
                       <TableRow key={`skeleton-${index}`}>
-                        {Array.from({ length: 31 }).map((_, cellIndex) => (
+                        {Array.from({ length: 32 }).map((_, cellIndex) => (
                           <TableCell key={cellIndex} className="whitespace-nowrap">
                             <Skeleton className="h-4 w-16" />
                           </TableCell>
@@ -510,7 +513,7 @@ export default function POComparison() {
                     ))
                   ) : entries.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={34} className="text-center py-8 text-muted-foreground">
+                      <TableCell colSpan={35} className="text-center py-8 text-muted-foreground">
                         No weight bridge entries found
                       </TableCell>
                     </TableRow>
@@ -537,6 +540,13 @@ export default function POComparison() {
                           {entry.purchase_order?.po_date ? formatDate(entry.purchase_order.po_date) : "-"}
                         </TableCell>
                         <TableCell>{entry.po_no || "-"}</TableCell>
+                        <TableCell className={
+                          (entry.purchase_order?.left_quantity ?? 0) <= 0 
+                            ? "text-green-600 font-medium" 
+                            : "text-orange-600 font-medium"
+                        }>
+                          {formatNumber(entry.purchase_order?.left_quantity ?? 0)}
+                        </TableCell>
                         <TableCell>{formatCurrency(entry.po_rate)}</TableCell>
                         <TableCell>{formatCurrency(entry.rate)}</TableCell>
                         <TableCell>{formatCurrency(entry.total_amt)}</TableCell>
@@ -584,6 +594,7 @@ export default function POComparison() {
                                     size="sm"
                                     onClick={() => {
                                       setSelectedPONumber(entry.po_no);
+                                      setSelectedEntryForPOEntries(entry.weight_entry_id);
                                       setPoEntriesModalOpen(true);
                                     }}
                                     className="flex items-center gap-1 text-xs px-2 py-1"
@@ -675,6 +686,7 @@ export default function POComparison() {
         open={poEntriesModalOpen}
         onOpenChange={setPoEntriesModalOpen}
         poNumber={selectedPONumber}
+        currentEntryId={selectedEntryForPOEntries}
         onPOClosed={() => {
           refetch(); // Refresh data after PO is closed
         }}
