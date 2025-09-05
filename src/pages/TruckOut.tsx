@@ -10,6 +10,8 @@ import { Search, Filter, ChevronLeft, ChevronRight } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useNavigate } from "react-router-dom";
 import { useGetTruckoutEntriesQuery, WeightBridgeEntry } from "@/store/api";
+import { useAppSelector } from "@/store/hooks";
+import { useToast } from "@/hooks/use-toast";
 
 export default function TruckOut() {
   const [currentPage, setCurrentPage] = useState(1);
@@ -68,8 +70,20 @@ export default function TruckOut() {
   const entries: WeightBridgeEntry[] = data?.results || [];
   const totalPages = data?.count ? Math.ceil(data.count / 10) : 0;
   const navigate = useNavigate();
+  const { user } = useAppSelector((state) => state.auth);
+  const { toast } = useToast();
 
   const handleQAPanel = (entry: WeightBridgeEntry) => {
+    // Check if user is accountant and deny access
+    if (user?.role === 'ACCOUNTANT') {
+      toast({
+        title: "Access Denied",
+        description: "You can't access QA panel - no permission",
+        variant: "destructive",
+      });
+      return;
+    }
+    
     navigate(`/qa-panel/${entry.weight_entry_id}`, { state: { entry } });
   };
 

@@ -863,7 +863,7 @@ export function WeightBridgeComparisonModal({
       bill_amount: parseFloat(comparisonData.scannedWeight) * parseFloat(comparisonData.rate) || undefined,
       bag_quantity: parseInt(comparisonData.bag) || 0,
       rate: parseFloat(comparisonData.rate) || undefined,
-      po_no: comparisonData.poNo || undefined,
+      po_no: comparisonData.poNo ? comparisonData.poNo.trim() : undefined,
       bill_no: comparisonData.billNo || undefined,
     };
 

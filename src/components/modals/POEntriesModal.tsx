@@ -30,7 +30,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Eye, X, Lock, Truck, Calendar, Package, User, DollarSign, AlertCircle, Clock, Weight, Hash, TrendingUp } from "lucide-react";
-import { useGetPOEntriesQuery, useClosePOMutation, useUpdateBalSaudaMutation } from "@/store/api";
+import { useGetPOEntriesQuery, useClosePOMutation } from "@/store/api";
 import { useToast } from "@/hooks/use-toast-redux";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -54,9 +54,6 @@ export function POEntriesModal({
   const { show } = useToast();
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
   const [showPrematureCloseConfirm, setShowPrematureCloseConfirm] = useState(false);
-  const [showBalSaudaDialog, setShowBalSaudaDialog] = useState(false);
-  const [balSaudaAmount, setBalSaudaAmount] = useState("");
-  const [calculatedBalSauda, setCalculatedBalSauda] = useState(0);
   
   // Fetch PO entries
   const { data: entriesData, isLoading, refetch } = useGetPOEntriesQuery(
@@ -68,7 +65,6 @@ export function POEntriesModal({
 
   // Close PO mutation
   const [closePO, { isLoading: isClosing }] = useClosePOMutation();
-  const [updateBalSauda, { isLoading: isUpdatingBalSauda }] = useUpdateBalSaudaMutation();
 
   const entries = (entriesData as any)?.data || [];
   const poDetails = (entriesData as any)?.po_details;
@@ -178,65 +174,6 @@ export function POEntriesModal({
     }
   };
 
-  const handleBalSaudaUpdate = async () => {
-    if (!currentEntry) return;
-
-    // Use the calculated amount
-    const amountToUpdate = calculatedBalSauda;
-    
-    try {
-      // Get existing bal sauda if any
-      const existingBalSauda = currentEntry.deduction?.bal_sauda || 0;
-      const totalBalSauda = parseFloat(existingBalSauda.toString()) + amountToUpdate;
-      
-      await updateBalSauda({
-        weightEntryId: currentEntry.weight_entry_id,
-        payload: { bal_sauda: totalBalSauda }
-      }).unwrap();
-      
-      show({
-        title: "Success",
-        description: `Bal Sauda of ₹${amountToUpdate.toFixed(2)} added to deductions`,
-        variant: 'success',
-      });
-      
-      setShowBalSaudaDialog(false);
-      setBalSaudaAmount("");
-      setCalculatedBalSauda(0);
-      refetch(); // Refresh the data
-    } catch (error: any) {
-      show({
-        title: "Error",
-        description: error?.data?.error || "Failed to update bal sauda",
-        variant: 'destructive',
-      });
-    }
-  };
-
-  // Calculate bal sauda when opening dialog
-  const openBalSaudaDialog = () => {
-    if (!currentEntry || !poDetails) return;
-    
-    const billRate = parseFloat(currentEntry.rate) || 0;
-    const poRate = parseFloat(poDetails.rate) || 0;
-    const billWeight = parseFloat(currentEntry.bill_weight) || 0;
-    
-    // Calculate: (Bill Rate - PO Rate) × Bill Weight
-    const calculated = (billRate - poRate) * billWeight;
-    
-    setCalculatedBalSauda(calculated);
-    setBalSaudaAmount(calculated.toFixed(2));
-    setShowBalSaudaDialog(true);
-  };
-
-  // Check if current entry's bill rate > PO rate
-  const shouldShowBalSaudaButton = () => {
-    if (!currentEntry || !poDetails) return false;
-    const billRate = parseFloat(currentEntry.rate) || 0;
-    const poRate = parseFloat(poDetails.rate) || 0;
-    const hasExistingBalSauda = currentEntry.deduction && (parseFloat(currentEntry.deduction.bal_sauda) || 0) > 0;
-    return billRate > poRate && !hasExistingBalSauda;
-  };
   
   // Debug logging
   console.log('POEntriesModal Render:', {
@@ -418,7 +355,18 @@ export function POEntriesModal({
                               </div>
                               <div className="flex justify-between">
                                 <span>Quality:</span>
-                                <span>{formatCurrency(currentEntry.deduction.quality_deduction || 0)}</span>
+                                <span>{formatCurrency(
+                                  currentEntry.deduction.quality_deduction || 
+                                  (currentEntry.deduction.protein_deductions?.reduce((sum, protein) => {
+                                    return sum + (parseFloat(protein.deduction_amount) || 0);
+                                  }, 0) || 0) + 
+                                  (currentEntry.deduction.moisture_deductions?.reduce((sum, moisture) => {
+                                    return sum + (parseFloat(moisture.deduction_amount) || 0);
+                                  }, 0) || 0) + 
+                                  (currentEntry.deduction.extra_deductions?.reduce((sum, extra) => {
+                                    return sum + (parseFloat(extra.deduction_amount) || 0);
+                                  }, 0) || 0)
+                                )}</span>
                               </div>
                               <div className="flex justify-between">
                                 <span>TDS:</span>
@@ -426,7 +374,12 @@ export function POEntriesModal({
                               </div>
                               <div className="flex justify-between">
                                 <span>Bardana:</span>
-                                <span>{formatCurrency(currentEntry.deduction.bardana_deduction || 0)}</span>
+                                <span>{formatCurrency(
+                                  currentEntry.deduction.bardana_deduction || 
+                                  currentEntry.deduction.bardana_deductions?.reduce((sum, bardana) => {
+                                    return sum + (parseFloat(bardana.deduction_amount) || 0);
+                                  }, 0) || 0
+                                )}</span>
                               </div>
                               <div className="flex justify-between">
                                 <span>CD1%:</span>
@@ -434,19 +387,21 @@ export function POEntriesModal({
                               </div>
                               <div className="flex justify-between">
                                 <span>Variation:</span>
-                                <span>{formatCurrency(currentEntry.deduction.variation_deduction_amount || 0)}</span>
+                                <span>{formatCurrency(
+                                  currentEntry.deduction.variation_deduction_amount || 
+                                  currentEntry.deduction.variation_amount ||
+                                  (currentEntry.deduction.variation ? 
+                                    (parseFloat(currentEntry.deduction.variation) * parseFloat(currentEntry.rate || 0)) : 0)
+                                )}</span>
                               </div>
                               <div className="flex justify-between">
                                 <span>Bill Extra:</span>
-                                <span>{formatCurrency(currentEntry.deduction.bill_extra || 0)}</span>
+                                <span>{formatCurrency(
+                                  currentEntry.deduction.bill_extra || 
+                                  (currentEntry.bill_amount && currentEntry.total_amt ?
+                                    Math.max(0, parseFloat(currentEntry.bill_amount) - parseFloat(currentEntry.total_amt)) : 0)
+                                )}</span>
                               </div>
-                            </div>
-                            
-                            <div className="flex justify-between items-center pt-1 border-t">
-                              <span className="text-xs font-semibold text-muted-foreground">Bal Sauda:</span>
-                              <span className="font-medium text-orange-600">
-                                {formatCurrency(currentEntry.deduction.bal_sauda || 0)}
-                              </span>
                             </div>
                             
                             <div className="flex justify-between items-center pt-1 border-t">
@@ -471,19 +426,6 @@ export function POEntriesModal({
                             </Badge>
                           )}
                         </div>
-                        
-                        {/* Bal Sauda Button */}
-                        {shouldShowBalSaudaButton() && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="text-orange-600 border-orange-600 hover:bg-orange-50"
-                            onClick={openBalSaudaDialog}
-                          >
-                            <DollarSign className="h-4 w-4 mr-1" />
-                            Add Bal Sauda
-                          </Button>
-                        )}
                       </div>
                     </CardContent>
                   </Card>
@@ -516,14 +458,13 @@ export function POEntriesModal({
                             <TableHead>Bill Weight</TableHead>
                             <TableHead>Bill Rate</TableHead>
                             <TableHead>Amount</TableHead>
-                            <TableHead>Bal Sauda</TableHead>
                             <TableHead>Status</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
                           {(otherEntries.length > 0 ? otherEntries : entries).length === 0 ? (
                             <TableRow>
-                              <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
+                              <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                                 No entries found
                               </TableCell>
                             </TableRow>
@@ -552,13 +493,6 @@ export function POEntriesModal({
                                 </TableCell>
                                 <TableCell className="font-medium text-green-600">
                                   {formatCurrency(entry.total_amt)}
-                                </TableCell>
-                                <TableCell>
-                                  {entry.deduction?.bal_sauda > 0 ? (
-                                    <span className="text-orange-600 font-medium">
-                                      {formatCurrency(entry.deduction.bal_sauda)}
-                                    </span>
-                                  ) : '-'}
                                 </TableCell>
                                 <TableCell>
                                   <div className="flex gap-1">
@@ -696,83 +630,6 @@ export function POEntriesModal({
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Bal Sauda Dialog */}
-      <AlertDialog open={showBalSaudaDialog} onOpenChange={setShowBalSaudaDialog}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Add Bal Sauda to Deductions</AlertDialogTitle>
-            <AlertDialogDescription>
-              The bill rate is higher than the PO rate. The bal sauda amount has been calculated automatically.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2 p-4 bg-gray-50 rounded-lg">
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Bill Rate:</span>
-                <span className="font-medium">{formatCurrency(currentEntry?.rate || 0)}/qtl</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">PO Rate:</span>
-                <span className="font-medium">{formatCurrency(poDetails?.rate || 0)}/qtl</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Rate Difference:</span>
-                <span className="font-medium text-orange-600">
-                  {formatCurrency((parseFloat(currentEntry?.rate || "0") - parseFloat(poDetails?.rate || "0")))}/qtl
-                </span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Bill Weight:</span>
-                <span className="font-medium">{formatNumber(currentEntry?.bill_weight || 0)} qtl</span>
-              </div>
-              <Separator className="my-2" />
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Calculation:</span>
-                <span className="font-mono text-xs">
-                  ({formatCurrency(currentEntry?.rate || 0)} - {formatCurrency(poDetails?.rate || 0)}) × {formatNumber(currentEntry?.bill_weight || 0)}
-                </span>
-              </div>
-            </div>
-            
-            <div>
-              <label className="text-sm font-medium">Bal Sauda Amount (₹)</label>
-              <input
-                type="number"
-                className="w-full mt-1 px-3 py-2 border rounded-md bg-gray-100 font-bold text-lg"
-                value={balSaudaAmount}
-                readOnly
-              />
-              <p className="text-xs text-muted-foreground mt-1">
-                This amount will be added to the deductions for this weight entry.
-              </p>
-            </div>
-            
-            {currentEntry?.deduction?.bal_sauda > 0 && (
-              <Alert className="border-yellow-200 bg-yellow-50">
-                <AlertCircle className="h-4 w-4 text-yellow-600" />
-                <AlertDescription className="text-sm">
-                  Existing bal sauda: {formatCurrency(currentEntry.deduction.bal_sauda)}. 
-                  This will add to the existing amount.
-                </AlertDescription>
-              </Alert>
-            )}
-          </div>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => {
-              setShowBalSaudaDialog(false);
-              setBalSaudaAmount("");
-              setCalculatedBalSauda(0);
-            }}>Cancel</AlertDialogCancel>
-            <AlertDialogAction 
-              onClick={handleBalSaudaUpdate}
-              disabled={isUpdatingBalSauda || calculatedBalSauda <= 0}
-              className="bg-orange-600 text-white hover:bg-orange-700"
-            >
-              {isUpdatingBalSauda ? "Adding to Deductions..." : `Add ₹${calculatedBalSauda.toFixed(2)} to Deductions`}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }

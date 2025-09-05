@@ -9,24 +9,21 @@ import {
   ApiResponse,
   PaginationParams,
   SearchParams,
-  OrderingParams,
   FilterParams 
 } from './types';
 import { EndpointBuilder } from '@reduxjs/toolkit/query';
 
 // Order Items management endpoints builder function
 export const buildOrderItemEndpoints = (builder: EndpointBuilder<any, any, any>) => ({
-  getOrderItems: builder.query<ApiResponse<{ count: number; results: OrderItem[] }>, PaginationParams & SearchParams & OrderingParams & FilterParams>({
+  getOrderItems: builder.query<ApiResponse<{ count: number; results: OrderItem[] }>, PaginationParams & SearchParams & FilterParams>({
     query: ({ 
       page = 1, 
       search = '', 
-      ordering = '',
       filters = {}
     }) => {
       const params = new URLSearchParams();
       if (page) params.append('page', page.toString());
       if (search) params.append('search', search);
-      if (ordering) params.append('ordering', ordering);
       
       // Add filters
       Object.entries(filters).forEach(([key, value]) => {
@@ -125,17 +122,15 @@ export const buildOrderItemEndpoints = (builder: EndpointBuilder<any, any, any>)
 
 // Purchase Order management endpoints builder function
 export const buildPurchaseOrderEndpoints = (builder: EndpointBuilder<any, any, any>) => ({
-  getPurchaseOrders: builder.query<ApiResponse<{ count: number; results: PurchaseOrder[] }>, PaginationParams & SearchParams & OrderingParams & FilterParams>({
+  getPurchaseOrders: builder.query<ApiResponse<{ count: number; results: PurchaseOrder[] }>, PaginationParams & SearchParams & FilterParams>({
     query: ({ 
       page = 1, 
       search = '', 
-      ordering = '',
       filters = {}
     }) => {
       const params = new URLSearchParams();
       if (page) params.append('page', page.toString());
       if (search) params.append('search', search);
-      if (ordering) params.append('ordering', ordering);
       
       // Add filters
       Object.entries(filters).forEach(([key, value]) => {
@@ -224,7 +219,7 @@ export const buildPurchaseOrderEndpoints = (builder: EndpointBuilder<any, any, a
     providesTags: ['PurchaseOrder'],
   }),
 
-  validatePOAndGetSupplier: builder.mutation<ApiResponse<{ supplier_id: string; supplier_name: string; license_no: string; gst_no: string; po_no: string }>, string>({
+  validatePOAndGetSupplier: builder.mutation<ApiResponse<{ supplier_id: string; supplier_name: string; license_no: string; gst_no: string; po_no: string; status: string }>, string>({
     query: (poNo) => `/purchase-orders/supplier-by-po/${poNo}/`,
   }),
 

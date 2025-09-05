@@ -64,6 +64,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
   const [currentSessionId, setCurrentSessionId] = useState<string>("");
   const [isPOValidated, setIsPOValidated] = useState(false);
   const [localSupplierData, setLocalSupplierData] = useState<any>(null);
+  const [isPOClosed, setIsPOClosed] = useState(false);
 
   const [billData, setBillData] = useState<BillData>({
     supplierName: initialData?.supplierName || "",
@@ -109,21 +110,36 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
     if (billData.poNo && billData.poNo.length >= 3) {
       // Reset validation state before making the API call
       setIsPOValidated(false);
+      setIsPOClosed(false);
       try {
         const result = await validatePOAndGetSupplier(billData.poNo).unwrap();
         
         if (result.success && result.data) {
-          setLocalSupplierData(result);
-          setBillData(prev => ({
-            ...prev,
-            supplierName: result.data.supplier_name,
-            supplierId: result.data.supplier_id,
-            senderGST: result.data.gst_no
-          }));
-          setIsPOValidated(true);
+          // Check if PO is closed
+          if (result.data.status && result.data.status.toLowerCase() === 'closed') {
+            setIsPOClosed(true);
+            setLocalSupplierData(result);
+            setIsPOValidated(false);
+            show({
+              title: "PO Closed",
+              description: `PO ${billData.poNo} is closed and cannot be used for new entries.`,
+              variant: 'destructive',
+            });
+          } else {
+            setLocalSupplierData(result);
+            setBillData(prev => ({
+              ...prev,
+              supplierName: result.data.supplier_name,
+              supplierId: result.data.supplier_id,
+              senderGST: result.data.gst_no
+            }));
+            setIsPOValidated(true);
+            setIsPOClosed(false);
+          }
         } else {
           setLocalSupplierData(result);
           setIsPOValidated(false);
+          setIsPOClosed(false);
         }
       } catch (error) {
   
@@ -172,6 +188,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
     setIsValidating(false);
     setCurrentSessionId("");
     setIsPOValidated(false);
+    setIsPOClosed(false);
     setShowNextModal(false);
     setModalType("9hour");
     setShowBiltiModal(false);
@@ -587,6 +604,9 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
                 {localSupplierData && !localSupplierData.success && (
                   <p className="text-sm text-red-600 mt-1">✗ PO number not found</p>
                 )}
+                {isPOClosed && (
+                  <p className="text-sm text-red-600 mt-1">✗ PO is closed</p>
+                )}
               </div>
 
               <div>
@@ -772,7 +792,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
               )}
               <Button 
                 onClick={handleValidateAndSave}
-                disabled={isValidating || !isPOValidated}
+                disabled={isValidating || !isPOValidated || isPOClosed}
               >
                 {isValidating ? 'Validating...' : 'Validate and Continue'}
               </Button>

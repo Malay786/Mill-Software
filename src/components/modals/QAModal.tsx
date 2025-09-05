@@ -135,6 +135,14 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
     e.target.select();
   };
 
+  // Calculate total bags from bardana count data
+  const getTotalBags = (): number => {
+    return bardanaCountData.reduce((total, row) => {
+      const bagCount = parseInt(row.numberOfBags) || 0;
+      return total + bagCount;
+    }, 0);
+  };
+
   // Validation function to check if at least one row is filled in each section
   const validateRequiredSections = (): { isValid: boolean; message?: string } => {
     // Only validate when creating new deductions (no existing data)
@@ -156,6 +164,13 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
     const hasValidBardanaRow = bardanaCountData.some(row => 
       row.numberOfBags.trim() !== '' && row.typeOfBag.trim() !== ''
     );
+
+    // Validate total bags doesn't exceed entry bag quantity
+    const totalBags = getTotalBags();
+    const entryBags = truck?.bag || 0;
+    if (totalBags > entryBags) {
+      return { isValid: false, message: `Total bags (${totalBags}) cannot exceed entry bag quantity (${entryBags})` };
+    }
 
     if (!hasValidProteinRow) {
       return { isValid: false, message: "At least one protein deduction row must be filled (Stack Name and Protein Content)" };
@@ -893,13 +908,33 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
           </TabsContent>
 
           <TabsContent value="bardana-count" className="space-y-4">
-            <h3 className="text-lg font-semibold">Bardana Count Section</h3>
-            <div className="flex justify-end mb-4">
-              <Button size="sm" onClick={addBardanaCountRow}>
-                <Plus className="h-4 w-4 mr-2" />
-                Add Row
-              </Button>
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-lg font-semibold">Bardana Count Section</h3>
+              <div className="flex items-center gap-4">
+                <div className="text-sm text-muted-foreground">
+                  <span className="font-medium">Total Bags: </span>
+                  <span className={`font-bold ${getTotalBags() > (truck?.bag || 0) ? 'text-destructive' : 'text-green-600'}`}>
+                    {getTotalBags()}
+                  </span>
+                  <span className="mx-1">of</span>
+                  <span className="font-bold">{truck?.bag || 0}</span>
+                </div>
+                <Button size="sm" onClick={addBardanaCountRow}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Row
+                </Button>
+              </div>
             </div>
+            {getTotalBags() > (truck?.bag || 0) && (
+              <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-3 mb-4">
+                <div className="flex items-center gap-2">
+                  <span className="text-destructive font-medium">⚠️ Warning:</span>
+                  <span className="text-sm text-destructive">
+                    Total bags ({getTotalBags()}) exceeds entry bag quantity ({truck?.bag || 0})
+                  </span>
+                </div>
+              </div>
+            )}
             
             <div className="space-y-4">
               <div className="grid gap-4">
@@ -922,15 +957,27 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                   <div key={index} className="grid gap-4 items-end grid-cols-1 md:grid-cols-2 lg:grid-cols-5">
                     <div>
                       <Input
+                        type="number"
+                        min="0"
+                        step="1"
                         onFocus={handleInputFocus}
                         value={row.numberOfBags}
                         onChange={(e) => {
-                          const updated = [...bardanaCountData];
-                          updated[index].numberOfBags = e.target.value;
-                          setBardanaCountData(updated);
+                          const newValue = handleIntegerInput(e.target.value);
+                          if (newValue !== '' || e.target.value === '') {
+                            const updated = [...bardanaCountData];
+                            updated[index].numberOfBags = newValue;
+                            setBardanaCountData(updated);
+                          }
                         }}
                         placeholder="Enter number of bags"
+                        className={row.numberOfBags && !isValidPositiveInteger(row.numberOfBags) ? "border-destructive" : ""}
                       />
+                      {row.numberOfBags && !isValidPositiveInteger(row.numberOfBags) && (
+                        <p className="text-destructive text-xs mt-1">
+                          Number of bags must be a positive integer
+                        </p>
+                      )}
                     </div>
                     <div>
                       <Select

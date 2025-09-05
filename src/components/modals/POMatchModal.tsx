@@ -9,6 +9,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { CheckCircle, XCircle, AlertTriangle, Scale, Truck } from "lucide-react";
 import { WeightBridgeComprehensiveEntry } from "@/store/api/types";
 import { useUpdateBalSaudaMutation, useCompletePurchaseOrderMutation, useGetAllWeightBridgeEntriesWithDeductionsQuery } from "@/store/api";
+import { useSelector } from 'react-redux';
+import { RootState } from '@/store/store';
 
 interface POMatchModalProps {
   open: boolean;
@@ -28,9 +30,8 @@ interface WeightValidation {
 interface MarketWeightData {
   marketRate: number;
   balSauda: number;
-  marketRateCalc: number; // Market rate vs Bill rate calculation
-  billRateCalc: number;   // Bill rate vs PO rate calculation  
-  verifyBalSauda: number; // Total of both calculations
+  marketRateCalc: number; // Market rate calculation based on weight difference
+  verifyBalSauda: number; // Total bal sauda amount
   action: 'deduct' | 'procure' | 'calculate' | 'equal' | null;
   isVerified: boolean;
 }
@@ -42,6 +43,9 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
   const [marketWeightData, setMarketWeightData] = useState<MarketWeightData | null>(null);
   const [isValidating, setIsValidating] = useState(false);
   const [balSaudaUpdated, setBalSaudaUpdated] = useState(false);
+  
+  // Get current user from Redux store
+  const currentUser = useSelector((state: RootState) => state.auth.user);
   
   // Fetch all entries for the PO
   const { data: weightBridgeData, isLoading: loadingEntries } = useGetAllWeightBridgeEntriesWithDeductionsQuery(
@@ -176,6 +180,11 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
   // Check if PO is already completed
   const isPOCompleted = () => {
     return firstEntry?.purchase_order?.status === 'CLOSED';
+  };
+
+  // Check if current user is admin
+  const isUserAdmin = () => {
+    return currentUser?.role === 'ADMIN';
   };
 
   // Function to refresh bal sauda data from the backend
@@ -683,12 +692,12 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
           {!loadingEntries && entries.length > 0 && weightValidation && !balSaudaUpdated && (
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg">Market Weight Adjustment</CardTitle>
+                <CardTitle className="text-lg">Bal Sauda Calculation Panel</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-4">
                   {/* Rate Information Grid */}
-                  <div className="grid grid-cols-3 gap-4">
+                  <div className="grid grid-cols-2 gap-4">
                     <div>
                       <Label className="text-sm font-medium text-muted-foreground">
                         PO Rate
@@ -696,16 +705,6 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                       <div className="p-3 border rounded-lg bg-gray-50">
                         <p className="text-lg font-bold text-gray-600">
                           {formatCurrency(firstEntry?.po_rate || 0)} per qtl
-                        </p>
-                      </div>
-                    </div>
-                    <div>
-                      <Label className="text-sm font-medium text-muted-foreground">
-                        Bill Rate (from entry)
-                      </Label>
-                      <div className="p-3 border rounded-lg bg-blue-50">
-                        <p className="text-lg font-bold text-blue-600">
-                          {formatCurrency(firstEntry?.rate || 0)} per qtl
                         </p>
                       </div>
                     </div>
@@ -726,7 +725,6 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                             marketRate: value,
                             balSauda: 0,
                             marketRateCalc: 0,
-                            billRateCalc: 0,
                             verifyBalSauda: 0,
                             action: null,
                             isVerified: false
@@ -744,82 +742,53 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                         onClick={() => {
                           const poWeight = weightValidation.poWeight;
                           const actualWeight = weightValidation.totalBillWeight; // Sum of all bill weights
-                          const billRate = firstEntry?.rate || 0; // Current bill rate from entry
                           const poRate = firstEntry?.po_rate || 0; // PO rate from entry
-                          const marketRate = marketWeightData?.marketRate || 0; // Market rate entered by user
+                          const marketRate = marketWeightData?.marketRate || 0; // Market rate entered by user (Current Rate)
                           
-                          const weightDifference = Math.abs(poWeight - actualWeight);
-                          let marketRateCalc = 0; // Market Rate vs Bill Rate calculation
-                          let billRateCalc = 0;   // Bill Rate vs PO Rate calculation
-                          let action: 'deduct' | 'procure' | null = null;
+                          const weightDifference = poWeight - actualWeight; // Can be positive or negative
+                          const variance = 5; // 5 quintal variance
+                          let marketRateCalc = 0; // Market rate calculation
+                          let action: 'deduct' | 'procure' | 'calculate' | 'equal' | null = null;
                           
-                          // CALCULATION 1: Market Rate vs Bill Rate
-                          if (weightDifference > 0 && marketRate !== billRate) {
-                            if (actualWeight < poWeight) {
-                              // Less weight delivered
-                              if (marketRate > billRate) {
-                                marketRateCalc = (marketRate - billRate) * (poWeight - actualWeight);
-                              } else if (marketRate < billRate) {
-                                marketRateCalc = (billRate - marketRate) * (poWeight - actualWeight);
-                              }
-                            } else if (actualWeight > poWeight) {
-                              // More weight delivered
-                              if (marketRate < billRate) {
-                                marketRateCalc = (billRate - marketRate) * (actualWeight - poWeight);
-                              } else if (marketRate > billRate) {
-                                marketRateCalc = (marketRate - billRate) * (actualWeight - poWeight);
-                              }
+                          // Apply conditions from the image table
+                          if (actualWeight < poWeight) {
+                            // Actual Weight < PO Weight
+                            if (marketRate > poRate) {
+                              // Current Rate > PO Rate
+                              marketRateCalc = (marketRate - poRate) * (poWeight - actualWeight);
+                              action = 'calculate';
+                            } else {
+                              // Current Rate <= PO Rate: No bal sauda
+                              marketRateCalc = 0;
+                              action = 'equal';
                             }
-                          }
-                          
-                          // CALCULATION 2: Bill Rate vs PO Rate
-                          // Always calculate when bill rate differs from PO rate
-                          if (billRate !== poRate) {
-                            if (actualWeight < poWeight) {
-                              // Less weight delivered - use actual weight
-                              if (billRate > poRate) {
-                                billRateCalc = (billRate - poRate) * actualWeight;
-                              }
-                            } else if (actualWeight === poWeight) {
-                              // Equal weight but different rate
-                              if (billRate > poRate) {
-                                billRateCalc = (billRate - poRate) * actualWeight;
-                              }
-                            } else if (actualWeight > poWeight) {
-                              // More weight delivered (apply tolerance)
-                              const tolerance = 5;
-                              if (actualWeight > poWeight + tolerance) {
-                                // Only apply to weight beyond tolerance
-                                const effectiveWeight = actualWeight - tolerance;
-                                if (billRate > poRate && effectiveWeight > 0) {
-                                  billRateCalc = (billRate - poRate) * effectiveWeight;
-                                }
-                              } else {
-                                // Within tolerance but still more weight
-                                if (billRate > poRate) {
-                                  // Apply to full actual weight when within tolerance
-                                  billRateCalc = (billRate - poRate) * actualWeight;
-                                }
-                              }
+                          } else if (actualWeight > poWeight && actualWeight <= poWeight + variance) {
+                            // Actual Weight > PO Weight (within variance of +5)
+                            if (marketRate < poRate) {
+                              // Current Rate < PO Rate
+                              marketRateCalc = (poRate - marketRate) * (actualWeight - poWeight);
+                              action = 'calculate';
+                            } else {
+                              // Current Rate >= PO Rate: No bal sauda
+                              marketRateCalc = 0;
+                              action = 'equal';
                             }
-                          }
-                          
-                          // Total bal sauda = both calculations combined
-                          const totalBalSauda = marketRateCalc + billRateCalc;
-                          
-                          // Determine action based on total
-                          if (totalBalSauda > 0) {
-                            action = 'calculate';
+                          } else if (Math.abs(actualWeight - poWeight) <= variance) {
+                            // Actual Weight = PO Weight (within variance +-5)
+                            // No bal sauda in all cases
+                            marketRateCalc = 0;
+                            action = 'equal';
                           } else {
-                            action = weightDifference > 0 ? 'equal' : 'equal';
+                            // Outside variance range
+                            marketRateCalc = 0;
+                            action = 'equal';
                           }
                           
                           setMarketWeightData(prev => ({
                             ...prev,
-                            balSauda: weightDifference,
+                            balSauda: Math.abs(weightDifference),
                             marketRateCalc,
-                            billRateCalc,
-                            verifyBalSauda: totalBalSauda,
+                            verifyBalSauda: marketRateCalc,
                             action,
                             isVerified: false
                           }));
@@ -854,12 +823,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                       <div className="flex items-center justify-between">
                         <div>
                           <Label className="text-sm font-medium text-muted-foreground">
-                            Bal Sauda Weight Difference ({
-                              marketWeightData.action === 'deduct' ? 'Deduct' : 
-                              marketWeightData.action === 'procure' ? 'Procure' : 
-                              marketWeightData.action === 'equal' ? 'No Difference' :
-                              'Calculated'
-                            })
+                            Bal Sauda Weight Difference
                           </Label>
                           <p className="text-xl font-bold text-blue-600">
                             {formatNumber(marketWeightData.balSauda)} qtl
@@ -872,38 +836,17 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                     <div className="p-4 border rounded-lg bg-blue-50">
                       <div>
                         <Label className="text-sm font-medium text-muted-foreground">
-                          Market Rate Calculation (₹)
+                          Market Rate Bal Sauda Deduction (₹)
                         </Label>
                         <p className="text-lg font-bold text-blue-700">
                           {formatCurrency(marketWeightData.marketRateCalc)}
                         </p>
                         <p className="text-sm text-muted-foreground">
                           {marketWeightData.marketRateCalc > 0
-                            ? `Market Rate vs Bill Rate: (${formatCurrency(marketWeightData.marketRate)} - ${formatCurrency(firstEntry?.rate || 0)}) × ${formatNumber(marketWeightData.balSauda)} qtl`
-                            : 'No market rate difference'
-                          }
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Bill Rate Calculation */}
-                    <div className="p-4 border rounded-lg bg-green-50">
-                      <div>
-                        <Label className="text-sm font-medium text-muted-foreground">
-                          Bill Rate Calculation (₹)
-                        </Label>
-                        <p className="text-lg font-bold text-green-700">
-                          {formatCurrency(marketWeightData.billRateCalc)}
-                        </p>
-                        <p className="text-sm text-muted-foreground">
-                          Bill Rate: {formatCurrency(firstEntry?.rate || 0)} | PO Rate: {formatCurrency(firstEntry?.po_rate || 0)}
-                        </p>
-                        <p className="text-sm text-muted-foreground">
-                          {marketWeightData.billRateCalc > 0
-                            ? `(${formatCurrency(firstEntry?.rate || 0)} - ${formatCurrency(firstEntry?.po_rate || 0)}) × ${formatNumber(weightValidation?.totalBillWeight || 0)} qtl`
-                            : firstEntry?.rate === firstEntry?.po_rate
-                            ? 'Bill Rate equals PO Rate - No calculation needed'
-                            : 'Bill Rate is less than PO Rate - No bal sauda'
+                            ? weightValidation.totalBillWeight < weightValidation.poWeight
+                              ? `Less weight delivered: (${formatCurrency(marketWeightData.marketRate)} - ${formatCurrency(firstEntry?.po_rate || 0)}) × ${formatNumber(Math.abs(marketWeightData.balSauda))} qtl`
+                              : `More weight delivered: (${formatCurrency(firstEntry?.po_rate || 0)} - ${formatCurrency(marketWeightData.marketRate)}) × ${formatNumber(Math.abs(marketWeightData.balSauda))} qtl`
+                            : 'No bal sauda applicable based on weight and rate conditions'
                           }
                         </p>
                       </div>
@@ -920,11 +863,17 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                             {formatCurrency(marketWeightData.verifyBalSauda)}
                           </p>
                           <p className="text-sm text-muted-foreground">
-                            Market Rate Calc + Bill Rate Calc = {formatCurrency(marketWeightData.marketRateCalc)} + {formatCurrency(marketWeightData.billRateCalc)}
+                            Based on weight difference and market rate conditions
                           </p>
                         </div>
                         <Button
                           onClick={async () => {
+                            // Check if user is admin
+                            if (!isUserAdmin()) {
+                              alert('Only admin users can verify bal sauda. Please contact an administrator.');
+                              return;
+                            }
+                            
                             try {
                               // Get existing bal sauda if any
                               const existingBalSauda = firstEntry?.deduction?.bal_sauda || 0;
@@ -950,7 +899,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                               
                             } catch (error) {
                               console.error('Error updating bal sauda:', error);
-                              // You might want to show an error message to the user here
+                              alert('Error updating bal sauda. Please try again.');
                             }
                           }}
                           disabled={marketWeightData.isVerified || isUpdatingBalSauda}

@@ -172,10 +172,33 @@ export default function POComparison() {
     }, 0);
   };
 
+  const getBardanaBagCount = (entry: WeightBridgeComprehensiveEntry) => {
+    if (!entry.deduction?.bardana_deductions?.length) return "-";
+    
+    // Group bags by bag type
+    const bagCounts = entry.deduction.bardana_deductions.reduce((acc, bardana) => {
+      const bagType = bardana.bag_type.charAt(0).toUpperCase() + bardana.bag_type.slice(1); // Capitalize first letter
+      const bagCount = parseInt(bardana.number_of_bags) || 0;
+      
+      if (!acc[bagType]) {
+        acc[bagType] = 0;
+      }
+      acc[bagType] += bagCount;
+      return acc;
+    }, {} as Record<string, number>);
+    
+    // Format output: "Jute: 5, Plastic: 3"
+    const formattedBagCounts = Object.entries(bagCounts)
+      .map(([type, count]) => `${type}: ${count}`)
+      .join(', ');
+    
+    return formattedBagCounts || "-";
+  };
+
   const exportToCSV = () => {
     const headers = [
       'Sr.No', 'Party Name', 'Vehicle No', 'Bags', 'Bill Wt', 'Bill No', 'Bill Amount',
-      'Bag Type', 'Gross', 'Tare', 'Var', 'PO Date', 'PO No', 'Left Quantity', 'PO Rate', 'Bill Rate',
+      'Bag Type(Bar)', 'No of Bags', 'Gross', 'Tare', 'Var', 'PO Date', 'PO No', 'PO Rate', 'Bill Rate',
       'PO Rate * Bill Wt', 'Bill Extra', 'Bar', 'Bar Ded', 'Labour', 'Var Ded',
       'Bal Sauda', 'QualityDed', 'Dalali', 'Total Ded', 'Broker', 'TDS', 'OP/INOP', 'CD 1%', 'UP/Non-UP'
     ];
@@ -189,12 +212,12 @@ export default function POComparison() {
       entry.bill_no || "-",
       entry.bill_amount,
       getBagType(entry),
+      getBardanaBagCount(entry),
       entry.gross_weight,
       entry.tare_weight,
       entry.deduction?.variation || 0,
       entry.purchase_order?.po_date ? formatDate(entry.purchase_order.po_date) : "-",
       entry.po_no || "-",
-      entry.purchase_order?.left_quantity ?? 0,
       entry.po_rate,
       entry.rate,
       entry.total_amt,
@@ -472,13 +495,13 @@ export default function POComparison() {
                     <TableHead>Bill Wt (quintal)</TableHead>
                     <TableHead>Bill No</TableHead>
                     <TableHead>Bill Amount</TableHead>
-                    <TableHead>Bag Type</TableHead>
+                    <TableHead>Bag Type(Bar)</TableHead>
+                    <TableHead>No of Bags</TableHead>
                     <TableHead>Gross (kg)</TableHead>
                     <TableHead>Tare (kg)</TableHead>
                     <TableHead>Var</TableHead>
                     <TableHead>PO Date</TableHead>
                     <TableHead>PO No</TableHead>
-                    <TableHead>Left Quantity (qtl)</TableHead>
                     <TableHead>PO Rate</TableHead>
                     <TableHead>Bill Rate</TableHead>
                     <TableHead>PO Rate * Bill Wt</TableHead>
@@ -513,7 +536,7 @@ export default function POComparison() {
                     ))
                   ) : entries.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={35} className="text-center py-8 text-muted-foreground">
+                      <TableCell colSpan={32} className="text-center py-8 text-muted-foreground">
                         No weight bridge entries found
                       </TableCell>
                     </TableRow>
@@ -533,6 +556,7 @@ export default function POComparison() {
                         <TableCell>{entry.bill_no || "-"}</TableCell>
                         <TableCell>{formatCurrency(entry.bill_amount)}</TableCell>
                         <TableCell>{getBagType(entry)}</TableCell>
+                        <TableCell>{getBardanaBagCount(entry)}</TableCell>
                         <TableCell>{formatNumber(entry.gross_weight)}</TableCell>
                         <TableCell>{formatNumber(entry.tare_weight)}</TableCell>
                         <TableCell>{formatNumber(entry.deduction?.variation || 0)}</TableCell>
@@ -540,13 +564,6 @@ export default function POComparison() {
                           {entry.purchase_order?.po_date ? formatDate(entry.purchase_order.po_date) : "-"}
                         </TableCell>
                         <TableCell>{entry.po_no || "-"}</TableCell>
-                        <TableCell className={
-                          (entry.purchase_order?.left_quantity ?? 0) <= 0 
-                            ? "text-green-600 font-medium" 
-                            : "text-orange-600 font-medium"
-                        }>
-                          {formatNumber(entry.purchase_order?.left_quantity ?? 0)}
-                        </TableCell>
                         <TableCell>{formatCurrency(entry.po_rate)}</TableCell>
                         <TableCell>{formatCurrency(entry.rate)}</TableCell>
                         <TableCell>{formatCurrency(entry.total_amt)}</TableCell>
