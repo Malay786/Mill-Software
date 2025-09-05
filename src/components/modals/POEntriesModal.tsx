@@ -175,14 +175,6 @@ export function POEntriesModal({
   };
 
   
-  // Debug logging
-  console.log('POEntriesModal Render:', {
-    poDetails: poDetails,
-    status: poDetails?.status,
-    hasPoDetails: !!poDetails,
-    shouldShowCloseButton: poDetails && poDetails.status === 'OPEN',
-    shouldShowForceClose: poDetails && poDetails.status && poDetails.status !== 'CLOSED'
-  });
 
   return (
     <>
@@ -355,18 +347,7 @@ export function POEntriesModal({
                               </div>
                               <div className="flex justify-between">
                                 <span>Quality:</span>
-                                <span>{formatCurrency(
-                                  currentEntry.deduction.quality_deduction || 
-                                  (currentEntry.deduction.protein_deductions?.reduce((sum, protein) => {
-                                    return sum + (parseFloat(protein.deduction_amount) || 0);
-                                  }, 0) || 0) + 
-                                  (currentEntry.deduction.moisture_deductions?.reduce((sum, moisture) => {
-                                    return sum + (parseFloat(moisture.deduction_amount) || 0);
-                                  }, 0) || 0) + 
-                                  (currentEntry.deduction.extra_deductions?.reduce((sum, extra) => {
-                                    return sum + (parseFloat(extra.deduction_amount) || 0);
-                                  }, 0) || 0)
-                                )}</span>
+                                <span>{formatCurrency(currentEntry.deduction.quality_deduction || 0)}</span>
                               </div>
                               <div className="flex justify-between">
                                 <span>TDS:</span>
@@ -374,12 +355,7 @@ export function POEntriesModal({
                               </div>
                               <div className="flex justify-between">
                                 <span>Bardana:</span>
-                                <span>{formatCurrency(
-                                  currentEntry.deduction.bardana_deduction || 
-                                  currentEntry.deduction.bardana_deductions?.reduce((sum, bardana) => {
-                                    return sum + (parseFloat(bardana.deduction_amount) || 0);
-                                  }, 0) || 0
-                                )}</span>
+                                <span>{formatCurrency(currentEntry.deduction.bardana_deduction || 0)}</span>
                               </div>
                               <div className="flex justify-between">
                                 <span>CD1%:</span>
@@ -387,20 +363,11 @@ export function POEntriesModal({
                               </div>
                               <div className="flex justify-between">
                                 <span>Variation:</span>
-                                <span>{formatCurrency(
-                                  currentEntry.deduction.variation_deduction_amount || 
-                                  currentEntry.deduction.variation_amount ||
-                                  (currentEntry.deduction.variation ? 
-                                    (parseFloat(currentEntry.deduction.variation) * parseFloat(currentEntry.rate || 0)) : 0)
-                                )}</span>
+                                <span>{formatCurrency(currentEntry.deduction.variation_deduction_amount || 0)}</span>
                               </div>
                               <div className="flex justify-between">
                                 <span>Bill Extra:</span>
-                                <span>{formatCurrency(
-                                  currentEntry.deduction.bill_extra || 
-                                  (currentEntry.bill_amount && currentEntry.total_amt ?
-                                    Math.max(0, parseFloat(currentEntry.bill_amount) - parseFloat(currentEntry.total_amt)) : 0)
-                                )}</span>
+                                <span>{formatCurrency(currentEntry.deduction.bill_extra || 0)}</span>
                               </div>
                             </div>
                             
