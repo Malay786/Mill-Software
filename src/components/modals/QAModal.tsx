@@ -700,7 +700,6 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                         step="0.01"
                         onFocus={handleInputFocus}
                         value={row.proteinContent}
-                        onFocus={handleInputFocus}
                         onChange={(e) => {
                           const newValue = handleDecimalInput(e.target.value);
                           if (newValue !== '' || e.target.value === '') {
