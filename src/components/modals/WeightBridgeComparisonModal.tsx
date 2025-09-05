@@ -860,7 +860,9 @@ export function WeightBridgeComparisonModal({
       supplier_id: comparisonData.supplierId,
       entry_time: new Date().toISOString(),
       bill_weight: parseFloat(comparisonData.scannedWeight) || undefined,
-      bill_amount: parseFloat(comparisonData.scannedWeight) * parseFloat(comparisonData.rate) || undefined,
+      bill_amount: comparisonData.scannedWeight && comparisonData.rate 
+        ? parseFloat((parseFloat(comparisonData.scannedWeight) * parseFloat(comparisonData.rate)).toFixed(2))
+        : undefined,
       bag_quantity: parseInt(comparisonData.bag) || 0,
       rate: parseFloat(comparisonData.rate) || undefined,
       po_no: comparisonData.poNo ? comparisonData.poNo.trim() : undefined,
