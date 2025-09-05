@@ -116,6 +116,7 @@ export default function AllOrders() {
       date_from: debouncedFilters.date_from,
       date_to: debouncedFilters.date_to,
     },
+    ordering: '-created_at', // Order by creation date, newest first
   };
 
 

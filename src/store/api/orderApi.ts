@@ -97,13 +97,15 @@ export const buildOrderItemEndpoints = (builder: EndpointBuilder<any, any, any>)
   }),
 
   // Get order items grouped by purchase order
-  getOrderItemsGroupedByPO: builder.query<ApiResponse<GroupedPurchaseOrder[] | { count: number; results: GroupedPurchaseOrder[] }>, PaginationParams & FilterParams>({
+  getOrderItemsGroupedByPO: builder.query<ApiResponse<GroupedPurchaseOrder[] | { count: number; results: GroupedPurchaseOrder[] }>, PaginationParams & FilterParams & { ordering?: string }>({
     query: ({ 
       page = 1, 
-      filters = {}
+      filters = {},
+      ordering = '-created_at'
     }) => {
       const params = new URLSearchParams();
       if (page) params.append('page', page.toString());
+      if (ordering) params.append('ordering', ordering);
       
       // Add filters
       Object.entries(filters).forEach(([key, value]) => {
