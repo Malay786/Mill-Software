@@ -143,6 +143,13 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
     }, 0);
   };
 
+  // Check if total bags in bardana section matches exactly with truck bag count
+  const isBagCountValid = (): boolean => {
+    const totalBags = getTotalBags();
+    const entryBags = truck?.bag || 0;
+    return totalBags === entryBags;
+  };
+
   // Validation function to check if at least one row is filled in each section
   const validateRequiredSections = (): { isValid: boolean; message?: string } => {
     // Only validate when creating new deductions (no existing data)
@@ -165,11 +172,11 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
       row.numberOfBags.trim() !== '' && row.typeOfBag.trim() !== ''
     );
 
-    // Validate total bags doesn't exceed entry bag quantity
+    // Validate total bags matches exactly with entry bag quantity
     const totalBags = getTotalBags();
     const entryBags = truck?.bag || 0;
-    if (totalBags > entryBags) {
-      return { isValid: false, message: `Total bags (${totalBags}) cannot exceed entry bag quantity (${entryBags})` };
+    if (totalBags !== entryBags) {
+      return { isValid: false, message: `Total bags (${totalBags}) must equal entry bag quantity (${entryBags}) exactly` };
     }
 
     if (!hasValidProteinRow) {
@@ -913,11 +920,14 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
               <div className="flex items-center gap-4">
                 <div className="text-sm text-muted-foreground">
                   <span className="font-medium">Total Bags: </span>
-                  <span className={`font-bold ${getTotalBags() > (truck?.bag || 0) ? 'text-destructive' : 'text-green-600'}`}>
+                  <span className={`font-bold ${!isBagCountValid() ? 'text-destructive' : 'text-green-600'}`}>
                     {getTotalBags()}
                   </span>
                   <span className="mx-1">of</span>
                   <span className="font-bold">{truck?.bag || 0}</span>
+                  {isBagCountValid() && (
+                    <span className="ml-2 text-green-600 text-xs">✓ Match</span>
+                  )}
                 </div>
                 <Button size="sm" onClick={addBardanaCountRow}>
                   <Plus className="h-4 w-4 mr-2" />
@@ -925,12 +935,15 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                 </Button>
               </div>
             </div>
-            {getTotalBags() > (truck?.bag || 0) && (
+            {!isBagCountValid() && (
               <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-3 mb-4">
                 <div className="flex items-center gap-2">
                   <span className="text-destructive font-medium">⚠️ Warning:</span>
                   <span className="text-sm text-destructive">
-                    Total bags ({getTotalBags()}) exceeds entry bag quantity ({truck?.bag || 0})
+                    {getTotalBags() > (truck?.bag || 0) 
+                      ? `Total bags (${getTotalBags()}) exceeds entry bag quantity (${truck?.bag || 0})` 
+                      : `Total bags (${getTotalBags()}) is less than entry bag quantity (${truck?.bag || 0})`}
+                    . Must be exactly {truck?.bag || 0} bags.
                   </span>
                 </div>
               </div>
@@ -1185,7 +1198,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                 <Button 
         onClick={handleSave} 
         className="w-full sm:w-auto" 
-        disabled={isCreatingOperator || isCreatingAdmin || isUpdatingOperator || isSavingAdmin || isLoadingDeduction}
+        disabled={isCreatingOperator || isCreatingAdmin || isUpdatingOperator || isSavingAdmin || isLoadingDeduction || !isBagCountValid()}
       >
         {isCreatingOperator ? 'Saving...' : isCreatingAdmin ? 'Creating...' : isUpdatingOperator ? 'Updating...' : isSavingAdmin ? 'Updating...' : 
          user?.role === 'ADMIN' ? (existingDeduction ? 'Update Deduction Percentages' : 'Create Deductions') : 
