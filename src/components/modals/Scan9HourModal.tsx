@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Check, AlertCircle } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,6 +24,7 @@ import {
   useValidateNineHourDocumentMutation,
   useSaveNineHourDocumentMutation,
   useCleanupSessionMutation,
+  useValidatePOAndGetSupplierMutation,
   DocumentUploadRequest,
   ValidationRequest,
 } from "@/store/api";
@@ -32,7 +34,7 @@ interface Scan9HourModalProps {
   onOpenChange: (open: boolean) => void;
   onComplete: () => void;
   onTruckProcessed: (truck: { id?: string; vehicleNumber?: string }) => void;
-  initialData?: Partial<NineHourData>;
+  initialData?: Partial<NineHourData> & { poNo?: string };
   sessionId?: string; // Add sessionId prop
 }
 
@@ -50,6 +52,9 @@ interface NineHourData {
 
 export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcessed, initialData, sessionId }: Scan9HourModalProps) {
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
+  const [isVerifyingLicense, setIsVerifyingLicense] = useState(false);
+  const [licenseVerified, setLicenseVerified] = useState(false);
+  const [licenseMismatch, setLicenseMismatch] = useState(false);
   
   // Cleanup function
   const handleCleanup = async () => {
@@ -81,6 +86,7 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
   const [validateNineHour, { isLoading: isValidatingNineHour }] = useValidateNineHourDocumentMutation();
   const [saveNineHour, { isLoading: isSavingNineHour }] = useSaveNineHourDocumentMutation();
   const [cleanupSession] = useCleanupSessionMutation();
+  const [validatePOAndGetSupplier] = useValidatePOAndGetSupplierMutation();
 
   const [nineHourData, setNineHourData] = useState<NineHourData>({
     supplierName: initialData?.supplierName || "",
@@ -93,6 +99,71 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
     weight: initialData?.weight || "",
     nineHourNo: initialData?.nineHourNo || ""
   });
+
+  // Handle verify mandi license
+  const handleVerifyMandiLicense = async () => {
+    if (!initialData?.poNo) {
+      show({
+        title: "Error",
+        description: "PO number not available for verification",
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setIsVerifyingLicense(true);
+    setLicenseVerified(false);
+    setLicenseMismatch(false);
+
+    try {
+      const result = await validatePOAndGetSupplier(initialData.poNo).unwrap();
+      
+      if (result.success && result.data) {
+        const supplierMandiLicense = result.data.mandi_license || result.data.license_no || "";
+        
+        // Compare with entered mandi license
+        if (supplierMandiLicense && nineHourData.senderMandiLicense) {
+          if (supplierMandiLicense.toLowerCase() === nineHourData.senderMandiLicense.toLowerCase()) {
+            setLicenseVerified(true);
+            setLicenseMismatch(false);
+            show({
+              title: "Success",
+              description: "Mandi license verified successfully!",
+              variant: 'success',
+            });
+          } else {
+            setLicenseVerified(false);
+            setLicenseMismatch(true);
+            show({
+              title: "Mismatch",
+              description: `Mandi license mismatch! Expected: ${supplierMandiLicense}, Entered: ${nineHourData.senderMandiLicense}`,
+              variant: 'destructive',
+            });
+          }
+        } else if (!supplierMandiLicense) {
+          show({
+            title: "Warning",
+            description: "No mandi license found for this supplier",
+            variant: 'destructive',
+          });
+        }
+      } else {
+        show({
+          title: "Error",
+          description: "Failed to fetch supplier data",
+          variant: 'destructive',
+        });
+      }
+    } catch (error) {
+      show({
+        title: "Error",
+        description: "Failed to verify mandi license",
+        variant: 'destructive',
+      });
+    } finally {
+      setIsVerifyingLicense(false);
+    }
+  };
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -268,7 +339,7 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
           onOpenChange(newOpen);
         }
       }}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
           {isCleaningUp && (
             <div className="absolute inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center">
               <div className="flex flex-col items-center space-y-4">
@@ -277,11 +348,16 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
               </div>
             </div>
           )}
-          <DialogHeader>
+          <DialogHeader className="flex-shrink-0">
             <DialogTitle>Scan 9R Document</DialogTitle>
+            {initialData?.poNo && (
+              <div className="mt-2 text-sm text-muted-foreground">
+                <span className="font-medium">PO Number:</span> {initialData.poNo}
+              </div>
+            )}
           </DialogHeader>
 
-          <div className="space-y-6">
+          <div className="space-y-6 overflow-y-auto flex-1 px-1">
             <div>
               <Label className="text-base font-medium">Upload 9R Document</Label>
               <div className="mt-2 border-2 border-dashed border-border rounded-lg p-6 text-center">
@@ -365,12 +441,43 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
 
               <div>
                 <Label htmlFor="senderMandiLicense">Sender Mandi License</Label>
-                <Input
-                  id="senderMandiLicense"
-                  value={nineHourData.senderMandiLicense}
-                  onChange={(e) => setNineHourData(prev => ({...prev, senderMandiLicense: e.target.value}))}
-                  placeholder="Enter sender mandi license"
-                />
+                <div className="flex gap-2">
+                  <Input
+                    id="senderMandiLicense"
+                    value={nineHourData.senderMandiLicense}
+                    onChange={(e) => {
+                      setNineHourData(prev => ({...prev, senderMandiLicense: e.target.value}));
+                      // Reset verification state when input changes
+                      setLicenseVerified(false);
+                      setLicenseMismatch(false);
+                    }}
+                    placeholder="Enter sender mandi license"
+                    className={licenseMismatch ? "border-red-500" : licenseVerified ? "border-green-500" : ""}
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleVerifyMandiLicense}
+                    disabled={!nineHourData.senderMandiLicense || isVerifyingLicense || !initialData?.poNo}
+                  >
+                    {isVerifyingLicense ? (
+                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                    ) : licenseVerified ? (
+                      <Check className="h-4 w-4 text-green-600" />
+                    ) : licenseMismatch ? (
+                      <AlertCircle className="h-4 w-4 text-red-600" />
+                    ) : (
+                      "Verify"
+                    )}
+                  </Button>
+                </div>
+                {licenseVerified && (
+                  <p className="text-sm text-green-600 mt-1">✓ License verified</p>
+                )}
+                {licenseMismatch && (
+                  <p className="text-sm text-red-600 mt-1">✗ License mismatch</p>
+                )}
               </div>
 
               <div>
@@ -402,15 +509,15 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
                 />
               </div>
             </div>
-
-            <div className="flex justify-end">
-              <Button 
-                onClick={handleValidateAndSave}
-                disabled={isValidating || isSaving}
-              >
-                {isValidating ? 'Validating...' : isSaving ? 'Saving...' : 'Validate and Continue'}
-              </Button>
-            </div>
+          </div>
+          
+          <div className="flex justify-end pt-4 border-t flex-shrink-0">
+            <Button 
+              onClick={handleValidateAndSave}
+              disabled={isValidating || isSaving}
+            >
+              {isValidating ? 'Validating...' : isSaving ? 'Saving...' : 'Validate and Continue'}
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -454,6 +561,7 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
           onComplete={handleGatePassComplete}
           onTruckProcessed={onTruckProcessed}
           sessionId={currentSessionId}
+          poNo={initialData?.poNo}
         />
       )}
     </>

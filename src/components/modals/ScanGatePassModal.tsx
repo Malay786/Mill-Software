@@ -34,6 +34,7 @@ interface ScanGatePassModalProps {
   onComplete: () => void;
   onTruckProcessed: (truck: { id?: string; vehicleNumber?: string }) => void;
   sessionId?: string; // Add sessionId prop
+  poNo?: string; // Add poNo prop
 }
 
 interface GatePassData {
@@ -46,7 +47,7 @@ interface GatePassData {
   gatePassNo: string;
 }
 
-export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProcessed, sessionId }: ScanGatePassModalProps) {
+export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProcessed, sessionId, poNo }: ScanGatePassModalProps) {
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
   
   // Cleanup function
@@ -260,6 +261,11 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>Scan Gate Pass</DialogTitle>
+            {poNo && (
+              <div className="mt-2 text-sm text-muted-foreground">
+                <span className="font-medium">PO Number:</span> {poNo}
+              </div>
+            )}
           </DialogHeader>
 
           <div className="space-y-6">

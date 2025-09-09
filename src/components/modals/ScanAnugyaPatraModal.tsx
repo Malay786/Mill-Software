@@ -40,9 +40,10 @@ interface ScanAnugyaPatraModalProps {
   onComplete: () => void;
   onTruckProcessed: (truck: { id?: string; vehicleNumber?: string }) => void;
   sessionId?: string;
+  poNo?: string;
 }
 
-export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckProcessed, sessionId }: ScanAnugyaPatraModalProps) {
+export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckProcessed, sessionId, poNo }: ScanAnugyaPatraModalProps) {
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
   
   // Cleanup function
@@ -224,6 +225,11 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
           )}
           <DialogHeader>
             <DialogTitle>Scan Anugya Patra</DialogTitle>
+            {poNo && (
+              <div className="mt-2 text-sm text-muted-foreground">
+                <span className="font-medium">PO Number:</span> {poNo}
+              </div>
+            )}
           </DialogHeader>
 
           <div className="space-y-6">
