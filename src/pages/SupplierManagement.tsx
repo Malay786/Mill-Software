@@ -61,6 +61,7 @@ export default function SupplierManagement() {
   const [currentPage, setCurrentPage] = useState(1);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
+  const [isFetchingGST, setIsFetchingGST] = useState(false);
   const [formData, setFormData] = useState<CreateSupplierRequest>({
     name: '',
     license_no: '',
@@ -106,6 +107,111 @@ export default function SupplierManagement() {
   // Handle form input changes
   const handleInputChange = (field: keyof CreateSupplierRequest, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
+  };
+
+  // Fetch address from GST API
+  const fetchAddressFromGST = async () => {
+    const gstNo = formData.gst_no?.trim();
+    
+    if (!gstNo) {
+      show({
+        title: 'Error',
+        description: 'Please enter a GST number first',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    // Basic GST number validation (15 characters)
+    if (gstNo.length !== 15) {
+      show({
+        title: 'Error',
+        description: 'GST number should be 15 characters',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setIsFetchingGST(true);
+    
+    try {
+      const apiKey = '438e41ca8740e437ae8d3879397b3a11';
+      const response = await fetch(`http://sheet.gstincheck.co.in/check/${apiKey}/${gstNo}`);
+      const data = await response.json();
+
+      if (data.flag && data.data) {
+        const gstData = data.data;
+        
+        // Extract address - first check for direct adr string, then fall back to addr object
+        if (gstData.pradr) {
+          let fullAddress = '';
+          
+          // Use direct adr string if available
+          if (gstData.pradr.adr) {
+            fullAddress = gstData.pradr.adr;
+          } 
+          // Otherwise build from addr object
+          else if (gstData.pradr.addr) {
+            const addr = gstData.pradr.addr;
+            const addressParts = [];
+            
+            if (addr.flno) addressParts.push(addr.flno);
+            if (addr.bno) addressParts.push(addr.bno);
+            if (addr.bnm) addressParts.push(addr.bnm);
+            if (addr.st) addressParts.push(addr.st);
+            if (addr.loc) addressParts.push(addr.loc);
+            if (addr.city && addr.city.trim()) addressParts.push(addr.city);
+            if (addr.dst) addressParts.push(addr.dst);
+            if (addr.stcd) addressParts.push(addr.stcd);
+            if (addr.pncd) addressParts.push(addr.pncd);
+            
+            fullAddress = addressParts.filter(Boolean).join(', ');
+          }
+          
+          if (fullAddress) {
+            // Update form with fetched data
+            setFormData(prev => ({
+              ...prev,
+              address: fullAddress,
+              name: prev.name || gstData.lgnm || gstData.tradeNam || '',
+            }));
+            
+            show({
+              title: 'Success',
+              description: 'Address fetched successfully from GST data',
+              variant: 'success',
+            });
+          } else {
+            show({
+              title: 'Warning',
+              description: 'No address found in GST data',
+              variant: 'destructive',
+            });
+          }
+        } else {
+          show({
+            title: 'Warning',
+            description: 'No address found in GST data',
+            variant: 'destructive',
+          });
+        }
+      } else {
+        show({
+          title: 'Error',
+          description: data.message || 'Invalid GST number or GST not found',
+          variant: 'destructive',
+        });
+      }
+    } catch (error) {
+      console.error('Error fetching GST data:', error);
+      show({
+        title: 'Error',
+        description: 'Failed to fetch GST data. Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsFetchingGST(false);
+    }
   };
 
   // Reset form
@@ -488,12 +594,24 @@ export default function SupplierManagement() {
             </div>
             <div>
               <Label htmlFor="gst_no">GST Number *</Label>
-              <Input
-                id="gst_no"
-                value={formData.gst_no}
-                onChange={(e) => handleInputChange('gst_no', e.target.value)}
-                placeholder="GST number"
-              />
+              <div className="space-y-2">
+                <Input
+                  id="gst_no"
+                  value={formData.gst_no}
+                  onChange={(e) => handleInputChange('gst_no', e.target.value)}
+                  placeholder="GST number"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={fetchAddressFromGST}
+                  disabled={isFetchingGST || !formData.gst_no}
+                  className="w-full"
+                >
+                  {isFetchingGST ? 'Fetching...' : 'Fetch Address from GST'}
+                </Button>
+              </div>
             </div>
             <div>
               <Label htmlFor="mandi_samiti_name">Mandi Samiti Name *</Label>
@@ -571,12 +689,24 @@ export default function SupplierManagement() {
             </div>
             <div>
               <Label htmlFor="update-gst_no">GST Number *</Label>
-              <Input
-                id="update-gst_no"
-                value={formData.gst_no}
-                onChange={(e) => handleInputChange('gst_no', e.target.value)}
-                placeholder="GST number"
-              />
+              <div className="space-y-2">
+                <Input
+                  id="update-gst_no"
+                  value={formData.gst_no}
+                  onChange={(e) => handleInputChange('gst_no', e.target.value)}
+                  placeholder="GST number"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={fetchAddressFromGST}
+                  disabled={isFetchingGST || !formData.gst_no}
+                  className="w-full"
+                >
+                  {isFetchingGST ? 'Fetching...' : 'Fetch Address from GST'}
+                </Button>
+              </div>
             </div>
             <div>
               <Label htmlFor="update-mandi_samiti_name">Mandi Samiti Name *</Label>
