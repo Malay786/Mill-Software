@@ -69,6 +69,7 @@ export interface Broker {
   name: string;
   cd1_percentage: number;
   dalali_factor: number;
+  bank_commission_factor: number;
   created_at: string;
   updated_at: string;
 }
@@ -78,6 +79,7 @@ export interface BrokerListItem {
   name: string;
   cd1_percentage: number;
   dalali_factor: number;
+  bank_commission_factor: number;
   user_email: string;
   created_at: string;
 }
@@ -86,12 +88,14 @@ export interface CreateBrokerRequest {
   name: string;
   cd1_percentage: number;
   dalali_factor: number;
+  bank_commission_factor: number;
 }
 
 export interface UpdateBrokerRequest {
   name?: string;
   cd1_percentage?: number;
   dalali_factor?: number;
+  bank_commission_factor?: number;
 }
 
 export interface BrokerResponse {
@@ -666,6 +670,7 @@ export interface WeightBridgeComprehensiveEntry {
     bardana_deduction: number;
     bal_sauda: number;
     bill_extra: number;
+    bank_commission: number;
     total_deduction_amount: number;
     created_at: string;
     updated_at: string;

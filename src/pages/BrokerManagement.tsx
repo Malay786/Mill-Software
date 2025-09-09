@@ -65,7 +65,8 @@ const BrokerManagement: React.FC = () => {
   const [editFormData, setEditFormData] = useState<UpdateBrokerRequest>({
     name: '',
     cd1_percentage: 0,
-    dalali_factor: 6.00
+    dalali_factor: 6.00,
+    bank_commission_factor: 0.175
   });
 
   // API hooks
@@ -91,7 +92,8 @@ const BrokerManagement: React.FC = () => {
     setEditFormData({
       name: broker.name,
       cd1_percentage: broker.cd1_percentage,
-      dalali_factor: broker.dalali_factor
+      dalali_factor: broker.dalali_factor,
+      bank_commission_factor: broker.bank_commission_factor
     });
   };
 
@@ -107,7 +109,7 @@ const BrokerManagement: React.FC = () => {
 
       toast.success('Broker updated successfully');
       setEditingBroker(null);
-      setEditFormData({ name: '', cd1_percentage: 0, dalali_factor: 6.00 });
+      setEditFormData({ name: '', cd1_percentage: 0, dalali_factor: 6.00, bank_commission_factor: 0.175 });
     } catch (error) {
 
       toast.error('Failed to update broker');
@@ -161,7 +163,7 @@ const BrokerManagement: React.FC = () => {
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Broker Management</h1>
           <p className="text-gray-600 mt-2">
-            Manage broker accounts, CD1 percentages, and dalali factors
+            Manage broker accounts, CD1 percentages, dalali factors, and bank commission factors
           </p>
         </div>
         <Button onClick={handleRefresh} disabled={isLoading}>
@@ -215,6 +217,7 @@ const BrokerManagement: React.FC = () => {
                     <TableHead>Email</TableHead>
                     <TableHead>CD1 Percentage</TableHead>
                     <TableHead>Dalali Factor</TableHead>
+                    <TableHead>Bank Commission</TableHead>
                     <TableHead>Created</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -234,6 +237,11 @@ const BrokerManagement: React.FC = () => {
                       <TableCell>
                         <Badge variant="outline">
                           {broker.dalali_factor}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline">
+                          {broker.bank_commission_factor}
                         </Badge>
                       </TableCell>
                       <TableCell>
@@ -301,6 +309,21 @@ const BrokerManagement: React.FC = () => {
                                       dalali_factor: parseFloat(e.target.value) || 0
                                     })}
                                     placeholder="6.00"
+                                  />
+                                </div>
+                                <div>
+                                  <Label htmlFor="bank_commission_factor">Bank Commission Factor</Label>
+                                  <Input
+                                    id="bank_commission_factor"
+                                    type="number"
+                                    step="0.001"
+                                    min="0"
+                                    value={editFormData.bank_commission_factor}
+                                    onChange={(e) => setEditFormData({
+                                      ...editFormData,
+                                      bank_commission_factor: parseFloat(e.target.value) || 0
+                                    })}
+                                    placeholder="0.175"
                                   />
                                 </div>
                               </div>

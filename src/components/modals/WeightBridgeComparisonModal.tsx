@@ -405,13 +405,15 @@ export function WeightBridgeComparisonModal({
     
     if (fieldValues.length > 1) {
       if (isNumericField) {
-        // For numeric fields, convert to numbers and compare exactly
+        // For numeric fields, convert to numbers and compare with precision tolerance
         const numericValues = fieldValues.map(val => parseFloat(String(val)));
         const allValid = numericValues.every(num => !isNaN(num));
         
         if (allValid) {
           const firstValue = numericValues[0];
-          const allExact = numericValues.every(val => val === firstValue);
+          // Use precision tolerance for floating point comparison
+          const tolerance = 0.001; // Allow small differences due to floating point precision
+          const allExact = numericValues.every(val => Math.abs(val - firstValue) <= tolerance);
           
           return allExact ? 'match' : 'mismatch';
         }
@@ -573,7 +575,9 @@ export function WeightBridgeComparisonModal({
           
           if (allValidNumbers) {
             const firstValue = numericQuantities[0];
-            const allExact = numericQuantities.every(val => val === firstValue);
+            // Use precision tolerance for floating point comparison
+            const tolerance = 0.001;
+            const allExact = numericQuantities.every(val => Math.abs(val - firstValue) <= tolerance);
             
             if (!allExact) {
               mismatches.push({
@@ -615,7 +619,9 @@ export function WeightBridgeComparisonModal({
           
           if (allValidNumbers) {
             const firstValue = numericAmounts[0];
-            const allExact = numericAmounts.every(val => val === firstValue);
+            // Use precision tolerance for floating point comparison
+            const tolerance = 0.001;
+            const allExact = numericAmounts.every(val => Math.abs(val - firstValue) <= tolerance);
             
             if (!allExact) {
               mismatches.push({

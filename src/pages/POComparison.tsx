@@ -200,7 +200,7 @@ export default function POComparison() {
       'Sr.No', 'Party Name', 'Vehicle No', 'Bags', 'Bill Wt', 'Bill No', 'Bill Amount',
       'Bag Type(Bar)', 'No of Bags', 'Gross', 'Tare', 'Var', 'PO Date', 'PO No', 'PO Rate', 'Bill Rate',
       'PO Rate * Bill Wt', 'Bill Extra', 'Bar', 'Bar Ded', 'Labour', 'Var Ded',
-      'Bal Sauda', 'QualityDed', 'Dalali', 'Total Ded', 'Broker', 'TDS', 'OP/INOP', 'CD 1%', 'UP/Non-UP'
+      'Bal Sauda', 'QualityDed', 'Dalali', 'Total Ded', 'Broker', 'TDS', 'OP/INOP', 'CD 1%', 'Bank Commission', 'UP/Non-UP'
     ];
     
     const csvData = entries.map((entry, index) => [
@@ -234,6 +234,7 @@ export default function POComparison() {
       entry.deduction?.tds_amount || 0,
       entry.deduction?.op_inop || "-",
       entry.deduction?.cd1_percentage_amount || 0,
+      entry.deduction?.bank_commission || 0,
       getVehicleType(entry.vehicle_no)
     ]);
     
@@ -445,32 +446,93 @@ export default function POComparison() {
       {!loading && !error && (
         <Card className="mb-6">
           <CardContent className="p-4">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-4 text-center">
               <div>
-                <p className="text-2xl font-bold text-primary">{entries.length}</p>
-                <p className="text-sm text-muted-foreground">Total Entries</p>
+                <p className="text-xl font-bold text-primary">{entries.length}</p>
+                <p className="text-xs text-muted-foreground">Total Entries</p>
               </div>
               <div>
-                <p className="text-2xl font-bold text-green-600">
+                <p className="text-xl font-bold text-purple-600">
+                  {formatNumber(entries.reduce((sum, entry) => sum + (entry.bag_quantity || 0), 0))}
+                </p>
+                <p className="text-xs text-muted-foreground">Total Bags</p>
+              </div>
+              <div>
+                <p className="text-xl font-bold text-green-600">
                   {formatCurrency(entries.reduce((sum, entry) => sum + entry.total_amt, 0))}
                 </p>
-                <p className="text-sm text-muted-foreground">Total Bill Amount</p>
+                <p className="text-xs text-muted-foreground">Total Bill Amount</p>
               </div>
               <div>
-                <p className="text-2xl font-bold text-red-600">
+                <p className="text-xl font-bold text-red-600">
                   {formatCurrency(entries.reduce((sum, entry) => 
                     sum + (entry.deduction?.total_deduction_amount || 0), 0
                   ))}
                 </p>
-                <p className="text-sm text-muted-foreground">Total Deductions</p>
+                <p className="text-xs text-muted-foreground">Total Deductions</p>
               </div>
               <div>
-                <p className="text-2xl font-bold text-blue-600">
+                <p className="text-xl font-bold text-orange-600">
                   {formatCurrency(entries.reduce((sum, entry) => 
-                    sum + entry.total_amt - (entry.deduction?.total_deduction_amount || 0), 0
+                    sum + (entry.deduction?.tds_amount || 0), 0
                   ))}
                 </p>
-                <p className="text-sm text-muted-foreground">Net Amount</p>
+                <p className="text-xs text-muted-foreground">Total TDS</p>
+              </div>
+              <div>
+                <p className="text-xl font-bold text-indigo-600">
+                  {formatCurrency(entries.reduce((sum, entry) => 
+                    sum + (entry.deduction?.dalali_amount || 0), 0
+                  ))}
+                </p>
+                <p className="text-xs text-muted-foreground">Total Dalali</p>
+              </div>
+              <div>
+                <p className="text-xl font-bold text-yellow-600">
+                  {formatCurrency(entries.reduce((sum, entry) => 
+                    sum + (entry.deduction?.cd1_percentage_amount || 0), 0
+                  ))}
+                </p>
+                <p className="text-xs text-muted-foreground">Total CD1</p>
+              </div>
+              <div>
+                <p className="text-xl font-bold text-pink-600">
+                  {formatCurrency(entries.reduce((sum, entry) => 
+                    sum + (entry.deduction?.bank_commission || 0), 0
+                  ))}
+                </p>
+                <p className="text-xs text-muted-foreground">Total Bank Commission</p>
+              </div>
+            </div>
+            <div className="mt-4 pt-4 border-t">
+              <div className="space-y-2">
+                <p className="text-sm font-semibold text-muted-foreground mb-2">Broker-wise Dalali:</p>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {(() => {
+                    // Group dalali by broker
+                    const brokerDalali: Record<string, number> = {};
+                    entries.forEach(entry => {
+                      const brokerName = entry.purchase_order?.broker_name || 'Unknown Broker';
+                      const dalaliAmount = entry.deduction?.dalali_amount || 0;
+                      brokerDalali[brokerName] = (brokerDalali[brokerName] || 0) + dalaliAmount;
+                    });
+                    
+                    // Sort by dalali amount (descending)
+                    const sortedBrokers = Object.entries(brokerDalali)
+                      .sort(([, a], [, b]) => b - a);
+                    
+                    if (sortedBrokers.length === 0) {
+                      return <p className="text-sm text-muted-foreground col-span-full text-center">No broker data available</p>;
+                    }
+                    
+                    return sortedBrokers.map(([broker, amount]) => (
+                      <div key={broker} className="flex justify-between items-center bg-gray-50 rounded-lg px-3 py-2">
+                        <span className="text-sm font-medium text-gray-700 truncate">{broker}</span>
+                        <span className="text-sm font-bold text-indigo-600">{formatCurrency(amount)}</span>
+                      </div>
+                    ));
+                  })()}
+                </div>
               </div>
             </div>
           </CardContent>
@@ -518,6 +580,7 @@ export default function POComparison() {
                     <TableHead>TDS</TableHead>
                     <TableHead>OP/INOP</TableHead>
                     <TableHead>CD 1%</TableHead>
+                    <TableHead>Bank Commission</TableHead>
                     <TableHead>UP/Non-UP</TableHead>
                     <TableHead>Actions</TableHead>
                   </TableRow>
@@ -527,7 +590,7 @@ export default function POComparison() {
                     // Show skeleton rows while filters are updating
                     Array.from({ length: 5 }).map((_, index) => (
                       <TableRow key={`skeleton-${index}`}>
-                        {Array.from({ length: 32 }).map((_, cellIndex) => (
+                        {Array.from({ length: 33 }).map((_, cellIndex) => (
                           <TableCell key={cellIndex} className="whitespace-nowrap">
                             <Skeleton className="h-4 w-16" />
                           </TableCell>
@@ -536,7 +599,7 @@ export default function POComparison() {
                     ))
                   ) : entries.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={32} className="text-center py-8 text-muted-foreground">
+                      <TableCell colSpan={33} className="text-center py-8 text-muted-foreground">
                         No weight bridge entries found
                       </TableCell>
                     </TableRow>
@@ -586,6 +649,7 @@ export default function POComparison() {
                           </Badge>
                         </TableCell>
                         <TableCell>{formatCurrency(entry.deduction?.cd1_percentage_amount || 0)}</TableCell>
+                        <TableCell>{formatCurrency(entry.deduction?.bank_commission || 0)}</TableCell>
                         <TableCell>{getVehicleType(entry.vehicle_no)}</TableCell>
                         <TableCell>
                           <div className="flex flex-col gap-2">

@@ -29,8 +29,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Eye, X, Lock, Truck, Calendar, Package, User, DollarSign, AlertCircle, Clock, Weight, Hash, TrendingUp } from "lucide-react";
-import { useGetPOEntriesQuery, useClosePOMutation } from "@/store/api";
+import { Eye, X, Lock, Truck, Calendar, Package, User, DollarSign, AlertCircle, Clock, Weight, Hash, TrendingUp, Calculator } from "lucide-react";
+import { useGetPOEntriesQuery, useClosePOMutation, useUpdateBalSaudaMutation } from "@/store/api";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast-redux";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -54,6 +56,9 @@ export function POEntriesModal({
   const { show } = useToast();
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
   const [showPrematureCloseConfirm, setShowPrematureCloseConfirm] = useState(false);
+  const [showForceCloseModal, setShowForceCloseModal] = useState(false);
+  const [marketRate, setMarketRate] = useState<string>('');
+  const [isProcessingForceClose, setIsProcessingForceClose] = useState(false);
   
   // Fetch PO entries
   const { data: entriesData, isLoading, refetch } = useGetPOEntriesQuery(
@@ -65,6 +70,7 @@ export function POEntriesModal({
 
   // Close PO mutation
   const [closePO, { isLoading: isClosing }] = useClosePOMutation();
+  const [updateBalSauda] = useUpdateBalSaudaMutation();
 
   const entries = (entriesData as any)?.data || [];
   const poDetails = (entriesData as any)?.po_details;
@@ -171,6 +177,68 @@ export function POEntriesModal({
         description: error?.data?.error || "Failed to prematurely close purchase order",
         variant: 'destructive',
       });
+    }
+  };
+
+  const handleForceCloseWithMarketRate = async () => {
+    if (!poNumber || !currentEntry) return;
+
+    const marketRateNum = parseFloat(marketRate);
+    const poRateNum = parseFloat(poDetails?.rate || "0");
+    
+    if (isNaN(marketRateNum) || marketRateNum <= 0) {
+      show({
+        title: "Invalid Market Rate",
+        description: "Please enter a valid market rate greater than 0",
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setIsProcessingForceClose(true);
+
+    try {
+      // Calculate deduction if market rate > PO rate
+      if (marketRateNum > poRateNum) {
+        const deductionAmount = (marketRateNum - poRateNum) * remainingWeight;
+        const currentBalSauda = parseFloat(currentEntry.deduction?.bal_sauda || "0");
+        const newBalSauda = currentBalSauda + deductionAmount;
+
+        // Update bal sauda for current entry
+        await updateBalSauda({
+          weightEntryId: currentEntry.weight_entry_id,
+          payload: { bal_sauda: newBalSauda }
+        }).unwrap();
+
+        show({
+          title: "Bal Sauda Updated",
+          description: `Added ₹${deductionAmount.toFixed(2)} to bal sauda due to market rate difference`,
+          variant: 'success',
+        });
+      }
+
+      // Now close the PO
+      await closePO(poNumber).unwrap();
+      
+      show({
+        title: "Success",
+        description: `Purchase Order ${poNumber} has been force closed with market rate adjustments.`,
+        variant: 'success',
+      });
+      
+      setShowForceCloseModal(false);
+      onOpenChange(false);
+      if (onPOClosed) {
+        onPOClosed();
+      }
+    } catch (error: any) {
+      show({
+        title: "Error",
+        description: error?.data?.error || "Failed to force close purchase order",
+        variant: 'destructive',
+      });
+    } finally {
+      setIsProcessingForceClose(false);
     }
   };
 
@@ -369,6 +437,10 @@ export function POEntriesModal({
                                 <span>Bill Extra:</span>
                                 <span>{formatCurrency(currentEntry.deduction.bill_extra || 0)}</span>
                               </div>
+                              <div className="flex justify-between">
+                                <span>Bank Commission:</span>
+                                <span>{formatCurrency(currentEntry.deduction.bank_commission || 0)}</span>
+                              </div>
                             </div>
                             
                             <div className="flex justify-between items-center pt-1 border-t">
@@ -496,16 +568,16 @@ export function POEntriesModal({
           <div className="sticky bottom-0 px-6 py-4 border-t bg-white z-10 shadow-lg">
             <div className="flex justify-between items-center">
               <div className="flex gap-2">
-                {/* Force Close PO Button - Always visible, disabled when CLOSED */}
-                {!isLoading && (
+                {/* Force Close PO Button - Only show when status is PARTIAL */}
+                {!isLoading && poDetails && (
                   <Button
                     variant="destructive"
-                    onClick={() => setShowPrematureCloseConfirm(true)}
-                    disabled={isClosing || !poDetails || poDetails.status === 'CLOSED'}
+                    onClick={() => setShowForceCloseModal(true)}
+                    disabled={isClosing || poDetails.status !== 'PARTIAL' || !currentEntry}
                     className="flex items-center gap-2 bg-orange-600 hover:bg-orange-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
                   >
-                    <X className="h-4 w-4" />
-                    Force Close PO
+                    <Calculator className="h-4 w-4" />
+                    {poDetails.status === 'PARTIAL' ? 'Force Close PO' : `Cannot Force Close (${poDetails.status})`}
                   </Button>
                 )}
                 {isLoading && (
@@ -550,6 +622,101 @@ export function POEntriesModal({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Force Close with Market Rate Modal */}
+      <Dialog open={showForceCloseModal} onOpenChange={setShowForceCloseModal}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Calculator className="h-5 w-5 text-orange-600" />
+              Force Close PO - Market Rate Adjustment
+            </DialogTitle>
+            <DialogDescription>
+              Enter the current market rate to calculate bal sauda deduction before closing the PO.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            {/* Current PO Details */}
+            <div className="p-4 bg-gray-50 rounded-lg space-y-2">
+              <div className="flex justify-between">
+                <span className="text-sm text-muted-foreground">PO Rate:</span>
+                <span className="font-medium">{formatCurrency(poDetails?.rate || 0)}/qtl</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-sm text-muted-foreground">Remaining Weight:</span>
+                <span className="font-medium text-orange-600">{formatNumber(remainingWeight)} qtl</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-sm text-muted-foreground">Current Bal Sauda:</span>
+                <span className="font-medium">{formatCurrency(currentEntry?.deduction?.bal_sauda || 0)}</span>
+              </div>
+            </div>
+
+            {/* Market Rate Input */}
+            <div className="space-y-2">
+              <Label htmlFor="marketRate">Current Market Rate (₹/qtl) *</Label>
+              <Input
+                id="marketRate"
+                type="number"
+                placeholder="Enter current market rate"
+                value={marketRate}
+                onChange={(e) => setMarketRate(e.target.value)}
+                min="0"
+                step="0.01"
+              />
+            </div>
+
+            {/* Calculation Preview */}
+            {marketRate && !isNaN(parseFloat(marketRate)) && (
+              <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg space-y-2">
+                <p className="font-medium text-blue-800">Calculation Preview:</p>
+                {parseFloat(marketRate) > parseFloat(poDetails?.rate || "0") ? (
+                  <>
+                    <div className="text-sm text-blue-700">
+                      Deduction = (Market Rate - PO Rate) × Remaining Weight
+                    </div>
+                    <div className="text-sm text-blue-700">
+                      Deduction = (₹{marketRate} - ₹{poDetails?.rate}) × {formatNumber(remainingWeight)} qtl
+                    </div>
+                    <div className="text-sm font-bold text-blue-800">
+                      Additional Bal Sauda: ₹{((parseFloat(marketRate) - parseFloat(poDetails?.rate || "0")) * remainingWeight).toFixed(2)}
+                    </div>
+                    <div className="text-sm text-blue-700">
+                      New Bal Sauda Total: ₹{(parseFloat(currentEntry?.deduction?.bal_sauda || "0") + (parseFloat(marketRate) - parseFloat(poDetails?.rate || "0")) * remainingWeight).toFixed(2)}
+                    </div>
+                  </>
+                ) : (
+                  <div className="text-sm text-blue-700">
+                    No deduction needed - Market rate is not higher than PO rate
+                  </div>
+                )}
+              </div>
+            )}
+
+            <Alert>
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>
+                <strong>Warning:</strong> This will force close the PO with {formatNumber(remainingWeight)} qtl remaining. 
+                Any market rate difference will be adjusted in the current entry's bal sauda.
+              </AlertDescription>
+            </Alert>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowForceCloseModal(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleForceCloseWithMarketRate}
+              disabled={!marketRate || isNaN(parseFloat(marketRate)) || parseFloat(marketRate) <= 0 || isProcessingForceClose}
+              className="bg-orange-600 hover:bg-orange-700"
+            >
+              {isProcessingForceClose ? 'Processing...' : 'Force Close PO'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Premature Close PO Confirmation Dialog */}
       <AlertDialog open={showPrematureCloseConfirm} onOpenChange={setShowPrematureCloseConfirm}>

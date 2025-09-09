@@ -604,6 +604,12 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                                     <span>Bill Extra:</span>
                                     <span className="font-medium">{formatCurrency(entry.deduction.bill_extra || 0)}</span>
                                   </div>
+                                  
+                                  {/* Bank Commission */}
+                                  <div className="flex justify-between">
+                                    <span>Bank Commission:</span>
+                                    <span className="font-medium">{formatCurrency(entry.deduction.bank_commission || 0)}</span>
+                                  </div>
                                 </div>
                                 
                                 {/* Bal Sauda - Always show */}
