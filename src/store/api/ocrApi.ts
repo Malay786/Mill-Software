@@ -136,6 +136,22 @@ export const buildOCREndpoints = (builder: EndpointBuilder<any, any, any>) => ({
     invalidatesTags: ['OCRSession'],
   }),
 
+  // Upload Truck Image (no OCR, just image storage)
+  uploadTruckImage: builder.mutation<{ success: boolean; data: any }, { sessionId: string; image: File }>({
+    query: ({ sessionId, image }) => {
+      const formData = new FormData();
+      formData.append('session_id', sessionId);
+      formData.append('image', image);
+      
+      return {
+        url: '/ocr/upload/truck-image/',
+        method: 'POST',
+        body: formData,
+      };
+    },
+    invalidatesTags: ['OCRSession'],
+  }),
+
   // ==================== DOCUMENT VALIDATION ====================
   
   // Validate Bill Document

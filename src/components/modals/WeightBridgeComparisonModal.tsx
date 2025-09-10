@@ -37,6 +37,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { areStringsSimilar, areAllStringsSimilar, getRepresentativeString } from "@/lib/stringUtils";
 import { weighbridgeService, type WeightReading } from "@/services/weighbridgeService";
+import { SerialPortSelectionDialog } from "./SerialPortSelectionDialog";
 
 interface WeightBridgeComparisonModalProps {
   open: boolean;
@@ -138,6 +139,8 @@ export function WeightBridgeComparisonModal({
   const [isConnecting, setIsConnecting] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [lastScannedWeight, setLastScannedWeight] = useState<WeightReading | null>(null);
+  const [showPortSelection, setShowPortSelection] = useState(false);
+  const [connectedDeviceName, setConnectedDeviceName] = useState<string>("");
 
   // API hooks
   const [createWeightBridgeEntry, { isLoading: isCreatingEntry }] = useCreateWeightBridgeEntryMutation();
@@ -1045,22 +1048,40 @@ export function WeightBridgeComparisonModal({
 
   // Connect to weighbridge
   const handleConnectWeighbridge = async () => {
-    setIsConnecting(true);
-    try {
-      if (!weighbridgeService.isSupported()) {
-        show({
-          title: "Not Supported",
-          description: "Web Serial API is not supported in this browser. Please use Chrome, Edge, or Opera.",
-          variant: 'destructive',
-        });
-        return;
-      }
+    if (!weighbridgeService.isSupported()) {
+      show({
+        title: "Not Supported",
+        description: "Web Serial API is not supported in this browser. Please use Chrome, Edge, or Opera.",
+        variant: 'destructive',
+      });
+      return;
+    }
+    
+    // Show port selection dialog
+    setShowPortSelection(true);
+  };
 
-      await weighbridgeService.connect();
+  // Handle port selection from dialog
+  const handlePortSelected = async (port: SerialPort) => {
+    setIsConnecting(true);
+    setShowPortSelection(false);
+    
+    try {
+      // Connect to the selected port directly
+      await weighbridgeService.disconnect(); // Ensure clean state
+      
+      // Get port info for display
+      const portInfo = await weighbridgeService.getPortInfo(port);
+      const deviceName = weighbridgeService.identifyDevice(portInfo);
+      setConnectedDeviceName(deviceName);
+      
+      // Connect using the pre-selected port
+      await weighbridgeService.connect(port);
+      
       setWeighbridgeConnected(true);
       show({
         title: "Connected",
-        description: "Successfully connected to Mettler Toledo weighbridge",
+        description: `Successfully connected to ${deviceName}`,
         variant: 'success',
       });
     } catch (error: any) {
@@ -1070,6 +1091,7 @@ export function WeightBridgeComparisonModal({
         description: error.message || "Failed to connect to weighbridge. Please check the connection and try again.",
         variant: 'destructive',
       });
+      setConnectedDeviceName("");
     } finally {
       setIsConnecting(false);
     }
@@ -1373,19 +1395,75 @@ export function WeightBridgeComparisonModal({
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <Label htmlFor="grossWeight">Gross Weight of Truck *</Label>
-                      <Input
-                        id="grossWeight"
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={comparisonData.grossWeight}
-                        onChange={(e) => handleNumericInput(e.target.value, 'grossWeight')}
-                        placeholder="Enter gross weight (must be > 0)"
-                        className={comparisonData.grossWeight && !isValidPositiveNumber(String(comparisonData.grossWeight)) ? "border-destructive" : ""}
-                      />
+                      <div className="flex gap-2">
+                        <Input
+                          id="grossWeight"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={comparisonData.grossWeight}
+                          onChange={(e) => handleNumericInput(e.target.value, 'grossWeight')}
+                          placeholder="Enter gross weight (must be > 0)"
+                          className={`flex-1 ${comparisonData.grossWeight && !isValidPositiveNumber(String(comparisonData.grossWeight)) ? "border-destructive" : ""}`}
+                        />
+                        <div className="flex gap-1">
+                          {!weighbridgeConnected ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={handleConnectWeighbridge}
+                              disabled={isConnecting}
+                              title="Connect to Mettler Toledo weighbridge"
+                            >
+                              {isConnecting ? (
+                                <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                              ) : (
+                                <WifiOff className="h-4 w-4" />
+                              )}
+                            </Button>
+                          ) : (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={handleDisconnectWeighbridge}
+                              title="Disconnect from weighbridge"
+                              className="text-green-600 border-green-600"
+                            >
+                              <Wifi className="h-4 w-4" />
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={weighbridgeConnected ? "default" : "outline"}
+                            onClick={handleScanWeight}
+                            disabled={!weighbridgeConnected || isScanning}
+                            title={weighbridgeConnected ? "Scan weight from weighbridge" : "Connect to weighbridge first"}
+                          >
+                            {isScanning ? (
+                              <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                            ) : (
+                              <Scan className="h-4 w-4" />
+                            )}
+                          </Button>
+                        </div>
+                      </div>
                       {comparisonData.grossWeight && !isValidPositiveNumber(String(comparisonData.grossWeight)) && (
                         <p className="text-destructive text-xs mt-1">
                           Gross weight must be a positive number greater than 0
+                        </p>
+                      )}
+                      {weighbridgeConnected && (
+                        <p className="text-green-600 text-xs mt-1 flex items-center gap-1">
+                          <Wifi className="h-3 w-3" />
+                          Connected to {connectedDeviceName || "Weighbridge"}
+                        </p>
+                      )}
+                      {lastScannedWeight && (
+                        <p className="text-muted-foreground text-xs mt-1">
+                          Last scanned: {lastScannedWeight.weight} {lastScannedWeight.unit} at {lastScannedWeight.timestamp.toLocaleTimeString()}
                         </p>
                       )}
                     </div>
@@ -1653,6 +1731,13 @@ export function WeightBridgeComparisonModal({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Serial Port Selection Dialog */}
+      <SerialPortSelectionDialog
+        open={showPortSelection}
+        onOpenChange={setShowPortSelection}
+        onPortSelected={handlePortSelected}
+      />
     </Dialog>
   );
 }

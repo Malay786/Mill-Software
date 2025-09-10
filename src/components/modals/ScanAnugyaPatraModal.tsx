@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { WeightBridgeComparisonModal } from "./WeightBridgeComparisonModal";
+import { TruckImageCaptureModal } from "./TruckImageCaptureModal";
+import { ScanBiltiModal } from "./ScanBiltiModal";
 import { Upload } from "lucide-react";
 import {
   AlertDialog,
@@ -22,6 +24,7 @@ import {
   useValidateAnuyogPatraDocumentMutation,
   useSaveAnuyogPatraDocumentMutation,
   useCleanupSessionMutation,
+  useUploadTruckImageMutation,
   DocumentUploadRequest,
 } from "@/store/api";
 
@@ -61,6 +64,8 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
     }
   };
   const [showWeightBridgeModal, setShowWeightBridgeModal] = useState(false);
+  const [showBiltiModal, setShowBiltiModal] = useState(false);
+  const [showTruckImageModal, setShowTruckImageModal] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [currentSessionId, setCurrentSessionId] = useState<string>(sessionId || "");
   const [isScanning, setIsScanning] = useState(false);
@@ -74,6 +79,7 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
   const [validateAnuyog, { isLoading: validateLoading }] = useValidateAnuyogPatraDocumentMutation();
   const [saveAnuyog, { isLoading: saveLoading }] = useSaveAnuyogPatraDocumentMutation();
   const [cleanupSession] = useCleanupSessionMutation();
+  const [uploadTruckImage, { isLoading: isUploadingTruckImage }] = useUploadTruckImageMutation();
 
   const [anugyaPatraData, setAnugyaPatraData] = useState<AnugyaPatraData>({
     anugyaPatraNo: "",
@@ -188,7 +194,8 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
       } as any).unwrap();
       if (sRes?.success) {
         show({ title: "Saved", description: "Anugya Patra data saved successfully.", variant: 'success' });
-        setShowWeightBridgeModal(true);
+        // After saving, show bilti modal first
+        setShowBiltiModal(true);
       } else {
         show({ title: "Save Failed", description: sRes?.error || "Failed to save Anugya Patra", variant: 'destructive' });
       }
@@ -199,6 +206,45 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
     }
   };
 
+  const handleBiltiComplete = () => {
+    setShowBiltiModal(false);
+    // After bilti completion, show truck image capture modal
+    setShowTruckImageModal(true);
+  };
+
+  const handleTruckImageComplete = () => {
+    setShowTruckImageModal(false);
+    // After truck image capture, show weight bridge modal
+    setShowWeightBridgeModal(true);
+  };
+
+  const handleTruckImageCaptured = async (imageFile: File) => {
+    // Upload the truck image to backend with session ID
+    try {
+      const result = await uploadTruckImage({ 
+        sessionId: currentSessionId, 
+        image: imageFile 
+      }).unwrap();
+      
+      if (result.success) {
+        show({
+          title: "Truck Image Saved",
+          description: "Truck image has been uploaded and will be included in the PDF.",
+          variant: 'success',
+        });
+      } else {
+        throw new Error(result.error || "Upload failed");
+      }
+    } catch (error: any) {
+      console.error('Failed to save truck image:', error);
+      show({
+        title: "Image Upload Failed",
+        description: error.message || error.data?.error || "Failed to upload truck image",
+        variant: 'destructive',
+      });
+    }
+  };
+
   const handleWeightBridgeComplete = () => {
     setShowWeightBridgeModal(false);
     onComplete();
@@ -206,7 +252,7 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
 
   return (
     <>
-      <Dialog open={open && !showWeightBridgeModal} onOpenChange={async (newOpen) => {
+      <Dialog open={open && !showWeightBridgeModal && !showBiltiModal && !showTruckImageModal} onOpenChange={async (newOpen) => {
         if (!newOpen) {
           // Show confirmation dialog instead of closing directly
           setShowCloseConfirm(true);
@@ -374,6 +420,38 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
           onComplete={handleWeightBridgeComplete}
           onTruckProcessed={onTruckProcessed}
           sessionId={currentSessionId}
+        />
+      )}
+
+      {showBiltiModal && (
+        <ScanBiltiModal
+          open={showBiltiModal}
+          onOpenChange={(open) => {
+            if (!open) {
+              handleBiltiComplete();
+            } else {
+              setShowBiltiModal(open);
+            }
+          }}
+          onComplete={handleBiltiComplete}
+          sessionId={currentSessionId}
+        />
+      )}
+
+      {showTruckImageModal && (
+        <TruckImageCaptureModal
+          open={showTruckImageModal}
+          onOpenChange={(open) => {
+            if (!open) {
+              setShowTruckImageModal(false);
+            } else {
+              setShowTruckImageModal(open);
+            }
+          }}
+          onComplete={handleTruckImageComplete}
+          sessionId={currentSessionId}
+          vehicleNumber="" // You might want to get this from anugya data
+          onImageCaptured={handleTruckImageCaptured}
         />
       )}
     </>

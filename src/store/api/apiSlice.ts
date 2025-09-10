@@ -147,6 +147,7 @@ export const {
   useScanNineHourDocumentMutation,
   useScanGatePassDocumentMutation,
   useScanAnuyogPatraDocumentMutation,
+  useUploadTruckImageMutation,
 
   // Document Validation hooks
   useValidateBillDocumentMutation,

@@ -56,16 +56,31 @@ class WeighbridgeService {
   }
 
   // Request and connect to serial port
-  async connect(): Promise<void> {
+  async connect(preSelectedPort?: SerialPort): Promise<void> {
     if (!this.isSupported()) {
       throw new Error('Web Serial API is not supported in this browser. Please use Chrome, Edge, or Opera.');
     }
 
     try {
-      // Request port access from user
-      this.port = await navigator.serial.requestPort({
-        filters: [] // Can add filters for specific USB vendor/product IDs if known
-      });
+      // Use pre-selected port if provided, otherwise request one
+      if (preSelectedPort) {
+        this.port = preSelectedPort;
+      } else {
+        // Request port access from user with filters for common weighbridge devices
+        this.port = await navigator.serial.requestPort({
+          filters: [
+            // Mettler Toledo common USB-to-Serial adapters
+            { usbVendorId: 0x0403, usbProductId: 0x6001 }, // FTDI FT232
+            { usbVendorId: 0x067B, usbProductId: 0x2303 }, // Prolific PL2303
+            { usbVendorId: 0x10C4, usbProductId: 0xEA60 }, // CP210x
+            { usbVendorId: 0x1A86, usbProductId: 0x7523 }, // CH340
+            // Add more as needed
+          ].filter(Boolean) // Remove any undefined entries
+        }).catch(() => {
+          // If filtered request fails, try without filters
+          return navigator.serial.requestPort({ filters: [] });
+        });
+      }
 
       // Open the port with configuration
       await this.port.open({
@@ -267,6 +282,92 @@ class WeighbridgeService {
     }
     return await navigator.serial.getPorts();
   }
+
+  // Get port information (vendor ID, product ID, etc.)
+  async getPortInfo(port: SerialPort): Promise<SerialPortInfo> {
+    return port.getInfo();
+  }
+
+  // Identify device type based on USB vendor/product IDs
+  identifyDevice(info: SerialPortInfo): string {
+    if (!info.usbVendorId || !info.usbProductId) {
+      return 'Unknown Serial Device';
+    }
+
+    const vendorId = info.usbVendorId;
+    const productId = info.usbProductId;
+
+    // Common USB-to-Serial adapters
+    const deviceMap: Record<string, string> = {
+      '0x0403:0x6001': 'FTDI FT232 USB-Serial Adapter',
+      '0x0403:0x6010': 'FTDI FT2232 USB-Serial Adapter',
+      '0x0403:0x6011': 'FTDI FT4232 USB-Serial Adapter',
+      '0x0403:0x6014': 'FTDI FT232H USB-Serial Adapter',
+      '0x067B:0x2303': 'Prolific PL2303 USB-Serial Adapter',
+      '0x10C4:0xEA60': 'Silicon Labs CP210x USB-Serial Adapter',
+      '0x10C4:0xEA61': 'Silicon Labs CP210x USB-Serial Adapter',
+      '0x1A86:0x7523': 'CH340 USB-Serial Adapter',
+      '0x1A86:0x5523': 'CH341 USB-Serial Adapter',
+      '0x0557:0x2008': 'ATEN USB-Serial Adapter',
+      '0x0403:0xFA10': 'Mettler Toledo Scale Interface',
+      '0x04B4:0x0008': 'Cypress USB-Serial Adapter',
+      '0x04B4:0x5500': 'Cypress USB-Serial Adapter',
+    };
+
+    const key = `0x${vendorId.toString(16).toUpperCase().padStart(4, '0')}:0x${productId.toString(16).toUpperCase().padStart(4, '0')}`;
+    
+    if (deviceMap[key]) {
+      return deviceMap[key];
+    }
+
+    // Check vendor-specific identification
+    const vendorMap: Record<number, string> = {
+      0x0403: 'FTDI Device',
+      0x067B: 'Prolific Device',
+      0x10C4: 'Silicon Labs Device',
+      0x1A86: 'QinHeng Electronics Device',
+      0x2341: 'Arduino',
+      0x0483: 'STMicroelectronics Device',
+      0x04D8: 'Microchip Device',
+    };
+
+    if (vendorMap[vendorId]) {
+      return `${vendorMap[vendorId]} (${key})`;
+    }
+
+    return `USB Serial Device (${key})`;
+  }
+
+  // Test connection by sending a simple command
+  async testConnection(): Promise<boolean> {
+    if (!this.isConnected) {
+      return false;
+    }
+
+    try {
+      // Send immediate weight command and wait for response
+      await this.sendCommand(this.COMMANDS.READ_IMMEDIATE);
+      
+      // Wait briefly for a response
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          // If we've received any data, consider it connected
+          resolve(this.lastReading !== null);
+        }, 1000);
+      });
+    } catch (error) {
+      console.error('Connection test failed:', error);
+      return false;
+    }
+  }
+
+  // Get current port info if connected
+  getCurrentPortInfo(): SerialPortInfo | null {
+    if (this.port) {
+      return this.port.getInfo();
+    }
+    return null;
+  }
 }
 
 // Export singleton instance
@@ -274,3 +375,9 @@ export const weighbridgeService = new WeighbridgeService();
 
 // Export types
 export type { WeightReading, WeighbridgeConfig };
+
+// Export SerialPortInfo type for TypeScript
+export interface SerialPortInfo {
+  usbVendorId?: number;
+  usbProductId?: number;
+}

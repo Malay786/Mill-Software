@@ -8,6 +8,7 @@ import { Check, X, Upload } from "lucide-react";
 import { Scan9HourModal } from "./Scan9HourModal";
 import { ScanAnugyaPatraModal } from "./ScanAnugyaPatraModal";
 import { ScanBiltiModal } from "./ScanBiltiModal";
+import { TruckImageCaptureModal } from "./TruckImageCaptureModal";
 import { useToast } from "@/hooks/use-toast-redux";
 import { useAppSelector } from "@/store/hooks";
 import {
@@ -15,6 +16,7 @@ import {
   useValidateBillDocumentMutation,
   useValidatePOAndGetSupplierMutation,
   useCleanupSessionMutation,
+  useUploadTruckImageMutation,
   DocumentUploadRequest,
   ValidationRequest,
 } from "@/store/api";
@@ -56,7 +58,9 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
   const [showNextModal, setShowNextModal] = useState(false);
   const [modalType, setModalType] = useState<"9hour" | "anugya" | "bilti">("9hour");
   const [showBiltiModal, setShowBiltiModal] = useState(false);
+  const [showTruckImageModal, setShowTruckImageModal] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
+  const [truckImageFile, setTruckImageFile] = useState<File | null>(null);
   const [stateError, setStateError] = useState("");
   const [isScanning, setIsScanning] = useState(false);
   const [isValidating, setIsValidating] = useState(false);
@@ -93,6 +97,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
   const [scanBill, { isLoading: isScanningBill }] = useScanBillDocumentMutation();
   const [validateBill, { isLoading: isValidatingBill }] = useValidateBillDocumentMutation();
   const [cleanupSession] = useCleanupSessionMutation();
+  const [uploadTruckImage, { isLoading: isUploadingTruckImage }] = useUploadTruckImageMutation();
 
   // Supplier lookup by PO number - only fetch when explicitly requested
   const [validatePOAndGetSupplier, { isLoading: isLoadingSupplier }] = useValidatePOAndGetSupplierMutation();
@@ -464,12 +469,47 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
 
   const handleBiltiModalComplete = () => {
     setShowBiltiModal(false);
+    // Show truck image capture modal after bilti completion (whether uploaded or skipped)
+    setShowTruckImageModal(true);
+  };
+
+  const handleTruckImageComplete = () => {
+    setShowTruckImageModal(false);
     onOpenChange(false);
+  };
+
+  const handleTruckImageCaptured = async (imageFile: File) => {
+    setTruckImageFile(imageFile);
+    
+    // Upload the truck image to backend with session ID
+    try {
+      const result = await uploadTruckImage({ 
+        sessionId: currentSessionId, 
+        image: imageFile 
+      }).unwrap();
+      
+      if (result.success) {
+        show({
+          title: "Truck Image Saved",
+          description: "Truck image has been uploaded and will be included in the PDF.",
+          variant: 'success',
+        });
+      } else {
+        throw new Error(result.error || "Upload failed");
+      }
+    } catch (error: any) {
+      console.error('Failed to save truck image:', error);
+      show({
+        title: "Image Upload Failed",
+        description: error.message || error.data?.error || "Failed to upload truck image",
+        variant: 'destructive',
+      });
+    }
   };
 
   return (
     <>
-      <Dialog open={open && !showNextModal && !showBiltiModal} onOpenChange={handleModalClose}>
+      <Dialog open={open && !showNextModal && !showBiltiModal && !showTruckImageModal} onOpenChange={handleModalClose}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           {isCleaningUp && (
             <div className="absolute inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center">
@@ -848,7 +888,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
           onOpenChange={(open) => {
             if (!open) {
               setShowBiltiModal(false);
-              onOpenChange(false);
+              // Don't close main modal here - let truck image modal show first
             } else {
               setShowBiltiModal(open);
             }
@@ -858,6 +898,24 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
           initialData={{
             biltiNo: billData.biltiNo
           }}
+        />
+      )}
+
+      {showTruckImageModal && (
+        <TruckImageCaptureModal
+          open={showTruckImageModal}
+          onOpenChange={(open) => {
+            if (!open) {
+              setShowTruckImageModal(false);
+              onOpenChange(false);
+            } else {
+              setShowTruckImageModal(open);
+            }
+          }}
+          onComplete={handleTruckImageComplete}
+          sessionId={currentSessionId}
+          vehicleNumber={billData.vehicleNumber}
+          onImageCaptured={handleTruckImageCaptured}
         />
       )}
     </>

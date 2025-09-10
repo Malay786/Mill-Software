@@ -16,6 +16,7 @@ import {
 
 import { WeightBridgeComparisonModal } from "./WeightBridgeComparisonModal";
 import { ScanBiltiModal } from "./ScanBiltiModal";
+import { TruckImageCaptureModal } from "./TruckImageCaptureModal";
 import { Upload, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast-redux";
 import { useAppSelector } from "@/store/hooks";
@@ -24,6 +25,7 @@ import {
   useValidateGatePassDocumentMutation,
   useSaveGatePassDocumentMutation,
   useCleanupSessionMutation,
+  useUploadTruckImageMutation,
   DocumentUploadRequest,
   ValidationRequest,
 } from "@/store/api";
@@ -66,6 +68,7 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
   
   const [showWeightBridgeModal, setShowWeightBridgeModal] = useState(false);
   const [showBiltiModal, setShowBiltiModal] = useState(false);
+  const [showTruckImageModal, setShowTruckImageModal] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [isValidating, setIsValidating] = useState(false);
@@ -77,6 +80,7 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
   const [validateGatePass, { isLoading: isValidatingGatePass }] = useValidateGatePassDocumentMutation();
   const [saveGatePass, { isLoading: isSavingGatePass }] = useSaveGatePassDocumentMutation();
   const [cleanupSession] = useCleanupSessionMutation();
+  const [uploadTruckImage, { isLoading: isUploadingTruckImage }] = useUploadTruckImageMutation();
 
   const [gatePassData, setGatePassData] = useState<GatePassData>({
     supplierName: "",
@@ -239,8 +243,41 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
 
   const handleBiltiComplete = () => {
     setShowBiltiModal(false);
-    // After bilti completion, show weight bridge modal
+    // After bilti completion, show truck image capture modal
+    setShowTruckImageModal(true);
+  };
+
+  const handleTruckImageComplete = () => {
+    setShowTruckImageModal(false);
+    // After truck image capture, show weight bridge modal
     setShowWeightBridgeModal(true);
+  };
+
+  const handleTruckImageCaptured = async (imageFile: File) => {
+    // Upload the truck image to backend with session ID
+    try {
+      const result = await uploadTruckImage({ 
+        sessionId: currentSessionId, 
+        image: imageFile 
+      }).unwrap();
+      
+      if (result.success) {
+        show({
+          title: "Truck Image Saved",
+          description: "Truck image has been uploaded and will be included in the PDF.",
+          variant: 'success',
+        });
+      } else {
+        throw new Error(result.error || "Upload failed");
+      }
+    } catch (error: any) {
+      console.error('Failed to save truck image:', error);
+      show({
+        title: "Image Upload Failed",
+        description: error.message || error.data?.error || "Failed to upload truck image",
+        variant: 'destructive',
+      });
+    }
   };
 
   const handleWeightBridgeComplete = () => {
@@ -250,7 +287,7 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
 
   return (
     <>
-      <Dialog open={open && !showWeightBridgeModal && !showBiltiModal} onOpenChange={async (newOpen) => {
+      <Dialog open={open && !showWeightBridgeModal && !showBiltiModal && !showTruckImageModal} onOpenChange={async (newOpen) => {
         if (!newOpen) {
           // Show confirmation dialog instead of closing directly
           setShowCloseConfirm(true);
@@ -419,6 +456,23 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
           }}
           onComplete={handleBiltiComplete}
           sessionId={currentSessionId}
+        />
+      )}
+
+      {showTruckImageModal && (
+        <TruckImageCaptureModal
+          open={showTruckImageModal}
+          onOpenChange={(open) => {
+            if (!open) {
+              setShowTruckImageModal(false);
+            } else {
+              setShowTruckImageModal(open);
+            }
+          }}
+          onComplete={handleTruckImageComplete}
+          sessionId={currentSessionId}
+          vehicleNumber="" // You might want to get this from gate pass data
+          onImageCaptured={handleTruckImageCaptured}
         />
       )}
 
