@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { X, CheckCircle, AlertCircle, Scale, FileText } from "lucide-react";
+import { X, CheckCircle, AlertCircle, Scale, FileText, Scan, Wifi, WifiOff } from "lucide-react";
 import { useToast } from "@/hooks/use-toast-redux";
 import { useAppSelector } from "@/store/hooks";
 import {
@@ -36,6 +36,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { areStringsSimilar, areAllStringsSimilar, getRepresentativeString } from "@/lib/stringUtils";
+import { weighbridgeService, type WeightReading } from "@/services/weighbridgeService";
 
 interface WeightBridgeComparisonModalProps {
   open: boolean;
@@ -131,6 +132,12 @@ export function WeightBridgeComparisonModal({
     title: "",
     message: ""
   });
+  
+  // Weighbridge connection state
+  const [weighbridgeConnected, setWeighbridgeConnected] = useState(false);
+  const [isConnecting, setIsConnecting] = useState(false);
+  const [isScanning, setIsScanning] = useState(false);
+  const [lastScannedWeight, setLastScannedWeight] = useState<WeightReading | null>(null);
 
   // API hooks
   const [createWeightBridgeEntry, { isLoading: isCreatingEntry }] = useCreateWeightBridgeEntryMutation();
@@ -1035,6 +1042,120 @@ export function WeightBridgeComparisonModal({
       return;
     }
   };
+
+  // Connect to weighbridge
+  const handleConnectWeighbridge = async () => {
+    setIsConnecting(true);
+    try {
+      if (!weighbridgeService.isSupported()) {
+        show({
+          title: "Not Supported",
+          description: "Web Serial API is not supported in this browser. Please use Chrome, Edge, or Opera.",
+          variant: 'destructive',
+        });
+        return;
+      }
+
+      await weighbridgeService.connect();
+      setWeighbridgeConnected(true);
+      show({
+        title: "Connected",
+        description: "Successfully connected to Mettler Toledo weighbridge",
+        variant: 'success',
+      });
+    } catch (error: any) {
+      console.error('Failed to connect to weighbridge:', error);
+      show({
+        title: "Connection Failed",
+        description: error.message || "Failed to connect to weighbridge. Please check the connection and try again.",
+        variant: 'destructive',
+      });
+    } finally {
+      setIsConnecting(false);
+    }
+  };
+
+  // Disconnect from weighbridge
+  const handleDisconnectWeighbridge = async () => {
+    try {
+      await weighbridgeService.disconnect();
+      setWeighbridgeConnected(false);
+      setLastScannedWeight(null);
+      show({
+        title: "Disconnected",
+        description: "Disconnected from weighbridge",
+        variant: 'default',
+      });
+    } catch (error: any) {
+      console.error('Failed to disconnect from weighbridge:', error);
+      show({
+        title: "Disconnect Error",
+        description: error.message || "Error disconnecting from weighbridge",
+        variant: 'destructive',
+      });
+    }
+  };
+
+  // Scan weight from weighbridge
+  const handleScanWeight = async () => {
+    if (!weighbridgeConnected) {
+      show({
+        title: "Not Connected",
+        description: "Please connect to the weighbridge first",
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setIsScanning(true);
+    try {
+      // Get stable weight reading
+      const reading = await weighbridgeService.getStableWeight();
+      
+      if (reading && reading.weight > 0) {
+        // Convert to string for input field
+        const weightValue = reading.weight.toString();
+        
+        // Update form with scanned weight
+        setComparisonData(prev => ({
+          ...prev,
+          grossWeight: weightValue
+        }));
+        
+        setLastScannedWeight(reading);
+        
+        show({
+          title: "Weight Scanned",
+          description: `Gross weight: ${reading.weight} ${reading.unit} ${reading.stable ? '(Stable)' : '(Unstable)'}`,
+          variant: 'success',
+        });
+      } else {
+        show({
+          title: "Invalid Reading",
+          description: "Unable to get a valid weight reading. Please ensure there is weight on the scale.",
+          variant: 'destructive',
+        });
+      }
+    } catch (error: any) {
+      console.error('Failed to scan weight:', error);
+      show({
+        title: "Scan Failed",
+        description: error.message || "Failed to read weight from weighbridge",
+        variant: 'destructive',
+      });
+    } finally {
+      setIsScanning(false);
+    }
+  };
+
+  // Cleanup weighbridge connection when modal closes
+  useEffect(() => {
+    return () => {
+      if (weighbridgeConnected) {
+        weighbridgeService.disconnect().catch(console.error);
+      }
+    };
+  }, [weighbridgeConnected]);
 
   return (
     <Dialog open={open} onOpenChange={async (openState) => {
