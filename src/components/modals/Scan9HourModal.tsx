@@ -55,6 +55,7 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
   const [isVerifyingLicense, setIsVerifyingLicense] = useState(false);
   const [licenseVerified, setLicenseVerified] = useState(false);
   const [licenseMismatch, setLicenseMismatch] = useState(false);
+  const [receiverLicenseMismatch, setReceiverLicenseMismatch] = useState(false);
   
   // Cleanup function
   const handleCleanup = async () => {
@@ -88,6 +89,8 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
   const [cleanupSession] = useCleanupSessionMutation();
   const [validatePOAndGetSupplier] = useValidatePOAndGetSupplierMutation();
 
+  const EXPECTED_RECEIVER_LICENSE = "L/2004/3/83528503";
+  
   const [nineHourData, setNineHourData] = useState<NineHourData>({
     supplierName: initialData?.supplierName || "",
     receiverName: initialData?.receiverName || "Agra Rollers",
@@ -95,7 +98,7 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
     rate: initialData?.rate || "",
     totalAmount: initialData?.totalAmount || "",
     senderMandiLicense: initialData?.senderMandiLicense || "",
-    receiverMandiLicense: initialData?.receiverMandiLicense || "ML123456",
+    receiverMandiLicense: initialData?.receiverMandiLicense || EXPECTED_RECEIVER_LICENSE,
     weight: initialData?.weight || "",
     nineHourNo: initialData?.nineHourNo || ""
   });
@@ -194,6 +197,20 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
             setCurrentSessionId(sessionId);
           }
           
+          // Check receiver mandi license mismatch
+          const ocrReceiverLicense = extractedData?.receiver_mandi_license || "";
+          
+          if (ocrReceiverLicense && ocrReceiverLicense !== EXPECTED_RECEIVER_LICENSE) {
+            setReceiverLicenseMismatch(true);
+            show({
+              title: "License Mismatch",
+              description: `Receiver mandi license mismatch detected! Expected: ${EXPECTED_RECEIVER_LICENSE}, OCR Found: ${ocrReceiverLicense}`,
+              variant: 'destructive',
+            });
+          } else {
+            setReceiverLicenseMismatch(false);
+          }
+          
           setNineHourData(prev => ({
             ...prev,
             supplierName: extractedData?.supplier_name || "Sample Supplier",
@@ -202,6 +219,7 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
             totalAmount: extractedData?.total_amount || "250000",
             weight: extractedData?.weight || "100000",
             senderMandiLicense: extractedData?.sender_mandi_license || "ML123456",
+            receiverMandiLicense: ocrReceiverLicense || EXPECTED_RECEIVER_LICENSE,
             nineHourNo: extractedData?.nine_hour_no || "",
           }));
           
@@ -482,12 +500,26 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
 
               <div>
                 <Label htmlFor="receiverMandiLicense">Receiver Mandi License</Label>
-                <Input
-                  id="receiverMandiLicense"
-                  value={nineHourData.receiverMandiLicense}
-                  readOnly
-                  className="bg-muted"
-                />
+                <div className="flex items-center gap-2">
+                  <Input
+                    id="receiverMandiLicense"
+                    value={nineHourData.receiverMandiLicense}
+                    onChange={(e) => {
+                      setNineHourData(prev => ({...prev, receiverMandiLicense: e.target.value}));
+                      // Check mismatch when manually edited
+                      setReceiverLicenseMismatch(e.target.value !== EXPECTED_RECEIVER_LICENSE);
+                    }}
+                    className={receiverLicenseMismatch ? "border-red-500" : "bg-muted"}
+                  />
+                  {receiverLicenseMismatch && (
+                    <AlertCircle className="h-5 w-5 text-red-600" />
+                  )}
+                </div>
+                {receiverLicenseMismatch && (
+                  <p className="text-sm text-red-600 mt-1">
+                    ✗ Mismatch! Expected: {EXPECTED_RECEIVER_LICENSE}
+                  </p>
+                )}
               </div>
 
               <div>
