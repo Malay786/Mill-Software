@@ -137,15 +137,8 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
           const sessionId = result.data.session_id;
           const documentType = result.data.document_type || extractedData?.document_type || "";
           
-          // Debug logging
-          console.log("🔍 Gate Pass Modal - Document Type Detection:");
-          console.log("  - Detected type:", documentType);
-          console.log("  - Expected type: Gate Pass");
-          console.log("  - Full response:", result.data);
-          
           // Check if document type matches
           const isValidDocumentType = checkDocumentTypeMatch(documentType, "gatepass");
-          console.log("  - Validation result:", isValidDocumentType);
           
           let hasDocumentTypeMismatch = false;
           
@@ -157,7 +150,6 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
               variant: 'destructive',
             });
           } else if (!documentType) {
-            console.warn("⚠️ No document type detected in response");
             // Don't set mismatch flag for missing type, just warn
           }
           

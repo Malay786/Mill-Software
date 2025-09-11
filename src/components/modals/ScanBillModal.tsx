@@ -254,15 +254,8 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
           const sessionId = result.data.session_id;
           const documentType = result.data.document_type || extractedData?.document_type || "";
           
-          // Debug logging
-          console.log("🔍 Bill Modal - Document Type Detection:");
-          console.log("  - Detected type:", documentType);
-          console.log("  - Expected type: Bill or Bill of Supply");
-          console.log("  - Full response:", result.data);
-          
           // Check if document type matches
           const isValidDocumentType = checkDocumentTypeMatch(documentType, "bill");
-          console.log("  - Validation result:", isValidDocumentType);
           
           let hasDocumentTypeMismatch = false;
           
@@ -274,7 +267,6 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
               variant: 'destructive',
             });
           } else if (!documentType) {
-            console.warn("⚠️ No document type detected in response");
             // Don't set mismatch flag for missing type, just warn
           }
           
@@ -502,7 +494,6 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
       try {
         // Call cleanup API endpoint
         await cleanupSession(currentSessionId).unwrap();
-        console.log('Session cleaned up successfully for session:', currentSessionId);
       } catch (error) {
         console.error('Failed to cleanup session:', error);
       } finally {

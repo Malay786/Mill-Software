@@ -136,15 +136,8 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
         const extractedData = res.data?.extracted_data;
         const documentType = res.data?.document_type || extractedData?.document_type || "";
         
-        // Debug logging
-        console.log("🔍 Anugya Patra Modal - Document Type Detection:");
-        console.log("  - Detected type:", documentType);
-        console.log("  - Expected type: Anugya Patra");
-        console.log("  - Full response:", res.data);
-        
         // Check if document type matches
         const isValidDocumentType = checkDocumentTypeMatch(documentType, "anugya");
-        console.log("  - Validation result:", isValidDocumentType);
         
         let hasDocumentTypeMismatch = false;
         
@@ -156,7 +149,6 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
             variant: 'destructive',
           });
         } else if (!documentType) {
-          console.warn("⚠️ No document type detected in response");
           // Don't set mismatch flag for missing type, just warn
         }
         

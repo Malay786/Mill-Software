@@ -86,7 +86,6 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
       setIsCleaningUp(true);
       try {
         await cleanupSession(currentSessionId).unwrap();
-        console.log('Session cleaned up successfully');
       } catch (error) {
         console.error('Failed to cleanup session:', error);
       } finally {
@@ -216,15 +215,8 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
           const sessionId = result.data.session_id;
           const documentType = result.data.document_type || extractedData?.document_type || "";
           
-          // Debug logging
-          console.log("🔍 9-Hour Modal - Document Type Detection:");
-          console.log("  - Detected type:", documentType);
-          console.log("  - Expected type: 9R (Prapatra-9)");
-          console.log("  - Full response:", result.data);
-          
           // Check if document type matches
           const isValidDocumentType = checkDocumentTypeMatch(documentType, "9r");
-          console.log("  - Validation result:", isValidDocumentType);
           
           let hasDocumentTypeMismatch = false;
           
@@ -236,7 +228,6 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
               variant: 'destructive',
             });
           } else if (!documentType) {
-            console.warn("⚠️ No document type detected in response");
             // Don't set mismatch flag for missing type, just warn
           }
           

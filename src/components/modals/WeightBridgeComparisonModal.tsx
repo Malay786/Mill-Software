@@ -111,8 +111,6 @@ export function WeightBridgeComparisonModal({
   const [currentSessionId, setCurrentSessionId] = useState<string>(sessionId || "");
   
   // Debug logging for session ID
-  console.log('🔍 WeightBridgeModal - Received sessionId:', sessionId);
-  console.log('🔍 WeightBridgeModal - currentSessionId state:', currentSessionId);
   const [weightBridgeData, setWeightBridgeData] = useState<WeightBridgeData | null>(null);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -803,8 +801,6 @@ export function WeightBridgeComparisonModal({
       });
 
     } catch (error: any) {
-      console.error("🔍 Frontend comparison error:", error);
-      console.error("🔍 Error details:", error.message, error.stack);
       show({
         title: "Comparison Error",
         description: error.message || "Failed to compare documents",
@@ -843,7 +839,6 @@ export function WeightBridgeComparisonModal({
       try {
         await cleanupSession(currentSessionId).unwrap();
       } catch (error) {
-        console.error('Failed to cleanup session:', error);
       } finally {
         setIsCleaningUp(false);
       }
@@ -885,31 +880,22 @@ export function WeightBridgeComparisonModal({
       bill_no: comparisonData.billNo || undefined,
     };
 
-    console.log('🔍 Weight Bridge Entry - Creating entry with request:', createRequest);
-    console.log('🔍 Weight Bridge Entry - currentSessionId:', currentSessionId);
 
     try {
       const result = await createWeightBridgeEntry(createRequest).unwrap();
-      console.log('🔍 Weight Bridge Entry - Creation successful:', result);
-
       // Generate PDF after successful entry creation
-      console.log('🔍 PDF Generation - currentSessionId:', currentSessionId);
-      console.log('🔍 PDF Generation - result.weight_entry_id:', result.weight_entry_id);
       
       // Always try to generate PDF, even if some documents are manual entries
       const sessionData = localStorage.getItem('sessionData');
       const parsedSessionData = sessionData ? JSON.parse(sessionData) : null;
       const effectiveSessionId = currentSessionId || parsedSessionData?.session_id || `manual_${Date.now()}`;
       
-      console.log('🔍 PDF Generation - effectiveSessionId:', effectiveSessionId);
-      console.log('🔍 PDF Generation - parsedSessionData:', parsedSessionData);
       
       if (effectiveSessionId) {
         try {
           let biltiData = null;
           if (parsedSessionData) {
             biltiData = parsedSessionData.bilti_data;
-            console.log('🔍 PDF Generation - biltiData:', biltiData);
           }
           
           // Include all document data (both scanned and manual) for PDF generation
@@ -920,7 +906,6 @@ export function WeightBridgeComparisonModal({
             sessionData: parsedSessionData // Pass entire session data including manual entries
           };
           
-          console.log('🔍 PDF Generation - Calling generateEntryPDF with:', pdfRequestData);
           
           const pdfResult = await generateEntryPDF(pdfRequestData).unwrap();
 
@@ -938,12 +923,6 @@ export function WeightBridgeComparisonModal({
             });
           }
         } catch (pdfError: any) {
-          console.error("🔍 PDF generation error:", pdfError);
-          console.error("🔍 PDF error details:", {
-            status: pdfError?.status,
-            data: pdfError?.data,
-            message: pdfError?.message
-          });
           let pdfErrorMessage = "Unknown PDF generation error";
           
           if (pdfError?.data?.error) {
@@ -993,12 +972,6 @@ export function WeightBridgeComparisonModal({
       onComplete();
 
     } catch (error: any) {
-      console.error("🔍 Weight bridge entry creation error:", error);
-      console.error("🔍 Weight bridge error details:", {
-        status: error?.status,
-        data: error?.data,
-        message: error?.message
-      });
       let errorMessage = "Failed to create weight bridge entry";
       
       if (error?.data?.error) {
@@ -1038,7 +1011,6 @@ export function WeightBridgeComparisonModal({
         await finalizeEntry();
       } catch (error: any) {
         // Error already handled in finalizeEntry, no need to handle again
-        console.error("Error in handleFinalSave:", error);
       }
     } else {
       setShowConfirmFinalize(true);
@@ -1174,7 +1146,7 @@ export function WeightBridgeComparisonModal({
   useEffect(() => {
     return () => {
       if (weighbridgeConnected) {
-        weighbridgeService.disconnect().catch(console.error);
+        weighbridgeService.disconnect().catch(() => {});
       }
     };
   }, [weighbridgeConnected]);
@@ -1704,7 +1676,6 @@ export function WeightBridgeComparisonModal({
                   await finalizeEntry(); 
                 } catch (error: any) {
                   // Error already handled in finalizeEntry
-                  console.error("Error in proceed anyway:", error);
                 }
               }}
               disabled={isCreatingEntry || isGeneratingPDF}
