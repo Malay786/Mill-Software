@@ -46,6 +46,29 @@ interface ScanAnugyaPatraModalProps {
   poNo?: string;
 }
 
+// Helper function to check document type match with flexible matching
+const checkDocumentTypeMatch = (extractedType: string, expectedType: string): boolean => {
+  if (!extractedType) return false;
+  
+  const normalized = extractedType.toLowerCase().trim();
+  
+  switch (expectedType) {
+    case "bill":
+      return normalized === "bill" || normalized === "bill of supply" || normalized.includes("bill");
+    case "9r":
+      return normalized === "9r" || normalized.includes("prapatra") || normalized.includes("9r");
+    case "gatepass":
+      return normalized === "gate pass" || normalized === "gatepass" || 
+             normalized.includes("gate") || normalized.includes("pass");
+    case "anugya":
+      // Accept "Anugya Patra" and variations
+      return normalized === "anugya patra" || normalized === "anugyapatra" || 
+             normalized.includes("anugya");
+    default:
+      return false;
+  }
+};
+
 export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckProcessed, sessionId, poNo }: ScanAnugyaPatraModalProps) {
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
   
@@ -111,6 +134,32 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
         
         // Extract data from OCR result and update form
         const extractedData = res.data?.extracted_data;
+        const documentType = res.data?.document_type || extractedData?.document_type || "";
+        
+        // Debug logging
+        console.log("🔍 Anugya Patra Modal - Document Type Detection:");
+        console.log("  - Detected type:", documentType);
+        console.log("  - Expected type: Anugya Patra");
+        console.log("  - Full response:", res.data);
+        
+        // Check if document type matches
+        const isValidDocumentType = checkDocumentTypeMatch(documentType, "anugya");
+        console.log("  - Validation result:", isValidDocumentType);
+        
+        let hasDocumentTypeMismatch = false;
+        
+        if (!isValidDocumentType && documentType) {
+          hasDocumentTypeMismatch = true;
+          show({
+            title: "Document Type Mismatch",
+            description: `Expected Anugya Patra document, but detected: "${documentType}". Please upload the correct document.`,
+            variant: 'destructive',
+          });
+        } else if (!documentType) {
+          console.warn("⚠️ No document type detected in response");
+          // Don't set mismatch flag for missing type, just warn
+        }
+        
         if (extractedData) {
           setAnugyaPatraData(prev => ({
             ...prev,
@@ -123,7 +172,10 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
           }));
         }
         
-        show({ title: "Anugya Patra Scanned", description: "Data extracted successfully.", variant: 'success' });
+        // Only show success toast if document type is correct
+        if (!hasDocumentTypeMismatch) {
+          show({ title: "Anugya Patra Scanned", description: "Data extracted successfully.", variant: 'success' });
+        }
       } else {
         show({ title: "Scan Failed", description: res?.error || "Failed to scan Anugya Patra", variant: 'destructive' });
       }

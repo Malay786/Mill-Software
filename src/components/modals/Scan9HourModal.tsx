@@ -50,6 +50,29 @@ interface NineHourData {
   nineHourNo: string;
 }
 
+// Helper function to check document type match with flexible matching
+const checkDocumentTypeMatch = (extractedType: string, expectedType: string): boolean => {
+  if (!extractedType) return false;
+  
+  const normalized = extractedType.toLowerCase().trim();
+  
+  switch (expectedType) {
+    case "bill":
+      return normalized === "bill" || normalized === "bill of supply" || normalized.includes("bill");
+    case "9r":
+      // Accept "9R" or "Prapatra-9" or variations
+      return normalized === "9r" || normalized.includes("prapatra") || normalized.includes("9r");
+    case "gatepass":
+      return normalized === "gate pass" || normalized === "gatepass" || 
+             normalized.includes("gate") || normalized.includes("pass");
+    case "anugya":
+      return normalized === "anugya patra" || normalized === "anugyapatra" || 
+             normalized.includes("anugya");
+    default:
+      return false;
+  }
+};
+
 export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcessed, initialData, sessionId }: Scan9HourModalProps) {
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
   const [isVerifyingLicense, setIsVerifyingLicense] = useState(false);
@@ -191,6 +214,31 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
           // Extract data from OCR result and update form
           const extractedData = result.data.extracted_data;
           const sessionId = result.data.session_id;
+          const documentType = result.data.document_type || extractedData?.document_type || "";
+          
+          // Debug logging
+          console.log("🔍 9-Hour Modal - Document Type Detection:");
+          console.log("  - Detected type:", documentType);
+          console.log("  - Expected type: 9R (Prapatra-9)");
+          console.log("  - Full response:", result.data);
+          
+          // Check if document type matches
+          const isValidDocumentType = checkDocumentTypeMatch(documentType, "9r");
+          console.log("  - Validation result:", isValidDocumentType);
+          
+          let hasDocumentTypeMismatch = false;
+          
+          if (!isValidDocumentType && documentType) {
+            hasDocumentTypeMismatch = true;
+            show({
+              title: "Document Type Mismatch",
+              description: `Expected 9R (Prapatra-9) document, but detected: "${documentType}". Please upload the correct document.`,
+              variant: 'destructive',
+            });
+          } else if (!documentType) {
+            console.warn("⚠️ No document type detected in response");
+            // Don't set mismatch flag for missing type, just warn
+          }
           
           // Store session ID for validation
           if (sessionId) {
@@ -223,11 +271,14 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
             nineHourNo: extractedData?.nine_hour_no || "",
           }));
           
-          show({
-            title: "9R Document Scanned",
-            description: "Data extracted successfully.",
-            variant: 'success',
-          });
+          // Only show success toast if document type is correct
+          if (!hasDocumentTypeMismatch) {
+            show({
+              title: "9R Document Scanned",
+              description: "Data extracted successfully.",
+              variant: 'success',
+            });
+          }
         }
       } catch (error: any) {
         show({

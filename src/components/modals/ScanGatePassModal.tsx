@@ -49,6 +49,29 @@ interface GatePassData {
   gatePassNo: string;
 }
 
+// Helper function to check document type match with flexible matching
+const checkDocumentTypeMatch = (extractedType: string, expectedType: string): boolean => {
+  if (!extractedType) return false;
+  
+  const normalized = extractedType.toLowerCase().trim();
+  
+  switch (expectedType) {
+    case "bill":
+      return normalized === "bill" || normalized === "bill of supply" || normalized.includes("bill");
+    case "9r":
+      return normalized === "9r" || normalized.includes("prapatra") || normalized.includes("9r");
+    case "gatepass":
+      // Accept "Gate Pass" and variations
+      return normalized === "gate pass" || normalized === "gatepass" || 
+             normalized.includes("gate") || normalized.includes("pass");
+    case "anugya":
+      return normalized === "anugya patra" || normalized === "anugyapatra" || 
+             normalized.includes("anugya");
+    default:
+      return false;
+  }
+};
+
 export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProcessed, sessionId, poNo }: ScanGatePassModalProps) {
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
   
@@ -112,6 +135,31 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
           // Extract data from OCR result and update form
           const extractedData = result.data.extracted_data;
           const sessionId = result.data.session_id;
+          const documentType = result.data.document_type || extractedData?.document_type || "";
+          
+          // Debug logging
+          console.log("🔍 Gate Pass Modal - Document Type Detection:");
+          console.log("  - Detected type:", documentType);
+          console.log("  - Expected type: Gate Pass");
+          console.log("  - Full response:", result.data);
+          
+          // Check if document type matches
+          const isValidDocumentType = checkDocumentTypeMatch(documentType, "gatepass");
+          console.log("  - Validation result:", isValidDocumentType);
+          
+          let hasDocumentTypeMismatch = false;
+          
+          if (!isValidDocumentType && documentType) {
+            hasDocumentTypeMismatch = true;
+            show({
+              title: "Document Type Mismatch",
+              description: `Expected Gate Pass document, but detected: "${documentType}". Please upload the correct document.`,
+              variant: 'destructive',
+            });
+          } else if (!documentType) {
+            console.warn("⚠️ No document type detected in response");
+            // Don't set mismatch flag for missing type, just warn
+          }
           
           // Store session ID for validation
           if (sessionId) {
@@ -128,11 +176,14 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
             gatePassNo: extractedData?.gate_pass_no || ""
           }));
           
-          show({
-            title: "Gate Pass Document Scanned",
-            description: "Data extracted successfully.",
-            variant: 'success',
-          });
+          // Only show success toast if document type is correct
+          if (!hasDocumentTypeMismatch) {
+            show({
+              title: "Gate Pass Document Scanned",
+              description: "Data extracted successfully.",
+              variant: 'success',
+            });
+          }
         }
       } catch (error: any) {
         show({
