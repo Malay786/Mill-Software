@@ -135,8 +135,8 @@ export default function SupplierManagement() {
     setIsFetchingGST(true);
     
     try {
-      const apiKey = '438e41ca8740e437ae8d3879397b3a11';
-      const response = await fetch(`http://sheet.gstincheck.co.in/check/${apiKey}/${gstNo}`);
+      const apiKey = import.meta.env.VITE_GST_API_KEY;
+      const response = await fetch(`https://sheet.gstincheck.co.in/check/${apiKey}/${gstNo}`);
       const data = await response.json();
 
       if (data.flag && data.data) {
@@ -172,8 +172,7 @@ export default function SupplierManagement() {
             // Update form with fetched data
             setFormData(prev => ({
               ...prev,
-              address: fullAddress,
-              name: prev.name || gstData.lgnm || gstData.tradeNam || '',
+              address: fullAddress
             }));
             
             show({
