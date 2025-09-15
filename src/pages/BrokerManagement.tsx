@@ -250,7 +250,12 @@ const BrokerManagement: React.FC = () => {
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end space-x-2">
                           {/* Edit Dialog */}
-                          <Dialog>
+                          <Dialog open={editingBroker?.broker_id === broker.broker_id} onOpenChange={(open) => {
+                            if (!open) {
+                              setEditingBroker(null);
+                              setEditFormData({ name: '', cd1_percentage: 0, dalali_factor: 6.00, bank_commission_factor: 0.175 });
+                            }
+                          }}>
                             <DialogTrigger asChild>
                               <Button
                                 variant="outline"
@@ -330,7 +335,10 @@ const BrokerManagement: React.FC = () => {
                               <DialogFooter>
                                 <Button
                                   variant="outline"
-                                  onClick={() => setEditingBroker(null)}
+                                  onClick={() => {
+                                    setEditingBroker(null);
+                                    setEditFormData({ name: '', cd1_percentage: 0, dalali_factor: 6.00, bank_commission_factor: 0.175 });
+                                  }}
                                 >
                                   Cancel
                                 </Button>

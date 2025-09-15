@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { useAppSelector } from '@/store/hooks';
+import { useAppSelector, useAppDispatch } from '@/store/hooks';
+import { logout } from '@/store/slices/authSlice';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -8,13 +9,51 @@ interface ProtectedRouteProps {
   restrictedRoles?: string[];
 }
 
-export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ 
-  children, 
-  allowedRoles, 
-  restrictedRoles 
+export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
+  children,
+  allowedRoles,
+  restrictedRoles
 }) => {
   const { user, isAuthenticated } = useAppSelector((state) => state.auth);
   const location = useLocation();
+  const dispatch = useAppDispatch();
+
+  // Check token validity on component mount and periodically
+  useEffect(() => {
+    const checkTokenValidity = () => {
+      const accessToken = localStorage.getItem('access_token');
+      if (accessToken) {
+        try {
+          const tokenPayload = JSON.parse(atob(accessToken.split('.')[1]));
+          const currentTime = Math.floor(Date.now() / 1000);
+
+          // Check if token is expired
+          if (tokenPayload.exp && tokenPayload.exp < currentTime) {
+            // Token expired, dispatch logout
+            dispatch(logout());
+            return false;
+          }
+        } catch (error) {
+          console.error('Error decoding token:', error);
+          dispatch(logout());
+          return false;
+        }
+      } else if (isAuthenticated) {
+        // No token but authenticated state, logout
+        dispatch(logout());
+        return false;
+      }
+      return true;
+    };
+
+    // Check immediately
+    checkTokenValidity();
+
+    // Set up periodic checks every 30 seconds
+    const interval = setInterval(checkTokenValidity, 30000);
+
+    return () => clearInterval(interval);
+  }, [dispatch, isAuthenticated]);
 
   // If not authenticated, redirect to login
   if (!isAuthenticated || !user) {
@@ -33,10 +72,10 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     }
   }
 
-  // Weight operator and Data Entry can access Truck In, Truck Out, QA Panel, and Weight Bridge routes
-  if (user.role === 'WEIGHT_OPERATOR' || user.role === 'DATA_ENTRY') {
+  // Weight operator can access Truck In, Truck Out, QA Panel, and Weight Bridge routes
+  if (user.role === 'WEIGHT_OPERATOR') {
     const allowedRoutes = ['/truck-in', '/truck-out', '/qa-panel', '/weight-bridge'];
-    const isAllowedRoute = allowedRoutes.some(route => 
+    const isAllowedRoute = allowedRoutes.some(route =>
       location.pathname === route || location.pathname.startsWith(route + '/')
     );
     if (!isAllowedRoute) {

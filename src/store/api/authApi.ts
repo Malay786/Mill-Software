@@ -56,9 +56,11 @@ export const buildAuthEndpoints = (builder: EndpointBuilder<any, any, any>) => (
           localStorage.setItem('access_token', data.access);
         }
       } catch (error) {
-        // Handle refresh error
+        // Handle refresh error - clear all auth data
         localStorage.removeItem('access_token');
         localStorage.removeItem('refresh_token');
+        localStorage.removeItem('user');
+        // The baseQuery will handle dispatching logout action
       }
     },
   }),
