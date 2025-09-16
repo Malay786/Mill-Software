@@ -44,11 +44,11 @@ import {
   TableRow 
 } from '../components/ui/table';
 import { Badge } from '../components/ui/badge';
-import { 
-  Edit, 
-  Trash2, 
-  Plus, 
-  Search, 
+import {
+  Edit,
+  Trash2,
+  Plus,
+  Search,
   RefreshCw,
   AlertCircle,
   CheckCircle,
@@ -70,12 +70,14 @@ const BrokerManagement: React.FC = () => {
   });
 
   // API hooks
-  const { 
-    data: brokersData, 
-    isLoading, 
-    error, 
-    refetch 
-  } = useGetBrokersQuery({ page: currentPage });
+  const {
+    data: brokersData,
+    isLoading,
+    error
+  } = useGetBrokersQuery({ page: currentPage }, {
+    refetchOnMountOrArgChange: true,
+    refetchOnFocus: true,
+  });
 
   const [updateBroker, { isLoading: isUpdating }] = useUpdateBrokerMutation();
   const [deleteBroker, { isLoading: isDeleting }] = useDeleteBrokerMutation();
@@ -135,11 +137,6 @@ const BrokerManagement: React.FC = () => {
     setCurrentPage(newPage);
   };
 
-  // Handle refresh
-  const handleRefresh = () => {
-    refetch();
-    toast.success('Broker list refreshed');
-  };
 
   if (error) {
     return (
@@ -166,10 +163,6 @@ const BrokerManagement: React.FC = () => {
             Manage broker accounts, CD1 percentages, dalali factors, and bank commission factors
           </p>
         </div>
-        <Button onClick={handleRefresh} disabled={isLoading}>
-          <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
-          Refresh
-        </Button>
       </div>
 
       {/* Search and Filters */}

@@ -445,95 +445,105 @@ export default function POComparison() {
       {/* Summary Stats */}
       {!loading && !error && (
         <Card className="mb-6">
-          <CardContent className="p-4">
-            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-4 text-center">
-              <div>
-                <p className="text-xl font-bold text-primary">{entries.length}</p>
-                <p className="text-xs text-muted-foreground">Total Entries</p>
+          <CardHeader>
+            <CardTitle className="text-lg font-semibold">Summary Statistics</CardTitle>
+          </CardHeader>
+          <CardContent className="p-6">
+            {/* Main Summary Stats - First Row */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-6">
+              <div className="text-center p-4 bg-blue-50 rounded-lg border border-blue-200">
+                <p className="text-2xl font-bold text-blue-600">{entries.length}</p>
+                <p className="text-sm text-muted-foreground">Total Entries</p>
               </div>
-              <div>
-                <p className="text-xl font-bold text-purple-600">
+              <div className="text-center p-4 bg-purple-50 rounded-lg border border-purple-200">
+                <p className="text-2xl font-bold text-purple-600">
                   {formatNumber(entries.reduce((sum, entry) => sum + (entry.bag_quantity || 0), 0))}
                 </p>
-                <p className="text-xs text-muted-foreground">Total Bags</p>
+                <p className="text-sm text-muted-foreground">Total Bags</p>
               </div>
-              <div>
+              <div className="text-center p-4 bg-green-50 rounded-lg border border-green-200">
                 <p className="text-xl font-bold text-green-600">
                   {formatCurrency(entries.reduce((sum, entry) => sum + entry.total_amt, 0))}
                 </p>
-                <p className="text-xs text-muted-foreground">Total Bill Amount</p>
+                <p className="text-sm text-muted-foreground">Total Bill Amount</p>
               </div>
-              <div>
+              <div className="text-center p-4 bg-red-50 rounded-lg border border-red-200">
                 <p className="text-xl font-bold text-red-600">
-                  {formatCurrency(entries.reduce((sum, entry) => 
+                  {formatCurrency(entries.reduce((sum, entry) =>
                     sum + (entry.deduction?.total_deduction_amount || 0), 0
                   ))}
                 </p>
-                <p className="text-xs text-muted-foreground">Total Deductions</p>
+                <p className="text-sm text-muted-foreground">Total Deductions</p>
               </div>
-              <div>
+            </div>
+
+            {/* Deduction Breakdown - Second Row */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-6">
+              <div className="text-center p-4 bg-orange-50 rounded-lg border border-orange-200">
                 <p className="text-xl font-bold text-orange-600">
-                  {formatCurrency(entries.reduce((sum, entry) => 
+                  {formatCurrency(entries.reduce((sum, entry) =>
                     sum + (entry.deduction?.tds_amount || 0), 0
                   ))}
                 </p>
-                <p className="text-xs text-muted-foreground">Total TDS</p>
+                <p className="text-sm text-muted-foreground">Total TDS</p>
               </div>
-              <div>
+              <div className="text-center p-4 bg-indigo-50 rounded-lg border border-indigo-200">
                 <p className="text-xl font-bold text-indigo-600">
-                  {formatCurrency(entries.reduce((sum, entry) => 
+                  {formatCurrency(entries.reduce((sum, entry) =>
                     sum + (entry.deduction?.dalali_amount || 0), 0
                   ))}
                 </p>
-                <p className="text-xs text-muted-foreground">Total Dalali</p>
+                <p className="text-sm text-muted-foreground">Total Dalali</p>
               </div>
-              <div>
+              <div className="text-center p-4 bg-yellow-50 rounded-lg border border-yellow-200">
                 <p className="text-xl font-bold text-yellow-600">
-                  {formatCurrency(entries.reduce((sum, entry) => 
+                  {formatCurrency(entries.reduce((sum, entry) =>
                     sum + (entry.deduction?.cd1_percentage_amount || 0), 0
                   ))}
                 </p>
-                <p className="text-xs text-muted-foreground">Total CD1</p>
+                <p className="text-sm text-muted-foreground">Total CD1</p>
               </div>
-              <div>
+              <div className="text-center p-4 bg-pink-50 rounded-lg border border-pink-200">
                 <p className="text-xl font-bold text-pink-600">
-                  {formatCurrency(entries.reduce((sum, entry) => 
+                  {formatCurrency(entries.reduce((sum, entry) =>
                     sum + (entry.deduction?.bank_commission || 0), 0
                   ))}
                 </p>
-                <p className="text-xs text-muted-foreground">Total Bank Commission</p>
+                <p className="text-sm text-muted-foreground">Bank Commission</p>
               </div>
             </div>
-            <div className="mt-4 pt-4 border-t">
-              <div className="space-y-2">
-                <p className="text-sm font-semibold text-muted-foreground mb-2">Broker-wise Dalali:</p>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {(() => {
-                    // Group dalali by broker
-                    const brokerDalali: Record<string, number> = {};
-                    entries.forEach(entry => {
-                      const brokerName = entry.purchase_order?.broker_name || 'Unknown Broker';
-                      const dalaliAmount = entry.deduction?.dalali_amount || 0;
-                      brokerDalali[brokerName] = (brokerDalali[brokerName] || 0) + dalaliAmount;
-                    });
-                    
-                    // Sort by dalali amount (descending)
-                    const sortedBrokers = Object.entries(brokerDalali)
-                      .sort(([, a], [, b]) => b - a);
-                    
-                    if (sortedBrokers.length === 0) {
-                      return <p className="text-sm text-muted-foreground col-span-full text-center">No broker data available</p>;
-                    }
-                    
-                    return sortedBrokers.map(([broker, amount]) => (
-                      <div key={broker} className="flex justify-between items-center bg-gray-50 rounded-lg px-3 py-2">
-                        <span className="text-sm font-medium text-gray-700 truncate">{broker}</span>
-                        <span className="text-sm font-bold text-indigo-600">{formatCurrency(amount)}</span>
+
+            {/* Broker-wise Dalali Summary */}
+            <div className="border-t pt-6">
+              <h3 className="text-lg font-semibold text-muted-foreground mb-4">Broker-wise Dalali Summary</h3>
+              {(() => {
+                // Group dalali by broker
+                const brokerDalali: Record<string, number> = {};
+                entries.forEach(entry => {
+                  const brokerName = entry.purchase_order?.broker_name || 'Unknown Broker';
+                  const dalaliAmount = entry.deduction?.dalali_amount || 0;
+                  brokerDalali[brokerName] = (brokerDalali[brokerName] || 0) + dalaliAmount;
+                });
+
+                // Sort by dalali amount (descending)
+                const sortedBrokers = Object.entries(brokerDalali)
+                  .sort(([, a], [, b]) => b - a);
+
+                if (sortedBrokers.length === 0) {
+                  return <p className="text-sm text-muted-foreground text-center py-4">No broker data available</p>;
+                }
+
+                return (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {sortedBrokers.map(([broker, amount]) => (
+                      <div key={broker} className="flex flex-col space-y-2 bg-gradient-to-r from-gray-50 to-gray-100 rounded-lg p-4 border border-gray-200 hover:shadow-md transition-shadow">
+                        <span className="text-sm font-medium text-gray-700 break-words leading-tight">{broker}</span>
+                        <span className="text-lg font-bold text-indigo-600">{formatCurrency(amount)}</span>
                       </div>
-                    ));
-                  })()}
-                </div>
-              </div>
+                    ))}
+                  </div>
+                );
+              })()}
             </div>
           </CardContent>
         </Card>

@@ -115,7 +115,7 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
     rate: initialData?.rate || "",
     totalAmount: initialData?.totalAmount || "",
     senderMandiLicense: initialData?.senderMandiLicense || "",
-    receiverMandiLicense: initialData?.receiverMandiLicense || EXPECTED_RECEIVER_LICENSE,
+    receiverMandiLicense: initialData?.receiverMandiLicense || "",
     weight: initialData?.weight || "",
     nineHourNo: initialData?.nineHourNo || ""
   });

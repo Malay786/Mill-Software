@@ -61,7 +61,10 @@ export default function UserManagement() {
   });
 
   // RTK Query hooks
-  const { data: usersData, isLoading, error } = useGetUsersQuery({ page: 1 });
+  const { data: usersData, isLoading, error } = useGetUsersQuery({ page: 1 }, {
+    refetchOnMountOrArgChange: true,
+    refetchOnFocus: true,
+  });
   const [createUser, { isLoading: isCreating }] = useCreateUserMutation();
   const [updateUser, { isLoading: isUpdating }] = useUpdateUserMutation();
   const [adminChangePassword, { isLoading: isChangingPassword }] = useAdminChangePasswordMutation();
@@ -86,6 +89,7 @@ export default function UserManagement() {
 
   // Check if current user is admin
   const isAdmin = currentUser?.role === 'ADMIN';
+
 
   // Temporarily allow all users to access User Management
   // TODO: Re-enable admin-only access when needed
