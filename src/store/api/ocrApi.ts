@@ -136,13 +136,23 @@ export const buildOCREndpoints = (builder: EndpointBuilder<any, any, any>) => ({
     invalidatesTags: ['OCRSession'],
   }),
 
-  // Upload Truck Image (no OCR, just image storage)
-  uploadTruckImage: builder.mutation<{ success: boolean; data: any }, { sessionId: string; image: File }>({
-    query: ({ sessionId, image }) => {
+  // Upload Truck Image (no OCR, just image storage) - supports multiple images
+  uploadTruckImage: builder.mutation<{ success: boolean; data: any }, { sessionId: string; image?: File; images?: File[]; cameraIds?: string[]; cameraLabels?: string[] }>({
+    query: ({ sessionId, image, images, cameraIds = [], cameraLabels = [] }) => {
       const formData = new FormData();
       formData.append('session_id', sessionId);
-      formData.append('image', image);
-      
+
+      // Support both single and multiple images
+      if (images && images.length > 0) {
+        images.forEach((img, idx) => {
+          formData.append('images', img);
+          if (cameraIds[idx]) formData.append('camera_ids', cameraIds[idx]);
+          if (cameraLabels[idx]) formData.append('camera_labels', cameraLabels[idx]);
+        });
+      } else if (image) {
+        formData.append('image', image);
+      }
+
       return {
         url: '/ocr/upload/truck-image/',
         method: 'POST',

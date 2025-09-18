@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { WeightBridgeComparisonModal } from "./WeightBridgeComparisonModal";
-import { TruckImageCaptureModal } from "./TruckImageCaptureModal";
+import { TruckImageCaptureModal, type CapturedImage } from "./TruckImageCaptureModal";
 import { ScanBiltiModal } from "./ScanBiltiModal";
 import { Upload } from "lucide-react";
 import {
@@ -265,11 +265,11 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
   const handleTruckImageCaptured = async (imageFile: File) => {
     // Upload the truck image to backend with session ID
     try {
-      const result = await uploadTruckImage({ 
-        sessionId: currentSessionId, 
-        image: imageFile 
+      const result = await uploadTruckImage({
+        sessionId: currentSessionId,
+        image: imageFile
       }).unwrap();
-      
+
       if (result.success) {
         show({
           title: "Truck Image Saved",
@@ -284,6 +284,40 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
       show({
         title: "Image Upload Failed",
         description: error.message || error.data?.error || "Failed to upload truck image",
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const handleMultipleTruckImagesCaptured = async (images: CapturedImage[]) => {
+    // Extract files and metadata from captured images
+    const imageFiles = images.map(img => img.file);
+    const cameraIds = images.map(img => img.cameraId);
+    const cameraLabels = images.map(img => img.cameraLabel);
+
+    // Upload all truck images to backend with session ID and camera metadata
+    try {
+      const result = await uploadTruckImage({
+        sessionId: currentSessionId,
+        images: imageFiles,
+        cameraIds: cameraIds,
+        cameraLabels: cameraLabels
+      }).unwrap();
+
+      if (result.success) {
+        show({
+          title: "Truck Images Saved",
+          description: `${images.length} truck image(s) from different cameras have been uploaded.`,
+          variant: 'success',
+        });
+      } else {
+        throw new Error(result.error || "Upload failed");
+      }
+    } catch (error: any) {
+      console.error('Failed to save truck images:', error);
+      show({
+        title: "Images Upload Failed",
+        description: error.message || error.data?.error || "Failed to upload truck images",
         variant: 'destructive',
       });
     }
@@ -496,6 +530,8 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
           sessionId={currentSessionId}
           vehicleNumber="" // You might want to get this from anugya data
           onImageCaptured={handleTruckImageCaptured}
+          onMultipleImagesCaptured={handleMultipleTruckImagesCaptured}
+          requiredImageCount={3}
         />
       )}
     </>

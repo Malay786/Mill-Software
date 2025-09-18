@@ -8,7 +8,7 @@ import { Check, X, Upload } from "lucide-react";
 import { Scan9HourModal } from "./Scan9HourModal";
 import { ScanAnugyaPatraModal } from "./ScanAnugyaPatraModal";
 import { ScanBiltiModal } from "./ScanBiltiModal";
-import { TruckImageCaptureModal } from "./TruckImageCaptureModal";
+import { TruckImageCaptureModal, type CapturedImage } from "./TruckImageCaptureModal";
 import { useToast } from "@/hooks/use-toast-redux";
 import { useAppSelector } from "@/store/hooks";
 import {
@@ -523,14 +523,14 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
 
   const handleTruckImageCaptured = async (imageFile: File) => {
     setTruckImageFile(imageFile);
-    
+
     // Upload the truck image to backend with session ID
     try {
-      const result = await uploadTruckImage({ 
-        sessionId: currentSessionId, 
-        image: imageFile 
+      const result = await uploadTruckImage({
+        sessionId: currentSessionId,
+        image: imageFile
       }).unwrap();
-      
+
       if (result.success) {
         show({
           title: "Truck Image Saved",
@@ -545,6 +545,51 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
       show({
         title: "Image Upload Failed",
         description: error.message || error.data?.error || "Failed to upload truck image",
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const handleMultipleTruckImagesCaptured = async (images: CapturedImage[]) => {
+    // Debug logging
+    console.log('ScanBillModal: Received', images.length, 'images from TruckImageCaptureModal');
+    console.log('ScanBillModal: Images data:', images.map(img => ({
+      cameraId: img.cameraId,
+      cameraLabel: img.cameraLabel,
+      fileName: img.file.name,
+      fileSize: img.file.size
+    })));
+
+    // Extract files and metadata from captured images
+    const imageFiles = images.map(img => img.file);
+    const cameraIds = images.map(img => img.cameraId);
+    const cameraLabels = images.map(img => img.cameraLabel);
+
+    console.log('ScanBillModal: About to upload', imageFiles.length, 'files');
+
+    // Upload all truck images to backend with session ID and camera metadata
+    try {
+      const result = await uploadTruckImage({
+        sessionId: currentSessionId,
+        images: imageFiles,
+        cameraIds: cameraIds,
+        cameraLabels: cameraLabels
+      }).unwrap();
+
+      if (result.success) {
+        show({
+          title: "Truck Images Saved",
+          description: `${images.length} truck image(s) from different cameras have been uploaded.`,
+          variant: 'success',
+        });
+      } else {
+        throw new Error(result.error || "Upload failed");
+      }
+    } catch (error: any) {
+      console.error('Failed to save truck images:', error);
+      show({
+        title: "Images Upload Failed",
+        description: error.message || error.data?.error || "Failed to upload truck images",
         variant: 'destructive',
       });
     }
@@ -959,6 +1004,8 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
           sessionId={currentSessionId}
           vehicleNumber={billData.vehicleNumber}
           onImageCaptured={handleTruckImageCaptured}
+          onMultipleImagesCaptured={handleMultipleTruckImagesCaptured}
+          requiredImageCount={3}
         />
       )}
     </>
