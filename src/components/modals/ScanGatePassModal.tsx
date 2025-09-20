@@ -98,6 +98,7 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
   const [isValidating, setIsValidating] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [currentSessionId, setCurrentSessionId] = useState<string>(sessionId || "");
+  const [hasDocumentTypeMismatch, setHasDocumentTypeMismatch] = useState(false);
 
   // OCR Processing hooks
   const [scanGatePass, { isLoading: isScanningGatePass }] = useScanGatePassDocumentMutation();
@@ -140,25 +141,25 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
           
           // Check if document type matches
           const isValidDocumentType = checkDocumentTypeMatch(documentType, "gatepass");
-          
-          let hasDocumentTypeMismatch = false;
-          
+          let localHasDocumentTypeMismatch = false;
+
           if (!isValidDocumentType && documentType) {
-            hasDocumentTypeMismatch = true;
+            localHasDocumentTypeMismatch = true;
+            setHasDocumentTypeMismatch(true);
             show({
               title: "Document Type Mismatch",
               description: `Expected Gate Pass document, but detected: "${documentType}". Please upload the correct document.`,
               variant: 'destructive',
             });
-          } else if (!documentType) {
-            // Don't set mismatch flag for missing type, just warn
+          } else {
+            setHasDocumentTypeMismatch(false);
           }
-          
+
           // Store session ID for validation
           if (sessionId) {
             setCurrentSessionId(sessionId);
           }
-          
+
           setGatePassData(prev => ({
             ...prev,
             supplierName: extractedData?.supplier_name || "Sample Supplier",
@@ -168,9 +169,9 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
             bag: extractedData?.bag_count || "50",
             gatePassNo: extractedData?.gate_pass_no || ""
           }));
-          
+
           // Only show success toast if document type is correct
-          if (!hasDocumentTypeMismatch) {
+          if (!localHasDocumentTypeMismatch) {
             show({
               title: "Gate Pass Document Scanned",
               description: "Data extracted successfully.",
@@ -487,9 +488,9 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
             </div>
 
             <div className="flex justify-end">
-              <Button 
+              <Button
                 onClick={handleValidateAndSave}
-                disabled={isValidating || isSaving}
+                disabled={isValidating || isSaving || hasDocumentTypeMismatch}
               >
                 {isValidating ? 'Validating...' : isSaving ? 'Saving...' : 'Validate and Save'}
               </Button>

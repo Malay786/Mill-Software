@@ -96,6 +96,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
   const [isPOValidated, setIsPOValidated] = useState(false);
   const [localSupplierData, setLocalSupplierData] = useState<any>(null);
   const [isPOClosed, setIsPOClosed] = useState(false);
+  const [hasDocumentTypeMismatch, setHasDocumentTypeMismatch] = useState(false);
 
   const [billData, setBillData] = useState<BillData>({
     supplierName: initialData?.supplierName || "",
@@ -225,6 +226,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
     setModalType("9hour");
     setShowBiltiModal(false);
     setLocalSupplierData(null); // Clear local supplier data
+    setHasDocumentTypeMismatch(false); // Reset document type mismatch
   };
 
 
@@ -257,18 +259,18 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
           
           // Check if document type matches
           const isValidDocumentType = checkDocumentTypeMatch(documentType, "bill");
-          
-          let hasDocumentTypeMismatch = false;
-          
+          let localHasDocumentTypeMismatch = false;
+
           if (!isValidDocumentType && documentType) {
-            hasDocumentTypeMismatch = true;
+            localHasDocumentTypeMismatch = true;
+            setHasDocumentTypeMismatch(true);
             show({
               title: "Document Type Mismatch",
               description: `Expected Bill or Bill of Supply document, but detected: "${documentType}". Please upload the correct document.`,
               variant: 'destructive',
             });
-          } else if (!documentType) {
-            // Don't set mismatch flag for missing type, just warn
+          } else {
+            setHasDocumentTypeMismatch(false);
           }
           
           // Store session ID for validation
@@ -315,7 +317,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
           }));
           
           // Only show success toast if document type is correct
-          if (!hasDocumentTypeMismatch) {
+          if (!localHasDocumentTypeMismatch) {
             show({
               title: "Document Scanned",
               description: "Data extracted successfully from the bill.",
@@ -919,9 +921,9 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
                   Session: {currentSessionId.slice(0, 8)}...
                 </div>
               )}
-              <Button 
+              <Button
                 onClick={handleValidateAndSave}
-                disabled={isValidating || !isPOValidated || isPOClosed}
+                disabled={isValidating || !isPOValidated || isPOClosed || hasDocumentTypeMismatch}
               >
                 {isValidating ? 'Validating...' : 'Validate and Continue'}
               </Button>

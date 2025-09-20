@@ -100,6 +100,7 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
   const [isSaving, setIsSaving] = useState(false);
   const [isCleaningUp, setIsCleaningUp] = useState(false);
   const [currentSessionId, setCurrentSessionId] = useState<string>(sessionId || "");
+  const [hasDocumentTypeMismatch, setHasDocumentTypeMismatch] = useState(false);
 
   // OCR Processing hooks
   const [scanNineHour, { isLoading: isScanningNineHour }] = useScanNineHourDocumentMutation();
@@ -147,18 +148,18 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
           
           // Check if document type matches
           const isValidDocumentType = checkDocumentTypeMatch(documentType, "9r");
-          
-          let hasDocumentTypeMismatch = false;
-          
+          let localHasDocumentTypeMismatch = false;
+
           if (!isValidDocumentType && documentType) {
-            hasDocumentTypeMismatch = true;
+            localHasDocumentTypeMismatch = true;
+            setHasDocumentTypeMismatch(true);
             show({
               title: "Document Type Mismatch",
               description: `Expected 9R (Prapatra-9) document, but detected: "${documentType}". Please upload the correct document.`,
               variant: 'destructive',
             });
-          } else if (!documentType) {
-            // Don't set mismatch flag for missing type, just warn
+          } else {
+            setHasDocumentTypeMismatch(false);
           }
           
           // Store session ID for validation
@@ -193,7 +194,7 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
           }));
           
           // Only show success toast if document type is correct
-          if (!hasDocumentTypeMismatch) {
+          if (!localHasDocumentTypeMismatch) {
             show({
               title: "9R Document Scanned",
               description: "Data extracted successfully.",
@@ -489,7 +490,7 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
           <div className="flex justify-end pt-4 border-t flex-shrink-0">
             <Button
               onClick={handleValidateAndSave}
-              disabled={isValidating || isSaving || receiverLicenseMismatch}
+              disabled={isValidating || isSaving || receiverLicenseMismatch || hasDocumentTypeMismatch}
             >
               {isValidating ? 'Validating...' : isSaving ? 'Saving...' : 'Validate and Continue'}
             </Button>

@@ -96,6 +96,7 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
   const [isValidating, setIsValidating] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isCleaningUp, setIsCleaningUp] = useState(false);
+  const [hasDocumentTypeMismatch, setHasDocumentTypeMismatch] = useState(false);
   const { show } = useToast();
   const { user: currentUser } = useAppSelector((s) => s.auth);
 
@@ -139,18 +140,18 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
         
         // Check if document type matches
         const isValidDocumentType = checkDocumentTypeMatch(documentType, "anugya");
-        
-        let hasDocumentTypeMismatch = false;
-        
+        let localHasDocumentTypeMismatch = false;
+
         if (!isValidDocumentType && documentType) {
-          hasDocumentTypeMismatch = true;
+          localHasDocumentTypeMismatch = true;
+          setHasDocumentTypeMismatch(true);
           show({
             title: "Document Type Mismatch",
             description: `Expected Anugya Patra document, but detected: "${documentType}". Please upload the correct document.`,
             variant: 'destructive',
           });
-        } else if (!documentType) {
-          // Don't set mismatch flag for missing type, just warn
+        } else {
+          setHasDocumentTypeMismatch(false);
         }
         
         if (extractedData) {
@@ -166,7 +167,7 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
         }
         
         // Only show success toast if document type is correct
-        if (!hasDocumentTypeMismatch) {
+        if (!localHasDocumentTypeMismatch) {
           show({ title: "Anugya Patra Scanned", description: "Data extracted successfully.", variant: 'success' });
         }
       } else {
@@ -452,7 +453,7 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
             </div>
 
             <div className="flex justify-end">
-              <Button onClick={handleValidateAndSave} disabled={isValidating || isSaving}>
+              <Button onClick={handleValidateAndSave} disabled={isValidating || isSaving || hasDocumentTypeMismatch}>
                 {isValidating ? 'Validating...' : isSaving ? 'Saving...' : 'Validate and Save'}
               </Button>
             </div>
