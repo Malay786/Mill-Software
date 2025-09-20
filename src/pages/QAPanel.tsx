@@ -4,7 +4,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Input } from "@/components/ui/input";
 import { Search, Filter, ChevronLeft, ChevronRight } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { 
+import {
   Table,
   TableBody,
   TableCell,
@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { QAModal } from "@/components/modals/QAModal";
 import { useParams, useLocation } from "react-router-dom";
 import { useGetQAPanelEntriesQuery, WeightBridgeEntry } from "@/store/api";
+import { RECEIVER_NAME, RECEIVER_GST } from "@/constants";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 
 export default function QAPanel() {
@@ -393,9 +394,9 @@ export default function QAPanel() {
             totalAmount: Number(selectedEntry.total_amt ?? selectedEntry.total_amount ?? 0),
             state: selectedEntry.truckout ? 'Completed' : 'Pending QA',
             entryTime: selectedEntry.entry_time,
-            receiverName: 'Agra Rollers',
+            receiverName: RECEIVER_NAME,
             senderGST: selectedEntry.supplier.gst_no,
-            receiverGST: 'GST123456789',
+            receiverGST: RECEIVER_GST,
             hsnCode: '1001',
           }}
         />

@@ -70,6 +70,7 @@ export default function SupplierManagement() {
     address: '',
     phone: '',
   });
+  const [gstStatus, setGstStatus] = useState<string>('');
 
   // Debouncing effect for search
   useEffect(() => {
@@ -169,15 +170,22 @@ export default function SupplierManagement() {
           }
           
           if (fullAddress) {
-            // Update form with fetched data
+            // Update form with fetched data including trade name
+            const tradeName = gstData.tradeNam || '';
+            const status = gstData.sts || 'Unknown';
+
             setFormData(prev => ({
               ...prev,
-              address: fullAddress
+              address: fullAddress,
+              name: tradeName || prev.name // Use trade name if available
             }));
-            
+
+            // Store GST status for display
+            setGstStatus(status);
+
             show({
               title: 'Success',
-              description: 'Address fetched successfully from GST data',
+              description: `Data fetched successfully from GST`,
               variant: 'success',
             });
           } else {
@@ -223,6 +231,7 @@ export default function SupplierManagement() {
       address: '',
       phone: '',
     });
+    setGstStatus('');
   };
 
   // Create supplier
@@ -572,73 +581,86 @@ export default function SupplierManagement() {
               Enter the supplier information below
             </DialogDescription>
           </DialogHeader>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label htmlFor="name">Name *</Label>
-              <Input
-                id="name"
-                value={formData.name}
-                onChange={(e) => handleInputChange('name', e.target.value)}
-                placeholder="Supplier name"
-              />
-            </div>
-            <div>
-              <Label htmlFor="license_no">License Number *</Label>
-              <Input
-                id="license_no"
-                value={formData.license_no}
-                onChange={(e) => handleInputChange('license_no', e.target.value)}
-                placeholder="License number"
-              />
-            </div>
-            <div>
+          <div className="space-y-4">
+            {/* GST Number at the top */}
+            <div className="col-span-2">
               <Label htmlFor="gst_no">GST Number *</Label>
-              <div className="space-y-2">
+              <div className="flex gap-2">
                 <Input
                   id="gst_no"
                   value={formData.gst_no}
                   onChange={(e) => handleInputChange('gst_no', e.target.value)}
-                  placeholder="GST number"
+                  placeholder="Enter GST number"
+                  className="flex-1"
                 />
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
                   onClick={fetchAddressFromGST}
                   disabled={isFetchingGST || !formData.gst_no}
-                  className="w-full"
                 >
-                  {isFetchingGST ? 'Fetching...' : 'Fetch Address from GST'}
+                  {isFetchingGST ? 'Fetching...' : 'Fetch Details from GST'}
                 </Button>
               </div>
             </div>
-            <div>
-              <Label htmlFor="mandi_samiti_name">Mandi Samiti Name *</Label>
-              <Input
-                id="mandi_samiti_name"
-                value={formData.mandi_samiti_name}
-                onChange={(e) => handleInputChange('mandi_samiti_name', e.target.value)}
-                placeholder="Mandi samiti name"
-              />
-            </div>
-            <div className="col-span-2">
-              <Label htmlFor="address">Address *</Label>
-              <Textarea
-                id="address"
-                value={formData.address}
-                onChange={(e) => handleInputChange('address', e.target.value)}
-                placeholder="Complete address"
-                rows={3}
-              />
-            </div>
-            <div>
-              <Label htmlFor="phone">Phone Number *</Label>
-              <Input
-                id="phone"
-                value={formData.phone}
-                onChange={(e) => handleInputChange('phone', e.target.value)}
-                placeholder="Phone number"
-              />
+
+            {/* Other fields in grid */}
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="name">
+                  Name *
+                  {gstStatus && (
+                    <span className={`ml-2 text-xs px-2 py-0.5 rounded-full ${
+                      gstStatus === 'Active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                    }`}>
+                      {gstStatus}
+                    </span>
+                  )}
+                </Label>
+                <Input
+                  id="name"
+                  value={formData.name}
+                  onChange={(e) => handleInputChange('name', e.target.value)}
+                  placeholder="Supplier name (auto-filled from GST)"
+                />
+              </div>
+              <div>
+                <Label htmlFor="license_no">License Number *</Label>
+                <Input
+                  id="license_no"
+                  value={formData.license_no}
+                  onChange={(e) => handleInputChange('license_no', e.target.value)}
+                  placeholder="License number"
+                />
+              </div>
+              <div>
+                <Label htmlFor="mandi_samiti_name">Mandi Samiti Name *</Label>
+                <Input
+                  id="mandi_samiti_name"
+                  value={formData.mandi_samiti_name}
+                  onChange={(e) => handleInputChange('mandi_samiti_name', e.target.value)}
+                  placeholder="Mandi samiti name"
+                />
+              </div>
+              <div>
+                <Label htmlFor="phone">Phone Number *</Label>
+                <Input
+                  id="phone"
+                  value={formData.phone}
+                  onChange={(e) => handleInputChange('phone', e.target.value)}
+                  placeholder="Phone number"
+                />
+              </div>
+              <div className="col-span-2">
+                <Label htmlFor="address">Address *</Label>
+                <Textarea
+                  id="address"
+                  value={formData.address}
+                  onChange={(e) => handleInputChange('address', e.target.value)}
+                  placeholder="Complete address (auto-filled from GST)"
+                  rows={3}
+                />
+              </div>
             </div>
           </div>
           <div className="flex justify-end gap-2 mt-4">
@@ -703,7 +725,7 @@ export default function SupplierManagement() {
                   disabled={isFetchingGST || !formData.gst_no}
                   className="w-full"
                 >
-                  {isFetchingGST ? 'Fetching...' : 'Fetch Address from GST'}
+                  {isFetchingGST ? 'Fetching...' : 'Fetch Details from GST'}
                 </Button>
               </div>
             </div>

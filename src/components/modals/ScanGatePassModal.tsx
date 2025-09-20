@@ -29,6 +29,7 @@ import {
   DocumentUploadRequest,
   ValidationRequest,
 } from "@/store/api";
+import { RECEIVER_NAME } from "@/constants";
 
 interface ScanGatePassModalProps {
   open: boolean;
@@ -107,7 +108,7 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
 
   const [gatePassData, setGatePassData] = useState<GatePassData>({
     supplierName: "",
-    receiverName: "Agra Rollers",
+    receiverName: RECEIVER_NAME,
     product: "",
     vehicleNumber: "",
     weight: "",

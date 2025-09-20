@@ -20,6 +20,7 @@ import {
   DocumentUploadRequest,
   ValidationRequest,
 } from "@/store/api";
+import { RECEIVER_NAME, RECEIVER_GST } from "@/constants";
 
 interface ScanBillModalProps {
   open: boolean;
@@ -99,7 +100,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
   const [billData, setBillData] = useState<BillData>({
     supplierName: initialData?.supplierName || "",
     supplierId: initialData?.supplierId || "",
-    receiverName: initialData?.receiverName || "Agra Rollers",
+    receiverName: initialData?.receiverName || RECEIVER_NAME,
     billNo: initialData?.billNo || "",
     billDate: initialData?.billDate || "",
     poNo: initialData?.poNo || "",
@@ -110,7 +111,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
     product: initialData?.product || "",
     vehicleNumber: initialData?.vehicleNumber || "",
     senderGST: initialData?.senderGST || "",
-    receiverGST: initialData?.receiverGST || "09AABCA1234E1Z5",
+    receiverGST: initialData?.receiverGST || RECEIVER_GST,
     state: initialData?.state || "",
     scannedWeight: initialData?.scannedWeight || "",
     nineHourNo: initialData?.nineHourNo || "",
@@ -194,7 +195,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
     setBillData({
       supplierName: "",
       supplierId: "",
-      receiverName: "Agra Rollers",
+      receiverName: RECEIVER_NAME,
       billNo: "",
       billDate: "",
       poNo: "",
@@ -205,7 +206,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
       product: "",
       vehicleNumber: "",
       senderGST: "",
-      receiverGST: "09AABCA1234E1Z5",
+      receiverGST: RECEIVER_GST,
       state: "",
       scannedWeight: "",
       nineHourNo: "",

@@ -27,6 +27,7 @@ import {
   useUploadTruckImageMutation,
   DocumentUploadRequest,
 } from "@/store/api";
+import { RECEIVER_NAME } from "@/constants";
 
 interface AnugyaPatraData {
   anugyaPatraNo: string;    // Maps to backend anugya_patra_no
@@ -109,7 +110,7 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
     productName: "",
     totalWeight: "",
     supplierName: "",
-    receiverName: "Agra Rollers",
+    receiverName: RECEIVER_NAME,
     dateIssued: ""
   });
 
@@ -159,7 +160,7 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
             productName: extractedData?.product_name || "",
             totalWeight: extractedData?.total_weight || "",
             supplierName: extractedData?.supplier_name || "",
-            receiverName: extractedData?.receiver_name || "Agra Rollers",
+            receiverName: extractedData?.receiver_name || RECEIVER_NAME,
             dateIssued: extractedData?.date_issued || ""
           }));
         }

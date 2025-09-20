@@ -8,6 +8,7 @@ import { useMarkTruckOutMutation } from "@/store/api";
 import { useToast } from "@/hooks/use-toast-redux";
 import { weighbridgeService, type WeightReading } from "@/services/weighbridgeService";
 import { SerialPortSelectionDialog } from "./SerialPortSelectionDialog";
+import { RECEIVER_NAME } from "@/constants";
 
 interface ViewTruckModalProps {
   open: boolean;
@@ -183,7 +184,7 @@ export function ViewTruckModal({ open, onOpenChange, truck }: ViewTruckModalProp
 
             <div>
               <Label className="text-sm font-medium text-muted-foreground">Receiver Name</Label>
-              <p className="text-base font-medium">{truck.receiverName || "Agra Rollers"}</p>
+              <p className="text-base font-medium">{truck.receiverName || RECEIVER_NAME}</p>
             </div>
 
             {truck.senderGST && (

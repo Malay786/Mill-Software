@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
-import { 
+import {
   Table,
   TableBody,
   TableCell,
@@ -19,6 +19,7 @@ import { ScanBillModal } from "@/components/modals/ScanBillModal";
 import { ViewTruckModal } from "@/components/modals/ViewTruckModal";
 import { useToast } from "@/hooks/use-toast-redux";
 import { useAppSelector } from "@/store/hooks";
+import { RECEIVER_NAME, RECEIVER_GST } from "@/constants";
 import {
   useGetWeightBridgeEntriesQuery,
   useGetTodaySummaryQuery,
@@ -490,9 +491,9 @@ export default function TruckIn() {
             totalAmount: Number(selectedEntry.total_amt ?? selectedEntry.total_amount ?? 0),
             state: selectedEntry.truckout ? 'Completed' : 'Pending QA',
             entryTime: selectedEntry.entry_time,
-            receiverName: 'Agra Rollers',
+            receiverName: RECEIVER_NAME,
             senderGST: selectedEntry.supplier.gst_no,
-            receiverGST: 'GST123456789',
+            receiverGST: RECEIVER_GST,
             hsnCode: '1001',
           }}
         />

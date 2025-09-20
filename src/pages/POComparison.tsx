@@ -25,12 +25,26 @@ import { POMatchModal } from "@/components/modals/POMatchModal";
 import { POEntriesModal } from "@/components/modals/POEntriesModal";
 
 export default function POComparison() {
+  // Helper function to get today's date in YYYY-MM-DD format
+  const getTodayDate = () => {
+    const today = new Date();
+    return today.toISOString().split('T')[0];
+  };
+
+  // Helper function to get yesterday's date in YYYY-MM-DD format
+  const getYesterdayDate = () => {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    return yesterday.toISOString().split('T')[0];
+  };
+
+  const [dateSelection, setDateSelection] = useState("today");
   const [filters, setFilters] = useState({
     vehicle_no: "",
     supplier_id: "",
     po_no: "",
-    date_from: "",
-    date_to: "",
+    date_from: getTodayDate(),
+    date_to: getTodayDate(),
     truckout: "all" as string,
     qa_status: "true" as string,
   });
@@ -41,11 +55,38 @@ export default function POComparison() {
     vehicle_no: "",
     supplier_id: "",
     po_no: "",
-    date_from: "",
-    date_to: "",
+    date_from: getTodayDate(),
+    date_to: getTodayDate(),
     truckout: "all" as string,
     qa_status: "true" as string,
   });
+
+  // Handle date selection dropdown change
+  const handleDateSelectionChange = (value: string) => {
+    setDateSelection(value);
+    let newDateFrom = "";
+    let newDateTo = "";
+
+    switch (value) {
+      case "today":
+        newDateFrom = getTodayDate();
+        newDateTo = getTodayDate();
+        break;
+      case "yesterday":
+        newDateFrom = getYesterdayDate();
+        newDateTo = getYesterdayDate();
+        break;
+      case "custom":
+        // Keep current values for custom selection
+        return;
+    }
+
+    setFilters(prev => ({
+      ...prev,
+      date_from: newDateFrom,
+      date_to: newDateTo
+    }));
+  };
 
   const [poMatchModalOpen, setPoMatchModalOpen] = useState(false);
   const [selectedEntry, setSelectedEntry] = useState<WeightBridgeComprehensiveEntry | null>(null);
@@ -256,13 +297,14 @@ export default function POComparison() {
       vehicle_no: "",
       supplier_id: "",
       po_no: "",
-      date_from: "",
-      date_to: "",
+      date_from: getTodayDate(),
+      date_to: getTodayDate(),
       truckout: "all",
       qa_status: "true",
     };
     setFilters(clearedFilters);
     setDebouncedFilters(clearedFilters);
+    setDateSelection("today");
     setCurrentPage(1);
   };
 
@@ -353,24 +395,42 @@ export default function POComparison() {
             </div>
 
             <div>
-              <Label htmlFor="date_from">Date From</Label>
-              <Input
-                id="date_from"
-                type="date"
-                value={filters.date_from}
-                onChange={(e) => setFilters(prev => ({ ...prev, date_from: e.target.value }))}
-              />
+              <Label htmlFor="dateSelection">Date Range</Label>
+              <Select value={dateSelection} onValueChange={handleDateSelectionChange}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select date range" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="today">Today</SelectItem>
+                  <SelectItem value="yesterday">Yesterday</SelectItem>
+                  <SelectItem value="custom">Custom Range</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
-            <div>
-              <Label htmlFor="date_to">Date To</Label>
-              <Input
-                id="date_to"
-                type="date"
-                value={filters.date_to}
-                onChange={(e) => setFilters(prev => ({ ...prev, date_to: e.target.value }))}
-              />
-            </div>
+            {dateSelection === "custom" && (
+              <>
+                <div>
+                  <Label htmlFor="date_from">Date From</Label>
+                  <Input
+                    id="date_from"
+                    type="date"
+                    value={filters.date_from}
+                    onChange={(e) => setFilters(prev => ({ ...prev, date_from: e.target.value }))}
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="date_to">Date To</Label>
+                  <Input
+                    id="date_to"
+                    type="date"
+                    value={filters.date_to}
+                    onChange={(e) => setFilters(prev => ({ ...prev, date_to: e.target.value }))}
+                  />
+                </div>
+              </>
+            )}
 
             <div>
               <Label htmlFor="truckout">Truck Status</Label>

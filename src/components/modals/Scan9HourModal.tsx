@@ -27,6 +27,7 @@ import {
   DocumentUploadRequest,
   ValidationRequest,
 } from "@/store/api";
+import { RECEIVER_NAME, EXPECTED_RECEIVER_LICENSE } from "@/constants";
 
 interface Scan9HourModalProps {
   open: boolean;
@@ -106,11 +107,9 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
   const [saveNineHour, { isLoading: isSavingNineHour }] = useSaveNineHourDocumentMutation();
   const [cleanupSession] = useCleanupSessionMutation();
 
-  const EXPECTED_RECEIVER_LICENSE = "L/2004/3/83528503";
-  
   const [nineHourData, setNineHourData] = useState<NineHourData>({
     supplierName: initialData?.supplierName || "",
-    receiverName: initialData?.receiverName || "Agra Rollers",
+    receiverName: initialData?.receiverName || RECEIVER_NAME,
     productName: initialData?.productName || "",
     rate: initialData?.rate || "",
     totalAmount: initialData?.totalAmount || "",
