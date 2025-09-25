@@ -251,7 +251,8 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
         const uploadRequest: DocumentUploadRequest = {
           image: file,
           document_type: 'BILL',
-          session_id: currentSessionId || undefined, // Pass existing session_id for reupload
+          // Only pass session_id if it's not a temp session (for reupload scenarios)
+          session_id: (currentSessionId && !currentSessionId.startsWith('temp-')) ? currentSessionId : undefined,
         };
 
         const result = await scanBill(uploadRequest).unwrap();

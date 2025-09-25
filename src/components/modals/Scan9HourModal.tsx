@@ -142,7 +142,8 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
         const uploadRequest: DocumentUploadRequest = {
           image: file,
           document_type: 'NINE_HOUR',
-          session_id: currentSessionId, // Use current session ID if available
+          // Only pass session_id if it's not a temp session (for reupload scenarios)
+          session_id: (currentSessionId && !currentSessionId.startsWith('temp-')) ? currentSessionId : undefined,
         };
 
         const result = await scanNineHour(uploadRequest).unwrap();

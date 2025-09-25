@@ -128,7 +128,8 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
         const uploadRequest: DocumentUploadRequest = {
           image: file,
           document_type: 'GATE_PASS',
-          session_id: currentSessionId, // Use current session ID if available
+          // Only pass session_id if it's not a temp session (for reupload scenarios)
+          session_id: (currentSessionId && !currentSessionId.startsWith('temp-')) ? currentSessionId : undefined,
         };
 
         const result = await scanGatePass(uploadRequest).unwrap();

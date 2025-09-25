@@ -133,7 +133,8 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
     try {
       const payload: DocumentUploadRequest = {
         image: file,
-        session_id: currentSessionId,
+        // Only pass session_id if it's not a temp session (for reupload scenarios)
+        session_id: (currentSessionId && !currentSessionId.startsWith('temp-')) ? currentSessionId : undefined,
         document_type: 'ANUYOG_PATRA',
       };
       const res = await scanAnuyog(payload).unwrap();
