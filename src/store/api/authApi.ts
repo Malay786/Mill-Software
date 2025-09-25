@@ -12,10 +12,8 @@ export const buildAuthEndpoints = (builder: EndpointBuilder<any, any, any>) => (
     async onQueryStarted(_: LoginRequest, { dispatch, queryFulfilled }: { dispatch: any; queryFulfilled: any }) {
       try {
         const { data } = await queryFulfilled;
-        console.log('🔐 Auth API - Login response data:', data);
         // Backend now returns tokens + user info: { access: "...", refresh: "...", user_id: "...", name: "...", email: "...", role: "...", is_active: ... }
         if (data.access && data.refresh) {
-          console.log('🔐 Auth API - Setting tokens in localStorage');
           localStorage.setItem('access_token', data.access);
           localStorage.setItem('refresh_token', data.refresh);
           
@@ -31,12 +29,8 @@ export const buildAuthEndpoints = (builder: EndpointBuilder<any, any, any>) => (
             updated_at: new Date().toISOString(),
           };
           localStorage.setItem('user', JSON.stringify(user));
-          console.log('🔐 Auth API - User info stored in localStorage');
-        } else {
-          console.log('🔐 Auth API - No tokens found in response:', data);
         }
       } catch (error) {
-        console.error('🔐 Auth API - Login error:', error);
         // Handle login error
       }
     },

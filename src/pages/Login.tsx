@@ -68,14 +68,10 @@ export default function Login() {
         email: data.email,
         password: data.password,
       };
-      
-      console.log('🔐 Login attempt with:', loginData);
       const result = await login(loginData).unwrap();
-      console.log('🔐 Login response:', result);
       
       // Backend now returns tokens + user info: { access: "...", refresh: "...", user_id: "...", name: "...", email: "...", role: "...", is_active: ... }
       if (result.access && result.refresh) {
-        console.log('✅ Login successful, tokens received');
         
         // Create user object from the response data
         const user = {
@@ -89,7 +85,6 @@ export default function Login() {
           updated_at: new Date().toISOString(), // Not included in login response
         };
         
-        console.log('👤 Setting user state:', user);
         dispatch(setUser(user));
         
         show({
@@ -100,11 +95,8 @@ export default function Login() {
 
         // Small delay to show the toast
         setTimeout(() => {
-          console.log('🚀 Navigating to home page');
           navigate('/');
         }, 500);
-      } else {
-        console.log('❌ Login failed - no tokens in response:', result);
       }
     } catch (error) {
 
