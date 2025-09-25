@@ -304,11 +304,12 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
             scannedWeight: extractedData?.quantity || "", // Use quantity as scanned weight
             bag: extractedData?.bag_count || "",
             rate: extractedData?.rate || "",
-            product: extractedData?.product || "",
+            product: extractedData?.product_name || "",
             vehicleNumber: vehicleNumber,
             hsnCode: extractedData?.hsn_code || "",
             valueOfSupply: extractedData?.value_of_supply || "",
-            senderGST: extractedData?.sender_gst || "",
+            senderGST: extractedData?.sender_gst_number || extractedData?.sender_gst || "",
+            receiverGST: extractedData?.receiver_gst_number || extractedData?.receiver_gst || prev.receiverGST,
             state: autoSelectedState, // Auto-select state based on vehicle number or is_up_vehicle
             nineHourNo: extractedData?.nine_hour_no || "",
             gatePassNo: extractedData?.gate_pass_no || "",
