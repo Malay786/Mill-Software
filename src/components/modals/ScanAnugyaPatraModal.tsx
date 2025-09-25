@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -97,6 +97,13 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
   const [isSaving, setIsSaving] = useState(false);
   const [isCleaningUp, setIsCleaningUp] = useState(false);
   const [hasDocumentTypeMismatch, setHasDocumentTypeMismatch] = useState(false);
+
+  // Update currentSessionId when sessionId prop changes
+  useEffect(() => {
+    if (sessionId) {
+      setCurrentSessionId(sessionId);
+    }
+  }, [sessionId]);
   const { show } = useToast();
   const { user: currentUser } = useAppSelector((s) => s.auth);
 

@@ -130,12 +130,18 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
   // Supplier lookup by PO number - only fetch when explicitly requested
   const [validatePOAndGetSupplier, { isLoading: isLoadingSupplier }] = useValidatePOAndGetSupplierMutation();
 
-  // Reset form data when modal closes to ensure clean state on reopening
+  // Reset form data when modal closes and create session when opening
   useEffect(() => {
     if (!open) {
       resetFormData();
+    } else if (open && !currentSessionId) {
+      // Create a temp session when modal opens for manual entry
+      // Backend expects 'temp-' prefix for manual entry sessions
+      const newSessionId = 'temp-' + Date.now() + '-' + Math.random().toString(36).substring(2, 11);
+      setCurrentSessionId(newSessionId);
+      console.log('Session created on modal open:', newSessionId);
     }
-  }, [open]);
+  }, [open, currentSessionId]);
 
   // Handle PO validation button click
   const handlePOValidation = async () => {
@@ -352,23 +358,22 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
     
     setStateError("");
     setIsValidating(true);
-    
+
     try {
-      // If no session ID exists, create one without requiring file upload
-      let sessionIdToUse = currentSessionId;
-      
+      // Use the existing session ID (created when modal opened)
+      const sessionIdToUse = currentSessionId;
+
       if (!sessionIdToUse) {
-        // For creating session without upload, we'll use a temporary approach
-        sessionIdToUse = 'temp-' + Date.now() + '-' + Math.random().toString(36).substring(2, 11);
-        setCurrentSessionId(sessionIdToUse);
-        
+        // This shouldn't happen since we create session on modal open, but just in case
         show({
-          title: "Session Created",
-          description: "Manual entry session created successfully.",
-          variant: 'success',
+          title: "Session Error",
+          description: "No session found. Please close and reopen the modal.",
+          variant: 'destructive',
         });
+        setIsValidating(false);
+        return;
       }
-      
+
       // First validate the bill data
       const validationRequest: ValidationRequest & { validation_data?: Record<string, any> } = {
         session_id: sessionIdToUse,
@@ -398,11 +403,17 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
       };
 
       const validationResult = await validateBill(validationRequest).unwrap();
-      
+
       if (validationResult.success) {
+        // Update session ID if backend returned a new one (temp- was converted to UUID)
+        const newSessionId = validationResult.data?.session_id || sessionIdToUse;
+        if (newSessionId !== sessionIdToUse) {
+          setCurrentSessionId(newSessionId);
+        }
+
         // Save session data to localStorage for frontend comparison
         const sessionData = {
-          session_id: sessionIdToUse,
+          session_id: newSessionId,
           bill_data: {
             supplier_name: billData.supplierName,
             supplier_id: billData.supplierId,
@@ -970,6 +981,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
           }}
           onComplete={handleNextModalComplete}
           onTruckProcessed={onTruckProcessed}
+          sessionId={currentSessionId}
           poNo={billData.poNo}
         />
       )}
