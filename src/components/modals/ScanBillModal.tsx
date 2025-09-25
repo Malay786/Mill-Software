@@ -300,29 +300,32 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
             autoSelectedState = "xUP";
           }
           
-          
-          
-          setBillData(prev => ({
-            ...prev,
-            supplierName: extractedData?.supplier_name || "Sample Supplier",
-            billNo: extractedData?.bill_no || "",
-            billDate: extractedData?.bill_date || "",
-            poNo: extractedData?.po_no || "",
-            scannedWeight: extractedData?.quantity || "", // Use quantity as scanned weight
-            bag: extractedData?.bag_count || "",
-            rate: extractedData?.rate || "",
-            product: extractedData?.product_name || "",
-            vehicleNumber: vehicleNumber,
-            hsnCode: extractedData?.hsn_code || "",
-            valueOfSupply: extractedData?.value_of_supply || "",
-            senderGST: extractedData?.sender_gst_number || extractedData?.sender_gst || "",
-            receiverGST: extractedData?.receiver_gst_number || extractedData?.receiver_gst || prev.receiverGST,
-            state: autoSelectedState, // Auto-select state based on vehicle number or is_up_vehicle
-            nineHourNo: extractedData?.nine_hour_no || "",
-            gatePassNo: extractedData?.gate_pass_no || "",
-            anugyaPatraNo: extractedData?.anugya_patra_no || "",
-            biltiNo: extractedData?.bilti_no || ""
-          }));
+
+
+          // Only populate form fields if document type is correct
+          if (!localHasDocumentTypeMismatch) {
+            setBillData(prev => ({
+              ...prev,
+              supplierName: extractedData?.supplier_name || "Sample Supplier",
+              billNo: extractedData?.bill_no || "",
+              billDate: extractedData?.bill_date || "",
+              poNo: extractedData?.po_no || "",
+              scannedWeight: extractedData?.quantity || "", // Use quantity as scanned weight
+              bag: extractedData?.bag_count || "",
+              rate: extractedData?.rate || "",
+              product: extractedData?.product_name || "",
+              vehicleNumber: vehicleNumber,
+              hsnCode: extractedData?.hsn_code || "",
+              valueOfSupply: extractedData?.value_of_supply || "",
+              senderGST: extractedData?.sender_gst_number || extractedData?.sender_gst || "",
+              receiverGST: extractedData?.receiver_gst_number || extractedData?.receiver_gst || prev.receiverGST,
+              state: autoSelectedState, // Auto-select state based on vehicle number or is_up_vehicle
+              nineHourNo: extractedData?.nine_hour_no || "",
+              gatePassNo: extractedData?.gate_pass_no || "",
+              anugyaPatraNo: extractedData?.anugya_patra_no || "",
+              biltiNo: extractedData?.bilti_no || ""
+            }));
+          }
           
           // Only show success toast if document type is correct
           if (!localHasDocumentTypeMismatch) {

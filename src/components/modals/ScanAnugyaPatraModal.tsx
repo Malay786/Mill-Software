@@ -162,7 +162,8 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
           setHasDocumentTypeMismatch(false);
         }
         
-        if (extractedData) {
+        // Only populate form fields if document type is correct
+        if (extractedData && !localHasDocumentTypeMismatch) {
           setAnugyaPatraData(prev => ({
             ...prev,
             anugyaPatraNo: extractedData?.anugya_patra_no || "",

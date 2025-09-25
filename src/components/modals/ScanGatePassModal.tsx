@@ -161,15 +161,18 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
             setCurrentSessionId(sessionId);
           }
 
-          setGatePassData(prev => ({
-            ...prev,
-            supplierName: extractedData?.supplier_name || "Sample Supplier",
-            product: extractedData?.product_name || "Wheat",
-            vehicleNumber: extractedData?.vehicle_number || "UP80AB1234",
-            weight: extractedData?.weight || "100000",
-            bag: extractedData?.bag_count || "50",
-            gatePassNo: extractedData?.gate_pass_no || ""
-          }));
+          // Only populate form fields if document type is correct
+          if (!localHasDocumentTypeMismatch) {
+            setGatePassData(prev => ({
+              ...prev,
+              supplierName: extractedData?.supplier_name || "Sample Supplier",
+              product: extractedData?.product_name || "Wheat",
+              vehicleNumber: extractedData?.vehicle_number || "UP80AB1234",
+              weight: extractedData?.weight || "100000",
+              bag: extractedData?.bag_count || "50",
+              gatePassNo: extractedData?.gate_pass_no || ""
+            }));
+          }
 
           // Only show success toast if document type is correct
           if (!localHasDocumentTypeMismatch) {

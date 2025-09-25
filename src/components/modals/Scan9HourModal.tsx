@@ -189,17 +189,20 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
             setReceiverLicenseMismatch(false);
           }
           
-          setNineHourData(prev => ({
-            ...prev,
-            supplierName: extractedData?.supplier_name || "Sample Supplier",
-            productName: extractedData?.product_name || "",
-            rate: extractedData?.rate || "2500",
-            totalAmount: extractedData?.total_amount || "250000",
-            weight: extractedData?.weight || "100000",
-            senderMandiLicense: extractedData?.sender_mandi_license || "ML123456",
-            receiverMandiLicense: ocrReceiverLicense || EXPECTED_RECEIVER_LICENSE,
-            nineHourNo: extractedData?.nine_hour_no || "",
-          }));
+          // Only populate form fields if document type is correct
+          if (!localHasDocumentTypeMismatch) {
+            setNineHourData(prev => ({
+              ...prev,
+              supplierName: extractedData?.supplier_name || "Sample Supplier",
+              productName: extractedData?.product_name || "",
+              rate: extractedData?.rate || "2500",
+              totalAmount: extractedData?.total_amount || "250000",
+              weight: extractedData?.weight || "100000",
+              senderMandiLicense: extractedData?.sender_mandi_license || "ML123456",
+              receiverMandiLicense: ocrReceiverLicense || EXPECTED_RECEIVER_LICENSE,
+              nineHourNo: extractedData?.nine_hour_no || "",
+            }));
+          }
           
           // Only show success toast if document type is correct
           if (!localHasDocumentTypeMismatch) {
