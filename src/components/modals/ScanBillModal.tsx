@@ -68,7 +68,7 @@ const checkDocumentTypeMatch = (extractedType: string, expectedType: string): bo
     case "gatepass":
       // Accept "Gate Pass" and variations
       return normalized === "gate pass" || normalized === "gatepass" || 
-             normalized.includes("gate") || normalized.includes("pass");
+             normalized.includes("gatepass");
     case "anugya":
       // Accept "Anugya Patra" and variations
       return normalized === "anugya patra" || normalized === "anugyapatra" || 
