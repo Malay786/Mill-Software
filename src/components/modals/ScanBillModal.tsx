@@ -373,9 +373,47 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
     }
   };
 
+  // Helper function to check if all required fields have data
+  const areAllFieldsFilled = () => {
+    const requiredFields = [
+      billData.supplierName,
+      billData.billNo,
+      billData.billDate,
+      billData.poNo,
+      billData.vehicleNumber,
+      billData.product,
+      billData.rate,
+      billData.valueOfSupply,
+      billData.scannedWeight,
+      billData.senderGST,
+      billData.state
+    ];
+
+    // For UP vehicles, also check 9R and Gate Pass
+    if (billData.state === "UP") {
+      requiredFields.push(billData.nineHourNo, billData.gatePassNo);
+    }
+
+    // For non-UP vehicles, check Anugya Patra
+    if (billData.state === "xUP") {
+      requiredFields.push(billData.anugyaPatraNo);
+    }
+
+    return requiredFields.every(field => field && field.trim() !== "");
+  };
+
   const handleValidateAndSave = async () => {
     if (!billData.state) {
       setStateError("State is required.");
+      return;
+    }
+
+    if (!areAllFieldsFilled()) {
+      show({
+        title: "Missing Required Fields",
+        description: "Please fill in all required fields before proceeding.",
+        variant: 'destructive',
+      });
       return;
     }
     
@@ -971,7 +1009,8 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
                   !isPOValidated ||
                   isPOClosed ||
                   hasDocumentTypeMismatch ||
-                  (isPOValidated && gstValidationStatus === 'invalid') // Disable if GST doesn't match
+                  (isPOValidated && gstValidationStatus === 'invalid') || // Disable if GST doesn't match
+                  !areAllFieldsFilled() // Disable if any required field is empty
                 }
               >
                 {isValidating ? 'Validating...' : 'Validate and Continue'}

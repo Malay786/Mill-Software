@@ -246,7 +246,32 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
     }
   };
 
+  // Helper function to check if all required fields have data
+  const areAllFieldsFilled = () => {
+    const requiredFields = [
+      nineHourData.supplierName,
+      nineHourData.productName,
+      nineHourData.rate,
+      nineHourData.totalAmount,
+      nineHourData.senderMandiLicense,
+      nineHourData.receiverMandiLicense,
+      nineHourData.weight,
+      nineHourData.nineHourNo
+    ];
+
+    return requiredFields.every(field => field && field.trim() !== "");
+  };
+
   const handleValidateAndSave = async () => {
+    if (!areAllFieldsFilled()) {
+      show({
+        title: "Missing Required Fields",
+        description: "Please fill in all required fields before proceeding.",
+        variant: 'destructive',
+      });
+      return;
+    }
+
     setIsValidating(true);
     
     // If no session ID exists, create one without requiring file upload
@@ -533,7 +558,8 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
                 isSaving ||
                 receiverLicenseMismatch ||
                 hasDocumentTypeMismatch ||
-                (initialData?.supplierLicenseNo && mandiLicenseValidationStatus === 'invalid') // Disable if mandi license doesn't match
+                (initialData?.supplierLicenseNo && mandiLicenseValidationStatus === 'invalid') || // Disable if mandi license doesn't match
+                !areAllFieldsFilled() // Disable if any required field is empty
               }
             >
               {isValidating ? 'Validating...' : isSaving ? 'Saving...' : 'Validate and Continue'}

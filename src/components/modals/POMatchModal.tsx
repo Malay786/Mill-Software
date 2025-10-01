@@ -503,30 +503,39 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="p-0">
-                    <div className="max-h-[500px] overflow-y-auto">
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead className="w-[60px]">Order</TableHead>
-                            <TableHead>Vehicle No</TableHead>
-                            <TableHead>Entry Time</TableHead>
-                            <TableHead>Bill No</TableHead>
-                            <TableHead>Bill Weight</TableHead>
-                            <TableHead>Bill Rate</TableHead>
-                            <TableHead>Amount</TableHead>
-                            <TableHead>Deductions</TableHead>
-                            <TableHead>Bal Sauda</TableHead>
-                            <TableHead>Total Deduction</TableHead>
-                            <TableHead>Status</TableHead>
-                          </TableRow>
-                        </TableHeader>
+                    <div className="w-full overflow-x-auto max-w-full">
+                      <div className="min-w-[1200px]">
+                        <Table className="w-full">
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead className="w-[60px] sticky left-0 bg-background z-10">Order</TableHead>
+                              <TableHead className="w-[100px]">Vehicle No</TableHead>
+                              <TableHead className="w-[100px]">Entry Time</TableHead>
+                              <TableHead className="w-[80px]">Bill No</TableHead>
+                              <TableHead className="w-[80px]">Bill Weight</TableHead>
+                              <TableHead className="w-[80px]">Bill Rate</TableHead>
+                              <TableHead className="w-[80px]">Amount</TableHead>
+                              <TableHead className="w-[70px]">Dalali</TableHead>
+                              <TableHead className="w-[70px]">Labour</TableHead>
+                              <TableHead className="w-[70px]">Quality</TableHead>
+                              <TableHead className="w-[70px]">TDS</TableHead>
+                              <TableHead className="w-[70px]">Bardana</TableHead>
+                              <TableHead className="w-[70px]">CD1%</TableHead>
+                              <TableHead className="w-[70px]">Variation</TableHead>
+                              <TableHead className="w-[70px]">Bill Extra</TableHead>
+                              <TableHead className="w-[70px]">Bank Commission</TableHead>
+                              <TableHead className="w-[80px]">Bal Sauda</TableHead>
+                              <TableHead className="w-[80px]">Total Deduction</TableHead>
+                              <TableHead className="w-[100px]">Status</TableHead>
+                            </TableRow>
+                          </TableHeader>
                         <TableBody>
                           {entries
                             .filter(entry => entry.weight_entry_id !== firstEntry?.weight_entry_id && entry.qa_status)
                             .sort((a, b) => b.order - a.order)
                             .map((entry) => (
                             <TableRow key={entry.weight_entry_id}>
-                              <TableCell>
+                              <TableCell className="sticky left-0 bg-background z-10">
                                 <Badge variant="outline" className="text-xs">
                                   #{entry.order}
                                 </Badge>
@@ -545,53 +554,36 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                               <TableCell className="font-medium text-green-600">
                                 {formatCurrency(entry.bill_amount)}
                               </TableCell>
-                              <TableCell>
-                                {entry.deduction ? (
-                                  <div className="text-xs space-y-1">
-                                    <div className="flex justify-between">
-                                      <span>Dalali:</span>
-                                      <span>{formatCurrency(entry.deduction.dalali_amount || 0)}</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                      <span>Labour:</span>
-                                      <span>{formatCurrency(entry.deduction.labour_amount || 0)}</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                      <span>Quality:</span>
-                                      <span>{formatCurrency(entry.deduction.quality_deduction || 0)}</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                      <span>TDS:</span>
-                                      <span>{formatCurrency(entry.deduction.tds_amount || 0)}</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                      <span>Bardana:</span>
-                                      <span>{formatCurrency(entry.deduction.bardana_deduction || 0)}</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                      <span>CD1%:</span>
-                                      <span>{formatCurrency(entry.deduction.cd1_percentage_amount || 0)}</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                      <span>Variation:</span>
-                                      <span>{formatCurrency(entry.deduction.variation_deduction_amount || 0)}</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                      <span>Bill Extra:</span>
-                                      <span>{formatCurrency(entry.deduction.bill_extra || 0)}</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                      <span>Bank Commission:</span>
-                                      <span>{formatCurrency(entry.deduction.bank_commission || 0)}</span>
-                                    </div>
-                                  </div>
-                                ) : (
-                                  <span className="text-xs text-muted-foreground">No deductions</span>
-                                )}
+                              <TableCell className="text-xs">
+                                {entry.deduction ? formatCurrency(entry.deduction.dalali_amount || 0) : '-'}
+                              </TableCell>
+                              <TableCell className="text-xs">
+                                {entry.deduction ? formatCurrency(entry.deduction.labour_amount || 0) : '-'}
+                              </TableCell>
+                              <TableCell className="text-xs">
+                                {entry.deduction ? formatCurrency(entry.deduction.quality_deduction || 0) : '-'}
+                              </TableCell>
+                              <TableCell className="text-xs">
+                                {entry.deduction ? formatCurrency(entry.deduction.tds_amount || 0) : '-'}
+                              </TableCell>
+                              <TableCell className="text-xs">
+                                {entry.deduction ? formatCurrency(entry.deduction.bardana_deduction || 0) : '-'}
+                              </TableCell>
+                              <TableCell className="text-xs">
+                                {entry.deduction ? formatCurrency(entry.deduction.cd1_percentage_amount || 0) : '-'}
+                              </TableCell>
+                              <TableCell className="text-xs">
+                                {entry.deduction ? formatCurrency(entry.deduction.variation_deduction_amount || 0) : '-'}
+                              </TableCell>
+                              <TableCell className="text-xs">
+                                {entry.deduction ? formatCurrency(entry.deduction.bill_extra || 0) : '-'}
+                              </TableCell>
+                              <TableCell className="text-xs">
+                                {entry.deduction ? formatCurrency(entry.deduction.bank_commission || 0) : '-'}
                               </TableCell>
                               <TableCell>
                                 {entry.deduction ? (
-                                  <span className="font-medium text-yellow-600">
+                                  <span className="font-medium text-yellow-600 text-xs">
                                     {formatCurrency(entry.deduction.bal_sauda || 0)}
                                   </span>
                                 ) : (
@@ -600,7 +592,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                               </TableCell>
                               <TableCell>
                                 {entry.deduction ? (
-                                  <span className="font-bold text-red-600">
+                                  <span className="font-bold text-red-600 text-xs">
                                     {formatCurrency(entry.deduction.total_deduction_amount || 0)}
                                   </span>
                                 ) : (
@@ -628,7 +620,8 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                             </TableRow>
                           ))}
                         </TableBody>
-                      </Table>
+                        </Table>
+                      </div>
                     </div>
                   </CardContent>
                 </Card>

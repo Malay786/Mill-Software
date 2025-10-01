@@ -194,7 +194,30 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
     }
   };
 
+  // Helper function to check if all required fields have data
+  const areAllFieldsFilled = () => {
+    const requiredFields = [
+      gatePassData.supplierName,
+      gatePassData.product,
+      gatePassData.vehicleNumber,
+      gatePassData.weight,
+      gatePassData.bag,
+      gatePassData.gatePassNo
+    ];
+
+    return requiredFields.every(field => field && field.trim() !== "");
+  };
+
   const handleValidateAndSave = async () => {
+    if (!areAllFieldsFilled()) {
+      show({
+        title: "Missing Required Fields",
+        description: "Please fill in all required fields before proceeding.",
+        variant: 'destructive',
+      });
+      return;
+    }
+
     setIsValidating(true);
     
     // If no session ID exists, create one without requiring file upload
@@ -468,7 +491,12 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
             <div className="flex justify-end">
               <Button
                 onClick={handleValidateAndSave}
-                disabled={isValidating || isSaving || hasDocumentTypeMismatch}
+                disabled={
+                  isValidating || 
+                  isSaving || 
+                  hasDocumentTypeMismatch ||
+                  !areAllFieldsFilled() // Disable if any required field is empty
+                }
               >
                 {isValidating ? 'Validating...' : isSaving ? 'Saving...' : 'Validate and Save'}
               </Button>

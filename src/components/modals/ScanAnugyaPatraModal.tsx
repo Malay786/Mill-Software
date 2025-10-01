@@ -186,7 +186,29 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
     }
   };
 
+  // Helper function to check if all required fields have data
+  const areAllFieldsFilled = () => {
+    const requiredFields = [
+      anugyaPatraData.anugyaPatraNo,
+      anugyaPatraData.productName,
+      anugyaPatraData.totalWeight,
+      anugyaPatraData.supplierName,
+      anugyaPatraData.dateIssued
+    ];
+
+    return requiredFields.every(field => field && field.trim() !== "");
+  };
+
   const handleValidateAndSave = async () => {
+    if (!areAllFieldsFilled()) {
+      show({
+        title: "Missing Required Fields",
+        description: "Please fill in all required fields before proceeding.",
+        variant: 'destructive',
+      });
+      return;
+    }
+
     setIsValidating(true);
     
     // If no session ID exists, create one without requiring file upload
@@ -436,7 +458,15 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
             </div>
 
             <div className="flex justify-end">
-              <Button onClick={handleValidateAndSave} disabled={isValidating || isSaving || hasDocumentTypeMismatch}>
+              <Button 
+                onClick={handleValidateAndSave} 
+                disabled={
+                  isValidating || 
+                  isSaving || 
+                  hasDocumentTypeMismatch ||
+                  !areAllFieldsFilled() // Disable if any required field is empty
+                }
+              >
                 {isValidating ? 'Validating...' : isSaving ? 'Saving...' : 'Validate and Save'}
               </Button>
             </div>
