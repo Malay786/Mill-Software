@@ -399,7 +399,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
       requiredFields.push(billData.anugyaPatraNo);
     }
 
-    return requiredFields.every(field => field && field.trim() !== "");
+    return requiredFields.every(field => field && typeof field === 'string' && field.trim() !== "");
   };
 
   const handleValidateAndSave = async () => {

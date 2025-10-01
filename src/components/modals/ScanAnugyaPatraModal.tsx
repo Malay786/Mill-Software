@@ -196,7 +196,7 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
       anugyaPatraData.dateIssued
     ];
 
-    return requiredFields.every(field => field && field.trim() !== "");
+    return requiredFields.every(field => field && typeof field === 'string' && field.trim() !== "");
   };
 
   const handleValidateAndSave = async () => {

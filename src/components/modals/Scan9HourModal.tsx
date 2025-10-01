@@ -259,7 +259,7 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
       nineHourData.nineHourNo
     ];
 
-    return requiredFields.every(field => field && field.trim() !== "");
+    return requiredFields.every(field => field && typeof field === 'string' && field.trim() !== "");
   };
 
   const handleValidateAndSave = async () => {
