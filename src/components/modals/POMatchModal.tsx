@@ -122,6 +122,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
         setMarketWeightData({
           marketRate: 0, // We don't have the original market rate
           balSauda: difference, // Show the weight difference
+          marketRateCalc: existingBalSauda, // Show the existing amount
           verifyBalSauda: existingBalSauda, // Show the existing amount
           action: totalBillWeight < poWeight ? 'deduct' : 'procure',
           isVerified: true
@@ -183,9 +184,9 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
     return firstEntry?.purchase_order?.status === 'CLOSED';
   };
 
-  // Check if current user is admin
+  // Check if current user is admin or accountant
   const isUserAdmin = () => {
-    return currentUser?.role === 'ADMIN';
+    return currentUser?.role === 'ADMIN' || currentUser?.role === 'ACCOUNTANT';
   };
 
   // Function to refresh bal sauda data from the backend
@@ -400,7 +401,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                         <p className="text-xs text-muted-foreground">Bill Rate</p>
                         <p className="font-medium text-sm">
                           {firstEntry?.rate ? (
-                            <span className={parseFloat(firstEntry.rate) > parseFloat(firstEntry?.po_rate || "0") ? "text-red-600 font-bold" : ""}>
+                            <span className={parseFloat(firstEntry.rate.toString()) > parseFloat(firstEntry?.po_rate?.toString() || "0") ? "text-red-600 font-bold" : ""}>
                               {formatCurrency(firstEntry.rate)}/qtl
                             </span>
                           ) : 'N/A'}
@@ -536,7 +537,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                               <TableCell className="font-medium">{formatNumber(entry.bill_weight)} qtl</TableCell>
                               <TableCell>
                                 {entry.rate ? (
-                                  <span className={parseFloat(entry.rate) > parseFloat(firstEntry?.po_rate || "0") ? "text-red-600 font-medium" : ""}>
+                                  <span className={parseFloat(entry.rate.toString()) > parseFloat((firstEntry?.po_rate || 0).toString()) ? "text-red-600 font-medium" : ""}>
                                     {formatCurrency(entry.rate)}
                                   </span>
                                 ) : '-'}
@@ -865,9 +866,9 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                         </div>
                         <Button
                           onClick={async () => {
-                            // Check if user is admin
+                            // Check if user is admin or accountant
                             if (!isUserAdmin()) {
-                              alert('Only admin users can verify bal sauda. Please contact an administrator.');
+                              alert('Only admin and accountant users can verify bal sauda. Please contact an administrator or accountant.');
                               return;
                             }
                             
