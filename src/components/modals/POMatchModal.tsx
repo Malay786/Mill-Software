@@ -753,8 +753,15 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                             // Actual Weight < PO Weight
                             if (marketRate > poRate) {
                               // Current Rate > PO Rate
-                              marketRateCalc = (marketRate - poRate) * (poWeight - actualWeight);
-                              action = 'calculate';
+                              const calculatedAmount = (marketRate - poRate) * (poWeight - actualWeight);
+                              // Only consider if calculated amount > 50 rupees
+                              if (calculatedAmount > 50) {
+                                marketRateCalc = calculatedAmount;
+                                action = 'calculate';
+                              } else {
+                                marketRateCalc = 0;
+                                action = 'equal';
+                              }
                             } else {
                               // Current Rate <= PO Rate: No bal sauda
                               marketRateCalc = 0;
@@ -764,8 +771,15 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                             // Actual Weight > PO Weight (within variance of +5)
                             if (marketRate < poRate) {
                               // Current Rate < PO Rate
-                              marketRateCalc = (poRate - marketRate) * (actualWeight - poWeight);
-                              action = 'calculate';
+                              const calculatedAmount = (poRate - marketRate) * (actualWeight - poWeight);
+                              // Only consider if calculated amount > 50 rupees
+                              if (calculatedAmount > 50) {
+                                marketRateCalc = calculatedAmount;
+                                action = 'calculate';
+                              } else {
+                                marketRateCalc = 0;
+                                action = 'equal';
+                              }
                             } else {
                               // Current Rate >= PO Rate: No bal sauda
                               marketRateCalc = 0;
@@ -842,9 +856,9 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                         <p className="text-sm text-muted-foreground">
                           {marketWeightData.marketRateCalc > 0
                             ? weightValidation.totalBillWeight < weightValidation.poWeight
-                              ? `Less weight delivered: (${formatCurrency(marketWeightData.marketRate)} - ${formatCurrency(firstEntry?.po_rate || 0)}) × ${formatNumber(Math.abs(marketWeightData.balSauda))} qtl`
-                              : `More weight delivered: (${formatCurrency(firstEntry?.po_rate || 0)} - ${formatCurrency(marketWeightData.marketRate)}) × ${formatNumber(Math.abs(marketWeightData.balSauda))} qtl`
-                            : 'No bal sauda applicable based on weight and rate conditions'
+                              ? `Less weight delivered: (${formatCurrency(marketWeightData.marketRate)} - ${formatCurrency(firstEntry?.po_rate || 0)}) × ${formatNumber(Math.abs(marketWeightData.balSauda))} qtl (Amount > ₹50)`
+                              : `More weight delivered: (${formatCurrency(firstEntry?.po_rate || 0)} - ${formatCurrency(marketWeightData.marketRate)}) × ${formatNumber(Math.abs(marketWeightData.balSauda))} qtl (Amount > ₹50)`
+                            : 'No bal sauda applicable (Amount ≤ ₹50 or conditions not met)'
                           }
                         </p>
                       </div>

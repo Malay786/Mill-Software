@@ -199,23 +199,32 @@ export function POEntriesModal({
     setIsProcessingForceClose(true);
 
     try {
-      // Calculate deduction if market rate > PO rate
+      // Calculate deduction if market rate > PO rate and amount > 50 rupees
       if (marketRateNum > poRateNum) {
         const deductionAmount = (marketRateNum - poRateNum) * remainingWeight;
-        const currentBalSauda = parseFloat(currentEntry.deduction?.bal_sauda || "0");
-        const newBalSauda = currentBalSauda + deductionAmount;
+        // Only consider if calculated amount > 50 rupees
+        if (deductionAmount > 50) {
+          const currentBalSauda = parseFloat(currentEntry.deduction?.bal_sauda || "0");
+          const newBalSauda = currentBalSauda + deductionAmount;
 
-        // Update bal sauda for current entry
-        await updateBalSauda({
-          weightEntryId: currentEntry.weight_entry_id,
-          payload: { bal_sauda: newBalSauda }
-        }).unwrap();
+          // Update bal sauda for current entry
+          await updateBalSauda({
+            weightEntryId: currentEntry.weight_entry_id,
+            payload: { bal_sauda: newBalSauda }
+          }).unwrap();
 
-        show({
-          title: "Bal Sauda Updated",
-          description: `Added ₹${deductionAmount.toFixed(2)} to bal sauda due to market rate difference`,
-          variant: 'success',
-        });
+          show({
+            title: "Bal Sauda Updated",
+            description: `Added ₹${deductionAmount.toFixed(2)} to bal sauda due to market rate difference (Amount > ₹50)`,
+            variant: 'success',
+          });
+        } else {
+          show({
+            title: "No Bal Sauda Update",
+            description: `Calculated amount ₹${deductionAmount.toFixed(2)} is ≤ ₹50, no bal sauda added`,
+            variant: 'default',
+          });
+        }
       }
 
       // Now close the PO

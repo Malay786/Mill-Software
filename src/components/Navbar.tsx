@@ -154,14 +154,14 @@ export default function Navbar() {
 
               {/* Desktop Navigation Links */}
               <div className="hidden md:flex items-center space-x-4">
-                <Link to={user?.role === 'BROKER' ? '/all-orders' : user?.role === 'WEIGHT_OPERATOR' ? '/truck-in' : '/'}>
+                <Link to={user?.role === 'BROKER' ? '/all-orders' : user?.role === 'WEIGHT_OPERATOR' ? '/truck-in' : user?.role === 'ACCOUNTANT' ? '/truck-in' : '/'}>
                   <Button variant="ghost" size="sm">
-                    {user?.role === 'BROKER' ? 'All Orders' : user?.role === 'WEIGHT_OPERATOR' ? 'Truck In' : 'Dashboard'}
+                    {user?.role === 'BROKER' ? 'All Orders' : user?.role === 'WEIGHT_OPERATOR' ? 'Truck In' : user?.role === 'ACCOUNTANT' ? 'Truck In' : 'Dashboard'}
                   </Button>
                 </Link>
                 
-                {/* Show management links only to non-broker and non-weight-operator users */}
-                {user?.role !== 'BROKER' && user?.role !== 'WEIGHT_OPERATOR' && (
+                {/* Show management links only to admin users */}
+                {user?.role === 'ADMIN' && (
                   <>
                     <Link to="/user-management">
                       <Button variant="ghost" size="sm">
