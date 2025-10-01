@@ -90,13 +90,14 @@ export function POEntriesModal({
     .filter(entry => entry !== currentEntry)
     .sort((a, b) => b.order - a.order);
 
-  // Calculate bill weight sum and remaining weight (all in quintals)
+  // Calculate weights (all in quintals)
   const totalBillWeight = entries.reduce((sum, entry) => {
     const billWeight = parseFloat(entry.bill_weight) || 0;
     return sum + billWeight;
   }, 0);
   const poTotalWeight = poDetails?.po_total_weight_quintals || 0;
-  const remainingWeight = poTotalWeight - totalBillWeight;
+  const currentBillWeight = currentEntry ? parseFloat(currentEntry.bill_weight) || 0 : 0;
+  const remainingWeight = poTotalWeight - currentBillWeight;
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-IN', {
@@ -328,15 +329,11 @@ export function POEntriesModal({
                         </div>
                         <div className="flex justify-between items-center">
                           <span className="text-xs text-muted-foreground">Received Weight</span>
-                          <span className="font-bold text-green-600">{formatNumber(totalBillWeight)} qtl</span>
+                          <span className="font-bold text-green-600">{formatNumber(currentBillWeight)} qtl</span>
                         </div>
                         <div className="flex justify-between items-center">
                           <span className="text-xs text-muted-foreground">Remaining Weight</span>
                           <span className="font-bold text-orange-600">{formatNumber(remainingWeight)} qtl</span>
-                        </div>
-                        <div className="flex justify-between items-center">
-                          <span className="text-xs text-muted-foreground">Total Entries</span>
-                          <span className="font-bold">{entries.length}</span>
                         </div>
                       </div>
                     </CardContent>
