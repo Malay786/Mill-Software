@@ -22,17 +22,23 @@ import {
 import { BrokerDeductionEntry } from "@/store/api/types";
 
 export default function BrokerDeduction() {
-  // Helper function to get today's date in YYYY-MM-DD format
+  // Helper function to get today's date in YYYY-MM-DD format (Indian timezone)
   const getTodayDate = () => {
     const today = new Date();
-    return today.toISOString().split('T')[0];
+    // Convert to Indian timezone (IST = UTC+5:30)
+    const istOffset = 5.5 * 60 * 60 * 1000; // 5.5 hours in milliseconds
+    const istDate = new Date(today.getTime() + istOffset);
+    return istDate.toISOString().split('T')[0];
   };
 
-  // Helper function to get yesterday's date in YYYY-MM-DD format
+  // Helper function to get yesterday's date in YYYY-MM-DD format (Indian timezone)
   const getYesterdayDate = () => {
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    return yesterday.toISOString().split('T')[0];
+    const today = new Date();
+    // Convert to Indian timezone (IST = UTC+5:30)
+    const istOffset = 5.5 * 60 * 60 * 1000; // 5.5 hours in milliseconds
+    const istDate = new Date(today.getTime() + istOffset);
+    istDate.setDate(istDate.getDate() - 1);
+    return istDate.toISOString().split('T')[0];
   };
 
   const [dateSelection, setDateSelection] = useState("today");
