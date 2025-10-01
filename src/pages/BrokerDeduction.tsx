@@ -37,7 +37,6 @@ export default function BrokerDeduction() {
 
   const [dateSelection, setDateSelection] = useState("today");
   const [filters, setFilters] = useState({
-    vehicle_no: "",
     supplier_id: "",
     po_no: "",
     date_from: getTodayDate(),
@@ -47,7 +46,6 @@ export default function BrokerDeduction() {
   const [currentPage, setCurrentPage] = useState(1);
   // Debounced filters for API calls
   const [debouncedFilters, setDebouncedFilters] = useState({
-    vehicle_no: "",
     supplier_id: "",
     po_no: "",
     date_from: getTodayDate(),
@@ -86,7 +84,6 @@ export default function BrokerDeduction() {
     const timeoutId = setTimeout(() => {
       // Only update debounced filters if search fields have at least 3 characters or are empty
       const shouldUpdate = 
-        (filters.vehicle_no.length >= 3 || filters.vehicle_no.length === 0) &&
         (filters.po_no.length >= 3 || filters.po_no.length === 0);
       
       if (shouldUpdate) {
@@ -107,7 +104,6 @@ export default function BrokerDeduction() {
     
     // For text inputs - only show skeleton if they meet the 3-character rule and are different
     const textFiltersChanged = 
-      (filters.vehicle_no !== debouncedFilters.vehicle_no && (filters.vehicle_no.length >= 3 || filters.vehicle_no.length === 0)) ||
       (filters.po_no !== debouncedFilters.po_no && (filters.po_no.length >= 3 || filters.po_no.length === 0));
     
     return dropdownFiltersChanged || textFiltersChanged;
@@ -192,7 +188,6 @@ export default function BrokerDeduction() {
 
   const clearFilters = () => {
     const clearedFilters = {
-      vehicle_no: "",
       supplier_id: "",
       po_no: "",
       date_from: getTodayDate(),
@@ -236,20 +231,6 @@ export default function BrokerDeduction() {
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 mb-4">
-            <div>
-              <Label htmlFor="vehicle_no">Vehicle No</Label>
-              <Input
-                id="vehicle_no"
-                placeholder="Search vehicle number... (min 3 chars)"
-                value={filters.vehicle_no}
-                onChange={(e) => setFilters(prev => ({ ...prev, vehicle_no: e.target.value }))}
-                className={filters.vehicle_no.length > 0 && filters.vehicle_no.length < 3 ? "border-yellow-500" : ""}
-              />
-              {filters.vehicle_no.length > 0 && filters.vehicle_no.length < 3 && (
-                <p className="text-xs text-yellow-600 mt-1">Type at least 3 characters to search</p>
-              )}
-            </div>
-            
             <div>
               <Label htmlFor="supplier">Supplier</Label>
               {suppliersLoading ? (
