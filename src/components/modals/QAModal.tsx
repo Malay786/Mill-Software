@@ -1178,8 +1178,8 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                           <SelectValue placeholder="Select OP/INOP status" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="OP">OP</SelectItem>
-                          <SelectItem value="INOP">INOP</SelectItem>
+                          <SelectItem value="op">OP</SelectItem>
+                          <SelectItem value="inop">INOP</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>

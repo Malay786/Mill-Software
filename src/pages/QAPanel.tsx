@@ -321,9 +321,8 @@ export default function QAPanel() {
                      <Button
                        size="sm"
                        onClick={() => handleQA(entry)}
-                       disabled={entry.qa_status}
                      >
-                       QA
+                       {entry.qa_status ? 'View QA' : 'QA'}
                      </Button>
                    </TableCell>
                  </TableRow>
