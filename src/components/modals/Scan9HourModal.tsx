@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Check, AlertCircle } from "lucide-react";
+import { Check, AlertCircle, X } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,7 +16,6 @@ import {
 } from "@/components/ui/alert-dialog";
 
 import { ScanGatePassModal } from "./ScanGatePassModal";
-import { X } from "lucide-react";
 import { ScannerInput } from "@/components/ScannerInput";
 import { useToast } from "@/hooks/use-toast-redux";
 import { useAppSelector } from "@/store/hooks";
@@ -35,7 +34,7 @@ interface Scan9HourModalProps {
   onOpenChange: (open: boolean) => void;
   onComplete: () => void;
   onTruckProcessed: (truck: { id?: string; vehicleNumber?: string }) => void;
-  initialData?: Partial<NineHourData> & { poNo?: string };
+  initialData?: Partial<NineHourData> & { poNo?: string; supplierLicenseNo?: string };
   sessionId?: string; // Add sessionId prop
 }
 
@@ -102,6 +101,7 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
   const [isCleaningUp, setIsCleaningUp] = useState(false);
   const [currentSessionId, setCurrentSessionId] = useState<string>(sessionId || "");
   const [hasDocumentTypeMismatch, setHasDocumentTypeMismatch] = useState(false);
+  const [mandiLicenseValidationStatus, setMandiLicenseValidationStatus] = useState<'valid' | 'invalid' | null>(null);
 
   // Update currentSessionId when sessionId prop changes
   useEffect(() => {
@@ -154,12 +154,13 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
         const isValidDocumentType = checkDocumentTypeMatch(documentType, "9r");
         let localHasDocumentTypeMismatch = false;
 
-        if (!isValidDocumentType && documentType) {
+        if (!isValidDocumentType) {
           localHasDocumentTypeMismatch = true;
           setHasDocumentTypeMismatch(true);
+          const detectedType = documentType || "Unknown document type";
           show({
             title: "Document Type Mismatch",
-            description: `Expected 9R (Prapatra-9) document, but detected: "${documentType}". Please upload the correct document.`,
+            description: `Expected 9R (Prapatra-9) document, but detected: "${detectedType}". Please upload the correct document.`,
             variant: 'destructive',
           });
         } else {
@@ -187,6 +188,8 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
         
         // Only populate form fields if document type is correct
         if (!localHasDocumentTypeMismatch) {
+          const scannedSenderLicense = extractedData?.sender_mandi_license || "ML123456";
+
           setNineHourData(prev => ({
             ...prev,
             supplierName: extractedData?.supplier_name || "Sample Supplier",
@@ -194,10 +197,15 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
             rate: extractedData?.rate || "2500",
             totalAmount: extractedData?.total_amount || "250000",
             weight: extractedData?.weight || "100000",
-            senderMandiLicense: extractedData?.sender_mandi_license || "ML123456",
+            senderMandiLicense: scannedSenderLicense,
             receiverMandiLicense: ocrReceiverLicense || EXPECTED_RECEIVER_LICENSE,
             nineHourNo: extractedData?.nine_hour_no || "",
           }));
+
+          // Validate mandi license if we have supplier license from PO
+          if (initialData?.supplierLicenseNo && scannedSenderLicense) {
+            validateMandiLicenseMatch(scannedSenderLicense, initialData.supplierLicenseNo);
+          }
         }
         
         // Only show success toast if document type is correct
@@ -217,6 +225,24 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
       });
     } finally {
       setIsScanning(false);
+    }
+  };
+
+  // Validate mandi license match between scanned license and PO supplier license
+  const validateMandiLicenseMatch = (scannedLicense: string, supplierLicense: string) => {
+    if (!scannedLicense || !supplierLicense) {
+      setMandiLicenseValidationStatus(null);
+      return;
+    }
+
+    // Normalize license numbers (remove spaces, convert to uppercase)
+    const normalizedScanned = scannedLicense.replace(/\s/g, '').toUpperCase();
+    const normalizedSupplier = supplierLicense.replace(/\s/g, '').toUpperCase();
+
+    if (normalizedScanned === normalizedSupplier) {
+      setMandiLicenseValidationStatus('valid');
+    } else {
+      setMandiLicenseValidationStatus('invalid');
     }
   };
 
@@ -412,15 +438,46 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
               </div>
 
               <div>
-                <Label htmlFor="senderMandiLicense">Sender Mandi License</Label>
-                <Input
-                  id="senderMandiLicense"
-                  value={nineHourData.senderMandiLicense}
-                  onChange={(e) => {
-                    setNineHourData(prev => ({...prev, senderMandiLicense: e.target.value}));
-                  }}
-                  placeholder="Enter sender mandi license"
-                />
+                <Label htmlFor="senderMandiLicense">
+                  Sender Mandi License
+                  {initialData?.supplierLicenseNo && (
+                    <span className="text-xs text-muted-foreground ml-2">
+                      (Will be validated against PO supplier license)
+                    </span>
+                  )}
+                </Label>
+                <div className="relative">
+                  <Input
+                    id="senderMandiLicense"
+                    value={nineHourData.senderMandiLicense}
+                    onChange={(e) => {
+                      const newLicense = e.target.value;
+                      setNineHourData(prev => ({...prev, senderMandiLicense: newLicense}));
+
+                      // Validate mandi license if we have supplier license from PO
+                      if (initialData?.supplierLicenseNo) {
+                        validateMandiLicenseMatch(newLicense, initialData.supplierLicenseNo);
+                      }
+                    }}
+                    placeholder="Enter sender mandi license"
+                    className={`${
+                      mandiLicenseValidationStatus === 'valid' ? 'border-green-500' :
+                      mandiLicenseValidationStatus === 'invalid' ? 'border-red-500' :
+                      ''
+                    }`}
+                  />
+
+                  {/* Mandi License Validation Indicator */}
+                  {initialData?.supplierLicenseNo && mandiLicenseValidationStatus && (
+                    <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                      {mandiLicenseValidationStatus === 'valid' ? (
+                        <Check className="h-5 w-5 text-green-500" />
+                      ) : (
+                        <X className="h-5 w-5 text-red-500" />
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div>
@@ -471,7 +528,13 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
           <div className="flex justify-end pt-4 border-t flex-shrink-0">
             <Button
               onClick={handleValidateAndSave}
-              disabled={isValidating || isSaving || receiverLicenseMismatch || hasDocumentTypeMismatch}
+              disabled={
+                isValidating ||
+                isSaving ||
+                receiverLicenseMismatch ||
+                hasDocumentTypeMismatch ||
+                (initialData?.supplierLicenseNo && mandiLicenseValidationStatus === 'invalid') // Disable if mandi license doesn't match
+              }
             >
               {isValidating ? 'Validating...' : isSaving ? 'Saving...' : 'Validate and Continue'}
             </Button>

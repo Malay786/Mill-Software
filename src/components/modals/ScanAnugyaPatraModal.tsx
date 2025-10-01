@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { WeightBridgeComparisonModal } from "./WeightBridgeComparisonModal";
 import { TruckImageCaptureModal, type CapturedImage } from "./TruckImageCaptureModal";
 import { ScanBiltiModal } from "./ScanBiltiModal";
-import { Upload } from "lucide-react";
+import { ScannerInput } from "@/components/ScannerInput";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -122,14 +122,10 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
     dateIssued: ""
   });
 
-  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  const handleDocumentCapture = async (file: File) => {
     setUploadedFile(file);
     setIsScanning(true);
-    
-    // Reset the input value to allow re-uploading the same file
-    event.target.value = '';
+
     try {
       const payload: DocumentUploadRequest = {
         image: file,
@@ -150,12 +146,13 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
         const isValidDocumentType = checkDocumentTypeMatch(documentType, "anugya");
         let localHasDocumentTypeMismatch = false;
 
-        if (!isValidDocumentType && documentType) {
+        if (!isValidDocumentType) {
           localHasDocumentTypeMismatch = true;
           setHasDocumentTypeMismatch(true);
+          const detectedType = documentType || "Unknown document type";
           show({
             title: "Document Type Mismatch",
-            description: `Expected Anugya Patra document, but detected: "${documentType}". Please upload the correct document.`,
+            description: `Expected Anugya Patra document, but detected: "${detectedType}". Please upload the correct document.`,
             variant: 'destructive',
           });
         } else {
@@ -368,35 +365,12 @@ export function ScanAnugyaPatraModal({ open, onOpenChange, onComplete, onTruckPr
           </DialogHeader>
 
           <div className="space-y-6">
-            <div>
-              <Label className="text-base font-medium">Upload Anugya Patra</Label>
-              <div className="mt-2 border-2 border-dashed border-border rounded-lg p-6 text-center">
-                <Upload className="mx-auto h-12 w-12 text-muted-foreground" />
-                <div className="mt-4">
-                  <Input
-                    type="file"
-                    accept=".pdf,.jpg,.jpeg,.png"
-                    onChange={handleFileUpload}
-                    className="hidden"
-                    id="anugya-upload"
-                  />
-                  <Label
-                    htmlFor="anugya-upload"
-                    className="cursor-pointer inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-primary-foreground bg-primary hover:bg-primary/90"
-                  >
-                    Choose File
-                  </Label>
-                  {uploadedFile && (
-                    <p className="mt-2 text-sm text-muted-foreground">
-                      Uploaded: {uploadedFile.name}
-                    </p>
-                  )}
-                  {isScanning && (
-                    <p className="mt-2 text-sm text-blue-600">Scanning document...</p>
-                  )}
-                </div>
-              </div>
-            </div>
+            <ScannerInput
+              onImageCaptured={handleDocumentCapture}
+              isProcessing={isScanning}
+              label="Scan Anugya Patra Document"
+              acceptedFormats=".pdf,.jpg,.jpeg,.png"
+            />
 
             {/* Form Fields */}
             <div className="grid grid-cols-2 gap-4">

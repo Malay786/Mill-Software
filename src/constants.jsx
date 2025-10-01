@@ -1,7 +1,7 @@
 // Company and Receiver Details Constants
 export const RECEIVER_DETAILS = {
-  name: "Agra Rollers",
-  gst: "09AABCR2102C123",
+  name: "AGRA ROLLER FLOUR MILLS",
+  gst: "09AABCR2102C1Z3",
   mandiLicense: "L/2004/3/83528503",
   // Expected receiver mandi license - same as mandiLicense
   expectedMandiLicense: "L/2004/3/83528503"

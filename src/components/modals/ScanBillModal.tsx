@@ -98,6 +98,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
   const [localSupplierData, setLocalSupplierData] = useState<any>(null);
   const [isPOClosed, setIsPOClosed] = useState(false);
   const [hasDocumentTypeMismatch, setHasDocumentTypeMismatch] = useState(false);
+  const [gstValidationStatus, setGstValidationStatus] = useState<'valid' | 'invalid' | null>(null);
 
   const [billData, setBillData] = useState<BillData>({
     supplierName: initialData?.supplierName || "",
@@ -170,11 +171,14 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
             setBillData(prev => ({
               ...prev,
               supplierName: result.data.supplier_name,
-              supplierId: result.data.supplier_id,
-              senderGST: result.data.gst_no
+              supplierId: result.data.supplier_id
+              // Don't auto-fill senderGST - let user see the scanned value
             }));
             setIsPOValidated(true);
             setIsPOClosed(false);
+
+            // Check GST validation if we already have a scanned sender GST
+            validateGSTMatch(billData.senderGST, result.data.gst_no);
           }
         } else {
           setLocalSupplierData(result);
@@ -195,6 +199,24 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
         description: "Please enter a valid PO number (at least 3 characters)",
         variant: 'destructive',
       });
+    }
+  };
+
+  // Validate GST match between scanned GST and PO GST
+  const validateGSTMatch = (scannedGST: string, poGST: string) => {
+    if (!scannedGST || !poGST) {
+      setGstValidationStatus(null);
+      return;
+    }
+
+    // Normalize GST numbers (remove spaces, convert to uppercase)
+    const normalizedScanned = scannedGST.replace(/\s/g, '').toUpperCase();
+    const normalizedPO = poGST.replace(/\s/g, '').toUpperCase();
+
+    if (normalizedScanned === normalizedPO) {
+      setGstValidationStatus('valid');
+    } else {
+      setGstValidationStatus('invalid');
     }
   };
 
@@ -234,6 +256,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
     setShowBiltiModal(false);
     setLocalSupplierData(null); // Clear local supplier data
     setHasDocumentTypeMismatch(false); // Reset document type mismatch
+    setGstValidationStatus(null); // Reset GST validation status
   };
 
 
@@ -264,12 +287,13 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
         const isValidDocumentType = checkDocumentTypeMatch(documentType, "bill");
         let localHasDocumentTypeMismatch = false;
 
-        if (!isValidDocumentType && documentType) {
+        if (!isValidDocumentType) {
           localHasDocumentTypeMismatch = true;
           setHasDocumentTypeMismatch(true);
+          const detectedType = documentType || "Unknown document type";
           show({
             title: "Document Type Mismatch",
-            description: `Expected Bill or Bill of Supply document, but detected: "${documentType}". Please upload the correct document.`,
+            description: `Expected Bill or Bill of Supply document, but detected: "${detectedType}". Please upload the correct document.`,
             variant: 'destructive',
           });
         } else {
@@ -819,13 +843,46 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
 
 
               <div>
-                <Label htmlFor="senderGST">Sender GST</Label>
-                <Input
-                  id="senderGST"
-                  value={billData.senderGST}
-                  onChange={(e) => setBillData(prev => ({...prev, senderGST: e.target.value}))}
-                  placeholder="Enter sender GST number"
-                />
+                <Label htmlFor="senderGST">
+                  Sender GST
+                  {isPOValidated && (
+                    <span className="text-xs text-muted-foreground ml-2">
+                      (Will be validated against PO supplier GST)
+                    </span>
+                  )}
+                </Label>
+                <div className="relative">
+                  <Input
+                    id="senderGST"
+                    value={billData.senderGST}
+                    onChange={(e) => {
+                      const newGST = e.target.value;
+                      setBillData(prev => ({...prev, senderGST: newGST}));
+
+                      // Validate GST if PO is validated and we have supplier GST
+                      if (isPOValidated && localSupplierData?.data?.gst_no) {
+                        validateGSTMatch(newGST, localSupplierData.data.gst_no);
+                      }
+                    }}
+                    placeholder="Enter sender GST number"
+                    className={`${
+                      gstValidationStatus === 'valid' ? 'border-green-500' :
+                      gstValidationStatus === 'invalid' ? 'border-red-500' :
+                      ''
+                    }`}
+                  />
+
+                  {/* GST Validation Indicator */}
+                  {isPOValidated && gstValidationStatus && (
+                    <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                      {gstValidationStatus === 'valid' ? (
+                        <Check className="h-5 w-5 text-green-500" />
+                      ) : (
+                        <X className="h-5 w-5 text-red-500" />
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div>
@@ -909,7 +966,13 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
               )}
               <Button
                 onClick={handleValidateAndSave}
-                disabled={isValidating || !isPOValidated || isPOClosed || hasDocumentTypeMismatch}
+                disabled={
+                  isValidating ||
+                  !isPOValidated ||
+                  isPOClosed ||
+                  hasDocumentTypeMismatch ||
+                  (isPOValidated && gstValidationStatus === 'invalid') // Disable if GST doesn't match
+                }
               >
                 {isValidating ? 'Validating...' : 'Validate and Continue'}
               </Button>
@@ -936,7 +999,8 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
           initialData={{
             supplierName: billData.supplierName,
             rate: billData.rate,
-            poNo: billData.poNo
+            poNo: billData.poNo,
+            supplierLicenseNo: localSupplierData?.data?.license_no
           }}
         />
       )}

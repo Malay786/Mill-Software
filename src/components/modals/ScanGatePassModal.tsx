@@ -143,12 +143,13 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
         const isValidDocumentType = checkDocumentTypeMatch(documentType, "gatepass");
         let localHasDocumentTypeMismatch = false;
 
-        if (!isValidDocumentType && documentType) {
+        if (!isValidDocumentType) {
           localHasDocumentTypeMismatch = true;
           setHasDocumentTypeMismatch(true);
+          const detectedType = documentType || "Unknown document type";
           show({
             title: "Document Type Mismatch",
-            description: `Expected Gate Pass document, but detected: "${documentType}". Please upload the correct document.`,
+            description: `Expected Gate Pass document, but detected: "${detectedType}". Please upload the correct document.`,
             variant: 'destructive',
           });
         } else {
