@@ -194,6 +194,7 @@ export const {
   useGetAllWeightBridgeEntriesWithDeductionsQuery,
   useGetDeductionConfigQuery,
   useUpdateDeductionConfigMutation,
+  useGetBrokerDeductionsQuery,
 
   // Utility hooks
   useGetProcessingStatusQuery,

@@ -12,7 +12,8 @@ import {
   Scale,
   Settings,
   Camera,
-  TestTube
+  TestTube,
+  Calculator
 } from "lucide-react";
 import { useAppSelector } from "@/store/hooks";
 
@@ -21,13 +22,19 @@ interface SidebarProps {
 }
 
 const getNavigationSections = (userRole: string) => {
-  // Brokers can only see All Orders
+  // Brokers can see All Orders and Broker Deductions
   if (userRole === 'BROKER') {
     return [
       {
         title: "ORDERS",
         items: [
           { name: "All Orders", path: "/all-orders", icon: ShoppingCart }
+        ]
+      },
+      {
+        title: "DEDUCTIONS",
+        items: [
+          { name: "Broker Deductions", path: "/broker-deduction", icon: Calculator }
         ]
       }
     ];

@@ -18,6 +18,8 @@ import {
   POComparisonFilters,
   WeightBridgeComprehensiveResponse,
   WeightBridgeComprehensiveFilters,
+  BrokerDeductionResponse,
+  BrokerDeductionFilters,
 } from './types';
 import { EndpointBuilder } from '@reduxjs/toolkit/query';
 
@@ -365,5 +367,30 @@ export const buildWeightBridgeEndpoints = (builder: EndpointBuilder<any, any, an
       };
     },
     invalidatesTags: ['DeductionConfig'],
+  }),
+
+  // Get broker deductions (broker only)
+  getBrokerDeductions: builder.query<BrokerDeductionResponse, BrokerDeductionFilters>({
+    query: (filters) => {
+      const params = new URLSearchParams();
+      
+      // Add filters, excluding "all" values
+      Object.entries(filters).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== '' && value !== 'all') {
+          params.append(key, value.toString());
+        }
+      });
+      
+      const url = `/weight-bridge/entries/broker_deductions/?${params.toString()}`;
+      return url;
+    },
+    async onQueryStarted(_: BrokerDeductionFilters, { queryFulfilled }: { queryFulfilled: any }) {
+      try {
+        const { data } = await queryFulfilled;
+      } catch (error) {
+        console.error('🏗️ Weight Bridge API - Get broker deductions error:', error);
+      }
+    },
+    providesTags: ['WeightBridgeEntry'],
   }),
 }); 

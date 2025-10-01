@@ -733,6 +733,40 @@ export interface WeightBridgeComprehensiveFilters {
   page?: number;
 }
 
+// ==================== BROKER DEDUCTION TYPES ====================
+export interface BrokerDeductionEntry {
+  po_number: string;
+  supplier_name: string;
+  po_date: string | null;
+  receive_date: string | null;
+  d1: number;
+  d2: number;
+  d3: number;
+  d4: number;
+  d5: number;
+  d6: number;
+  d7: number;
+  d8: number;
+  d9: number;
+}
+
+export interface BrokerDeductionResponse {
+  count: number;
+  next?: string;
+  previous?: string;
+  results: BrokerDeductionEntry[];
+}
+
+export interface BrokerDeductionFilters {
+  vehicle_no?: string;
+  supplier_id?: string;
+  po_no?: string;
+  date_from?: string;
+  date_to?: string;
+  search?: string;
+  page?: number;
+}
+
 export interface TodaySummaryResponse {
   date: string;
   total_entries: number;
