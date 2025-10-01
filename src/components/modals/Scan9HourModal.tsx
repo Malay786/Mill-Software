@@ -16,7 +16,8 @@ import {
 } from "@/components/ui/alert-dialog";
 
 import { ScanGatePassModal } from "./ScanGatePassModal";
-import { Upload, X } from "lucide-react";
+import { X } from "lucide-react";
+import { ScannerInput } from "@/components/ScannerInput";
 import { useToast } from "@/hooks/use-toast-redux";
 import { useAppSelector } from "@/store/hooks";
 import {
@@ -128,100 +129,94 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
   });
 
 
-  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      setUploadedFile(file);
-      setIsScanning(true);
-      
-      // Reset the input value to allow re-uploading the same file
-      event.target.value = '';
-      
-      try {
-        // Create upload request
-        const uploadRequest: DocumentUploadRequest = {
-          image: file,
-          document_type: 'NINE_HOUR',
-          // Only pass session_id if it's not a temp session (for reupload scenarios)
-          session_id: (currentSessionId && !currentSessionId.startsWith('temp-')) ? currentSessionId : undefined,
-        };
+  const handleDocumentCapture = async (file: File) => {
+    setUploadedFile(file);
+    setIsScanning(true);
+    
+    try {
+      // Create upload request
+      const uploadRequest: DocumentUploadRequest = {
+        image: file,
+        document_type: 'NINE_HOUR',
+        // Only pass session_id if it's not a temp session (for reupload scenarios)
+        session_id: (currentSessionId && !currentSessionId.startsWith('temp-')) ? currentSessionId : undefined,
+      };
 
-        const result = await scanNineHour(uploadRequest).unwrap();
+      const result = await scanNineHour(uploadRequest).unwrap();
+      
+      if (result.success) {
+        // Extract data from OCR result and update form
+        const extractedData = result.data.extracted_data;
+        const sessionId = result.data.session_id;
+        const documentType = result.data.document_type || extractedData?.document_type || "";
         
-        if (result.success) {
-          // Extract data from OCR result and update form
-          const extractedData = result.data.extracted_data;
-          const sessionId = result.data.session_id;
-          const documentType = result.data.document_type || extractedData?.document_type || "";
-          
-          // Check if document type matches
-          const isValidDocumentType = checkDocumentTypeMatch(documentType, "9r");
-          let localHasDocumentTypeMismatch = false;
+        // Check if document type matches
+        const isValidDocumentType = checkDocumentTypeMatch(documentType, "9r");
+        let localHasDocumentTypeMismatch = false;
 
-          if (!isValidDocumentType && documentType) {
-            localHasDocumentTypeMismatch = true;
-            setHasDocumentTypeMismatch(true);
-            show({
-              title: "Document Type Mismatch",
-              description: `Expected 9R (Prapatra-9) document, but detected: "${documentType}". Please upload the correct document.`,
-              variant: 'destructive',
-            });
-          } else {
-            setHasDocumentTypeMismatch(false);
-          }
-          
-          // Store session ID for validation
-          if (sessionId) {
-            setCurrentSessionId(sessionId);
-          }
-          
-          // Check receiver mandi license mismatch
-          const ocrReceiverLicense = extractedData?.receiver_mandi_license || "";
-          
-          if (ocrReceiverLicense && ocrReceiverLicense !== EXPECTED_RECEIVER_LICENSE) {
-            setReceiverLicenseMismatch(true);
-            show({
-              title: "License Mismatch",
-              description: `Receiver mandi license mismatch detected! Expected: ${EXPECTED_RECEIVER_LICENSE}, OCR Found: ${ocrReceiverLicense}`,
-              variant: 'destructive',
-            });
-          } else {
-            setReceiverLicenseMismatch(false);
-          }
-          
-          // Only populate form fields if document type is correct
-          if (!localHasDocumentTypeMismatch) {
-            setNineHourData(prev => ({
-              ...prev,
-              supplierName: extractedData?.supplier_name || "Sample Supplier",
-              productName: extractedData?.product_name || "",
-              rate: extractedData?.rate || "2500",
-              totalAmount: extractedData?.total_amount || "250000",
-              weight: extractedData?.weight || "100000",
-              senderMandiLicense: extractedData?.sender_mandi_license || "ML123456",
-              receiverMandiLicense: ocrReceiverLicense || EXPECTED_RECEIVER_LICENSE,
-              nineHourNo: extractedData?.nine_hour_no || "",
-            }));
-          }
-          
-          // Only show success toast if document type is correct
-          if (!localHasDocumentTypeMismatch) {
-            show({
-              title: "9R Document Scanned",
-              description: "Data extracted successfully.",
-              variant: 'success',
-            });
-          }
+        if (!isValidDocumentType && documentType) {
+          localHasDocumentTypeMismatch = true;
+          setHasDocumentTypeMismatch(true);
+          show({
+            title: "Document Type Mismatch",
+            description: `Expected 9R (Prapatra-9) document, but detected: "${documentType}". Please upload the correct document.`,
+            variant: 'destructive',
+          });
+        } else {
+          setHasDocumentTypeMismatch(false);
         }
-      } catch (error: any) {
-        show({
-          title: "Scan Failed",
-          description: error.data?.error || "Failed to scan document",
-          variant: 'destructive',
-        });
-      } finally {
-        setIsScanning(false);
+        
+        // Store session ID for validation
+        if (sessionId) {
+          setCurrentSessionId(sessionId);
+        }
+        
+        // Check receiver mandi license mismatch
+        const ocrReceiverLicense = extractedData?.receiver_mandi_license || "";
+        
+        if (ocrReceiverLicense && ocrReceiverLicense !== EXPECTED_RECEIVER_LICENSE) {
+          setReceiverLicenseMismatch(true);
+          show({
+            title: "License Mismatch",
+            description: `Receiver mandi license mismatch detected! Expected: ${EXPECTED_RECEIVER_LICENSE}, OCR Found: ${ocrReceiverLicense}`,
+            variant: 'destructive',
+          });
+        } else {
+          setReceiverLicenseMismatch(false);
+        }
+        
+        // Only populate form fields if document type is correct
+        if (!localHasDocumentTypeMismatch) {
+          setNineHourData(prev => ({
+            ...prev,
+            supplierName: extractedData?.supplier_name || "Sample Supplier",
+            productName: extractedData?.product_name || "",
+            rate: extractedData?.rate || "2500",
+            totalAmount: extractedData?.total_amount || "250000",
+            weight: extractedData?.weight || "100000",
+            senderMandiLicense: extractedData?.sender_mandi_license || "ML123456",
+            receiverMandiLicense: ocrReceiverLicense || EXPECTED_RECEIVER_LICENSE,
+            nineHourNo: extractedData?.nine_hour_no || "",
+          }));
+        }
+        
+        // Only show success toast if document type is correct
+        if (!localHasDocumentTypeMismatch) {
+          show({
+            title: "9R Document Scanned",
+            description: "Data extracted successfully.",
+            variant: 'success',
+          });
+        }
       }
+    } catch (error: any) {
+      show({
+        title: "Scan Failed",
+        description: error.data?.error || "Failed to scan document",
+        variant: 'destructive',
+      });
+    } finally {
+      setIsScanning(false);
     }
   };
 
@@ -360,37 +355,12 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
           </DialogHeader>
 
           <div className="space-y-6 overflow-y-auto flex-1 px-1">
-            <div>
-              <Label className="text-base font-medium">Upload 9R Document</Label>
-              <div className="mt-2 border-2 border-dashed border-border rounded-lg p-6 text-center">
-                <Upload className="mx-auto h-12 w-12 text-muted-foreground" />
-                <div className="mt-4">
-                  <Input
-                    type="file"
-                    accept=".pdf,.jpg,.jpeg,.png"
-                    onChange={handleFileUpload}
-                    className="hidden"
-                    id="ninehour-upload"
-                  />
-                  <Label
-                    htmlFor="ninehour-upload"
-                    className="cursor-pointer inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-primary-foreground bg-primary hover:bg-primary/90"
-                  >
-                    Choose File
-                  </Label>
-                  {uploadedFile && (
-                    <p className="mt-2 text-sm text-muted-foreground">
-                      Uploaded: {uploadedFile.name}
-                    </p>
-                  )}
-                  {isScanning && (
-                    <p className="mt-2 text-sm text-blue-600">
-                      Scanning document...
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
+            <ScannerInput
+              onImageCaptured={handleDocumentCapture}
+              isProcessing={isScanning}
+              label="Scan 9R Document"
+              acceptedFormats=".pdf,.jpg,.jpeg,.png"
+            />
 
             <div className="grid grid-cols-2 gap-4">
               <div>

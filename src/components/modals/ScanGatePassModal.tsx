@@ -17,7 +17,8 @@ import {
 import { WeightBridgeComparisonModal } from "./WeightBridgeComparisonModal";
 import { ScanBiltiModal } from "./ScanBiltiModal";
 import { TruckImageCaptureModal, type CapturedImage } from "./TruckImageCaptureModal";
-import { Upload, X } from "lucide-react";
+import { X } from "lucide-react";
+import { ScannerInput } from "@/components/ScannerInput";
 import { useToast } from "@/hooks/use-toast-redux";
 import { useAppSelector } from "@/store/hooks";
 import {
@@ -117,81 +118,78 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
     gatePassNo: ""
   });
 
-  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      setUploadedFile(file);
-      setIsScanning(true);
+  const handleDocumentCapture = async (file: File) => {
+    setUploadedFile(file);
+    setIsScanning(true);
+    
+    try {
+      // Create upload request
+      const uploadRequest: DocumentUploadRequest = {
+        image: file,
+        document_type: 'GATE_PASS',
+        // Only pass session_id if it's not a temp session (for reupload scenarios)
+        session_id: (currentSessionId && !currentSessionId.startsWith('temp-')) ? currentSessionId : undefined,
+      };
+
+      const result = await scanGatePass(uploadRequest).unwrap();
       
-      try {
-        // Create upload request
-        const uploadRequest: DocumentUploadRequest = {
-          image: file,
-          document_type: 'GATE_PASS',
-          // Only pass session_id if it's not a temp session (for reupload scenarios)
-          session_id: (currentSessionId && !currentSessionId.startsWith('temp-')) ? currentSessionId : undefined,
-        };
-
-        const result = await scanGatePass(uploadRequest).unwrap();
+      if (result.success) {
+        // Extract data from OCR result and update form
+        const extractedData = result.data.extracted_data;
+        const sessionId = result.data.session_id;
+        const documentType = result.data.document_type || extractedData?.document_type || "";
         
-        if (result.success) {
-          // Extract data from OCR result and update form
-          const extractedData = result.data.extracted_data;
-          const sessionId = result.data.session_id;
-          const documentType = result.data.document_type || extractedData?.document_type || "";
-          
-          // Check if document type matches
-          const isValidDocumentType = checkDocumentTypeMatch(documentType, "gatepass");
-          let localHasDocumentTypeMismatch = false;
+        // Check if document type matches
+        const isValidDocumentType = checkDocumentTypeMatch(documentType, "gatepass");
+        let localHasDocumentTypeMismatch = false;
 
-          if (!isValidDocumentType && documentType) {
-            localHasDocumentTypeMismatch = true;
-            setHasDocumentTypeMismatch(true);
-            show({
-              title: "Document Type Mismatch",
-              description: `Expected Gate Pass document, but detected: "${documentType}". Please upload the correct document.`,
-              variant: 'destructive',
-            });
-          } else {
-            setHasDocumentTypeMismatch(false);
-          }
-
-          // Store session ID for validation
-          if (sessionId) {
-            setCurrentSessionId(sessionId);
-          }
-
-          // Only populate form fields if document type is correct
-          if (!localHasDocumentTypeMismatch) {
-            setGatePassData(prev => ({
-              ...prev,
-              supplierName: extractedData?.supplier_name || "Sample Supplier",
-              product: extractedData?.product_name || "Wheat",
-              vehicleNumber: extractedData?.vehicle_number || "UP80AB1234",
-              weight: extractedData?.weight || "100000",
-              bag: extractedData?.bag_count || "50",
-              gatePassNo: extractedData?.gate_pass_no || ""
-            }));
-          }
-
-          // Only show success toast if document type is correct
-          if (!localHasDocumentTypeMismatch) {
-            show({
-              title: "Gate Pass Document Scanned",
-              description: "Data extracted successfully.",
-              variant: 'success',
-            });
-          }
+        if (!isValidDocumentType && documentType) {
+          localHasDocumentTypeMismatch = true;
+          setHasDocumentTypeMismatch(true);
+          show({
+            title: "Document Type Mismatch",
+            description: `Expected Gate Pass document, but detected: "${documentType}". Please upload the correct document.`,
+            variant: 'destructive',
+          });
+        } else {
+          setHasDocumentTypeMismatch(false);
         }
-      } catch (error: any) {
-        show({
-          title: "Scan Failed",
-          description: error.data?.error || "Failed to scan document",
-          variant: 'destructive',
-        });
-      } finally {
-        setIsScanning(false);
+
+        // Store session ID for validation
+        if (sessionId) {
+          setCurrentSessionId(sessionId);
+        }
+
+        // Only populate form fields if document type is correct
+        if (!localHasDocumentTypeMismatch) {
+          setGatePassData(prev => ({
+            ...prev,
+            supplierName: extractedData?.supplier_name || "Sample Supplier",
+            product: extractedData?.product_name || "Wheat",
+            vehicleNumber: extractedData?.vehicle_number || "UP80AB1234",
+            weight: extractedData?.weight || "100000",
+            bag: extractedData?.bag_count || "50",
+            gatePassNo: extractedData?.gate_pass_no || ""
+          }));
+        }
+
+        // Only show success toast if document type is correct
+        if (!localHasDocumentTypeMismatch) {
+          show({
+            title: "Gate Pass Document Scanned",
+            description: "Data extracted successfully.",
+            variant: 'success',
+          });
+        }
       }
+    } catch (error: any) {
+      show({
+        title: "Scan Failed",
+        description: error.data?.error || "Failed to scan document",
+        variant: 'destructive',
+      });
+    } finally {
+      setIsScanning(false);
     }
   };
 
@@ -389,37 +387,12 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
           </DialogHeader>
 
           <div className="space-y-6">
-            <div>
-              <Label className="text-base font-medium">Upload Gate Pass</Label>
-              <div className="mt-2 border-2 border-dashed border-border rounded-lg p-6 text-center">
-                <Upload className="mx-auto h-12 w-12 text-muted-foreground" />
-                <div className="mt-4">
-                  <Input
-                    type="file"
-                    accept=".pdf,.jpg,.jpeg,.png"
-                    onChange={handleFileUpload}
-                    className="hidden"
-                    id="gatepass-upload"
-                  />
-                  <Label
-                    htmlFor="gatepass-upload"
-                    className="cursor-pointer inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-primary-foreground bg-primary hover:bg-primary/90"
-                  >
-                    Choose File
-                  </Label>
-                  {uploadedFile && (
-                    <p className="mt-2 text-sm text-muted-foreground">
-                      Uploaded: {uploadedFile.name}
-                    </p>
-                  )}
-                  {isScanning && (
-                    <p className="mt-2 text-sm text-blue-600">
-                      Scanning document...
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
+            <ScannerInput
+              onImageCaptured={handleDocumentCapture}
+              isProcessing={isScanning}
+              label="Scan Gate Pass Document"
+              acceptedFormats=".pdf,.jpg,.jpeg,.png"
+            />
 
             <div className="grid grid-cols-2 gap-4">
               <div>

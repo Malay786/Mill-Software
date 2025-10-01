@@ -39,9 +39,12 @@ export function ViewTruckModal({ open, onOpenChange, truck }: ViewTruckModalProp
   
   // Weight bridge scanning states
   const [weighbridgeConnected, setWeighbridgeConnected] = useState(false);
+  const [isConnecting, setIsConnecting] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [lastScannedWeight, setLastScannedWeight] = useState<WeightReading | null>(null);
   const [showPortDialog, setShowPortDialog] = useState(false);
+  const [connectedDeviceName, setConnectedDeviceName] = useState<string>("");
+  const [liveWeight, setLiveWeight] = useState<WeightReading | null>(null);
   
   const { show } = useToast();
 
@@ -61,6 +64,122 @@ export function ViewTruckModal({ open, onOpenChange, truck }: ViewTruckModalProp
 
     return () => clearInterval(interval);
   }, [open]);
+
+  // Real-time weight monitoring (similar to WeightBridgeComparisonModal)
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    
+    if (weighbridgeConnected) {
+      // Poll for weight updates every 200ms for more responsive updates
+      interval = setInterval(() => {
+        const currentReading = weighbridgeService.getLastReading();
+        
+        if (currentReading) {
+          // Always update if we get a reading, even if it's the same
+          setLiveWeight(currentReading);
+        }
+      }, 200);
+    } else {
+      // Clear live weight when disconnected
+      setLiveWeight(null);
+    }
+    
+    return () => {
+      if (interval) {
+        clearInterval(interval);
+      }
+    };
+  }, [weighbridgeConnected]);
+
+  // Cleanup weighbridge connection when modal closes
+  useEffect(() => {
+    return () => {
+      if (weighbridgeConnected) {
+        weighbridgeService.disconnect().catch(() => {});
+      }
+    };
+  }, [weighbridgeConnected]);
+
+  // Connect to weighbridge
+  const handleConnectWeighbridge = async () => {
+    if (!weighbridgeService.isSupported()) {
+      show({
+        title: "Not Supported",
+        description: "Web Serial API is not supported in this browser. Please use Chrome, Edge, or Opera.",
+        variant: 'destructive',
+      });
+      return;
+    }
+    
+    // Show port selection dialog
+    setShowPortDialog(true);
+  };
+
+  // Handle port selection from dialog
+  const handlePortSelected = async (port: SerialPort) => {
+    setIsConnecting(true);
+    setShowPortDialog(false);
+    
+    try {
+      // Get port info for display
+      const portInfo = await weighbridgeService.getPortInfo(port);
+      const deviceName = weighbridgeService.identifyDevice(portInfo);
+      setConnectedDeviceName(deviceName);
+      
+      // Try connecting with auto-configuration for Mettler Toledo 8142
+      await weighbridgeService.connectWithAutoConfig(port);
+      
+      setWeighbridgeConnected(true);
+      
+      // Immediately try to get current weight reading
+      setTimeout(() => {
+        const currentReading = weighbridgeService.getLastReading();
+        if (currentReading) {
+          setLiveWeight(currentReading);
+        }
+      }, 1000); // Wait 1 second for initial data
+      
+      show({
+        title: "Connected",
+        description: `Successfully connected to ${deviceName}. The system automatically configured the optimal settings.`,
+        variant: 'success',
+      });
+    } catch (error: any) {
+      console.error('Failed to connect to weighbridge:', error);
+      
+      show({
+        title: "Connection Failed",
+        description: `${error.message}\n\nPlease check the connection guide for troubleshooting steps.`,
+        variant: 'destructive',
+      });
+      setConnectedDeviceName("");
+    } finally {
+      setIsConnecting(false);
+    }
+  };
+
+  // Disconnect from weighbridge
+  const handleDisconnectWeighbridge = async () => {
+    try {
+      await weighbridgeService.disconnect();
+      setWeighbridgeConnected(false);
+      setLastScannedWeight(null);
+      setLiveWeight(null);
+      setConnectedDeviceName("");
+      show({
+        title: "Disconnected",
+        description: "Disconnected from weighbridge",
+        variant: 'default',
+      });
+    } catch (error: any) {
+      console.error('Failed to disconnect from weighbridge:', error);
+      show({
+        title: "Disconnect Error",
+        description: error.message || "Error disconnecting from weighbridge",
+        variant: 'destructive',
+      });
+    }
+  };
 
   // Scan weight from Mettler Toledo
   const scanTareWeight = async () => {
@@ -224,50 +343,95 @@ export function ViewTruckModal({ open, onOpenChange, truck }: ViewTruckModalProp
                   className="flex-1"
                 />
                 <div className="flex gap-1">
-                  {!weighbridgeConnected && (
+                  {!weighbridgeConnected ? (
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => setShowPortDialog(true)}
-                      className="px-2 flex items-center gap-1"
+                      onClick={handleConnectWeighbridge}
+                      disabled={isConnecting}
+                      title="Connect to Mettler Toledo weighbridge"
                     >
-                      <WifiOff className="h-3 w-3" />
-                      Connect
+                      {isConnecting ? (
+                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                      ) : (
+                        <WifiOff className="h-4 w-4" />
+                      )}
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleDisconnectWeighbridge}
+                      title="Disconnect from weighbridge"
+                      className="text-green-600 border-green-600"
+                    >
+                      <Wifi className="h-4 w-4" />
                     </Button>
                   )}
                   <Button
                     type="button"
-                    variant="outline"
+                    variant={weighbridgeConnected ? "default" : "outline"}
                     size="sm"
                     onClick={scanTareWeight}
-                    disabled={isScanning || !weighbridgeConnected}
-                    className="px-2 flex items-center gap-1"
+                    disabled={!weighbridgeConnected || isScanning}
+                    title={weighbridgeConnected ? "Scan weight from weighbridge" : "Connect to weighbridge first"}
                   >
                     {isScanning ? (
-                      <>
-                        <div className="animate-spin h-3 w-3 border border-current border-t-transparent rounded-full"></div>
-                        Scanning...
-                      </>
+                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
                     ) : (
-                      <>
-                        <Scan className="h-4 w-4" />
-                        Scan
-                      </>
+                      <Scan className="h-4 w-4" />
                     )}
                   </Button>
                 </div>
               </div>
               {weighbridgeConnected && (
-                <div className="flex items-center gap-1 mt-1">
-                  <Wifi className="h-3 w-3 text-green-500" />
-                  <span className="text-xs text-green-600">Weighbridge Connected</span>
-                </div>
+                <p className="text-green-600 text-xs mt-1 flex items-center gap-1">
+                  <Wifi className="h-3 w-3" />
+                  Connected to {connectedDeviceName || "Weighbridge"}
+                </p>
               )}
               {lastScannedWeight && (
-                <div className="text-xs text-muted-foreground mt-1">
-                  Last reading: {lastScannedWeight.weight} {lastScannedWeight.unit} 
-                  {lastScannedWeight.stable ? ' (Stable)' : ' (Unstable)'}
+                <p className="text-muted-foreground text-xs mt-1">
+                  Last scanned: {lastScannedWeight.weight} {lastScannedWeight.unit} at {lastScannedWeight.timestamp.toLocaleTimeString()}
+                </p>
+              )}
+              {/* Live Weight Display */}
+              {weighbridgeConnected && liveWeight && (
+                <div className="mt-2 p-2 bg-green-50 border border-green-200 rounded-md">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-green-800 font-medium text-sm">Live Weight:</p>
+                      <p className="text-green-900 font-bold text-lg">
+                        {liveWeight.weight} {liveWeight.unit}
+                        {liveWeight.stable ? (
+                          <span className="ml-2 text-green-600 text-xs">✓ Stable</span>
+                        ) : (
+                          <span className="ml-2 text-yellow-600 text-xs">⚡ Changing</span>
+                        )}
+                      </p>
+                      <p className="text-green-600 text-xs">
+                        Updated: {liveWeight.timestamp.toLocaleTimeString()}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="default"
+                      onClick={() => {
+                        setTareWeight(liveWeight.weight.toString());
+                        show({
+                          title: "Weight Updated",
+                          description: `Tare weight set to ${liveWeight.weight} ${liveWeight.unit}`,
+                          variant: 'success',
+                        });
+                      }}
+                      className="bg-green-600 hover:bg-green-700"
+                    >
+                      Use This Weight
+                    </Button>
+                  </div>
                 </div>
               )}
               {error && (
@@ -290,10 +454,7 @@ export function ViewTruckModal({ open, onOpenChange, truck }: ViewTruckModalProp
       <SerialPortSelectionDialog 
         open={showPortDialog}
         onOpenChange={setShowPortDialog}
-        onPortSelected={() => {
-          // Port selected, dialog will handle connection
-          setShowPortDialog(false);
-        }}
+        onPortSelected={handlePortSelected}
       />
     </Dialog>
   );

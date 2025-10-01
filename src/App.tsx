@@ -19,6 +19,8 @@ import BrokerManagement from "./pages/BrokerManagement";
 import SupplierManagement from './pages/SupplierManagement';
 import ProductManagement from './pages/ProductManagement';
 import Settings from './pages/Settings';
+import WeighbridgeTest from './pages/WeighbridgeTest';
+import CameraTest from './pages/CameraTest';
 
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
@@ -97,6 +99,16 @@ const App = () => (
                 <Route path="settings" element={
                   <ProtectedRoute allowedRoles={['ADMIN']}>
                     <Settings />
+                  </ProtectedRoute>
+                } />
+                <Route path="weighbridge-test" element={
+                  <ProtectedRoute>
+                    <WeighbridgeTest />
+                  </ProtectedRoute>
+                } />
+                <Route path="camera-test" element={
+                  <ProtectedRoute>
+                    <CameraTest />
                   </ProtectedRoute>
                 } />
                 

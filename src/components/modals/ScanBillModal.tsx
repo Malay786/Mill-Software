@@ -3,7 +3,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Check, X, Upload } from "lucide-react";
+import { Check, X } from "lucide-react";
+import { ScannerInput } from "@/components/ScannerInput";
 
 import { Scan9HourModal } from "./Scan9HourModal";
 import { ScanAnugyaPatraModal } from "./ScanAnugyaPatraModal";
@@ -237,120 +238,114 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
 
 
 
-  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      setUploadedFile(file);
-      setIsScanning(true);
+  const handleDocumentCapture = async (file: File) => {
+    setUploadedFile(file);
+    setIsScanning(true);
+    
+    try {
+      // Create upload request
+      const uploadRequest: DocumentUploadRequest = {
+        image: file,
+        document_type: 'BILL',
+        // Only pass session_id if it's not a temp session (for reupload scenarios)
+        session_id: (currentSessionId && !currentSessionId.startsWith('temp-')) ? currentSessionId : undefined,
+      };
+
+      const result = await scanBill(uploadRequest).unwrap();
       
-      // Reset the input value to allow re-uploading the same file
-      event.target.value = '';
       
-      try {
-        // Create upload request
-        const uploadRequest: DocumentUploadRequest = {
-          image: file,
-          document_type: 'BILL',
-          // Only pass session_id if it's not a temp session (for reupload scenarios)
-          session_id: (currentSessionId && !currentSessionId.startsWith('temp-')) ? currentSessionId : undefined,
-        };
-
-        const result = await scanBill(uploadRequest).unwrap();
+      if (result.success && result.data) {
+        // Extract data from OCR result and update form
+        const extractedData = result.data.extracted_data;
+        const sessionId = result.data.session_id;
+        const documentType = result.data.document_type || extractedData?.document_type || "";
         
-        
-        if (result.success && result.data) {
-          // Extract data from OCR result and update form
-          const extractedData = result.data.extracted_data;
-          const sessionId = result.data.session_id;
-          const documentType = result.data.document_type || extractedData?.document_type || "";
-          
-          // Check if document type matches
-          const isValidDocumentType = checkDocumentTypeMatch(documentType, "bill");
-          let localHasDocumentTypeMismatch = false;
+        // Check if document type matches
+        const isValidDocumentType = checkDocumentTypeMatch(documentType, "bill");
+        let localHasDocumentTypeMismatch = false;
 
-          if (!isValidDocumentType && documentType) {
-            localHasDocumentTypeMismatch = true;
-            setHasDocumentTypeMismatch(true);
-            show({
-              title: "Document Type Mismatch",
-              description: `Expected Bill or Bill of Supply document, but detected: "${documentType}". Please upload the correct document.`,
-              variant: 'destructive',
-            });
-          } else {
-            setHasDocumentTypeMismatch(false);
-          }
-          
-          // Store session ID for validation
-          if (sessionId) {
-            setCurrentSessionId(sessionId);
-          }
-          
-          // Determine state based on vehicle number (if starts with UP) or is_up_vehicle field
-          let autoSelectedState = "";
-          const vehicleNumber = extractedData?.vehicle_number || "";
-          
-          // Priority: Vehicle number check first, then OCR field
-          if (vehicleNumber.toUpperCase().startsWith('UP')) {
-            autoSelectedState = "UP";
-          } else if (vehicleNumber && !vehicleNumber.toUpperCase().startsWith('UP')) {
-            autoSelectedState = "xUP";
-          } else if (extractedData?.is_up_vehicle === true) {
-            autoSelectedState = "UP";
-          } else if (extractedData?.is_up_vehicle === false) {
-            autoSelectedState = "xUP";
-          }
-          
-
-
-          // Only populate form fields if document type is correct
-          if (!localHasDocumentTypeMismatch) {
-            setBillData(prev => ({
-              ...prev,
-              supplierName: extractedData?.supplier_name || "Sample Supplier",
-              billNo: extractedData?.bill_no || "",
-              billDate: extractedData?.bill_date || "",
-              poNo: extractedData?.po_no || "",
-              scannedWeight: extractedData?.quantity || "", // Use quantity as scanned weight
-              bag: extractedData?.bag_count || "",
-              rate: extractedData?.rate || "",
-              product: extractedData?.product_name || "",
-              vehicleNumber: vehicleNumber,
-              hsnCode: extractedData?.hsn_code || "",
-              valueOfSupply: extractedData?.value_of_supply || "",
-              senderGST: extractedData?.sender_gst_number || extractedData?.sender_gst || "",
-              receiverGST: extractedData?.receiver_gst_number || extractedData?.receiver_gst || prev.receiverGST,
-              state: autoSelectedState, // Auto-select state based on vehicle number or is_up_vehicle
-              nineHourNo: extractedData?.nine_hour_no || "",
-              gatePassNo: extractedData?.gate_pass_no || "",
-              anugyaPatraNo: extractedData?.anugya_patra_no || "",
-              biltiNo: extractedData?.bilti_no || ""
-            }));
-          }
-          
-          // Only show success toast if document type is correct
-          if (!localHasDocumentTypeMismatch) {
-            show({
-              title: "Document Scanned",
-              description: "Data extracted successfully from the bill.",
-              variant: 'success',
-            });
-          }
-        } else {
+        if (!isValidDocumentType && documentType) {
+          localHasDocumentTypeMismatch = true;
+          setHasDocumentTypeMismatch(true);
           show({
-            title: "Scan Failed",
-            description: result.message || "Failed to scan document - no data received",
+            title: "Document Type Mismatch",
+            description: `Expected Bill or Bill of Supply document, but detected: "${documentType}". Please upload the correct document.`,
             variant: 'destructive',
           });
+        } else {
+          setHasDocumentTypeMismatch(false);
         }
-      } catch (error: any) {
+        
+        // Store session ID for validation
+        if (sessionId) {
+          setCurrentSessionId(sessionId);
+        }
+        
+        // Determine state based on vehicle number (if starts with UP) or is_up_vehicle field
+        let autoSelectedState = "";
+        const vehicleNumber = extractedData?.vehicle_number || "";
+        
+        // Priority: Vehicle number check first, then OCR field
+        if (vehicleNumber.toUpperCase().startsWith('UP')) {
+          autoSelectedState = "UP";
+        } else if (vehicleNumber && !vehicleNumber.toUpperCase().startsWith('UP')) {
+          autoSelectedState = "xUP";
+        } else if (extractedData?.is_up_vehicle === true) {
+          autoSelectedState = "UP";
+        } else if (extractedData?.is_up_vehicle === false) {
+          autoSelectedState = "xUP";
+        }
+        
+
+
+        // Only populate form fields if document type is correct
+        if (!localHasDocumentTypeMismatch) {
+          setBillData(prev => ({
+            ...prev,
+            supplierName: extractedData?.supplier_name || "Sample Supplier",
+            billNo: extractedData?.bill_no || "",
+            billDate: extractedData?.bill_date || "",
+            poNo: extractedData?.po_no || "",
+            scannedWeight: extractedData?.quantity || "", // Use quantity as scanned weight
+            bag: extractedData?.bag_count || "",
+            rate: extractedData?.rate || "",
+            product: extractedData?.product_name || "",
+            vehicleNumber: vehicleNumber,
+            hsnCode: extractedData?.hsn_code || "",
+            valueOfSupply: extractedData?.value_of_supply || "",
+            senderGST: extractedData?.sender_gst_number || extractedData?.sender_gst || "",
+            receiverGST: extractedData?.receiver_gst_number || extractedData?.receiver_gst || prev.receiverGST,
+            state: autoSelectedState, // Auto-select state based on vehicle number or is_up_vehicle
+            nineHourNo: extractedData?.nine_hour_no || "",
+            gatePassNo: extractedData?.gate_pass_no || "",
+            anugyaPatraNo: extractedData?.anugya_patra_no || "",
+            biltiNo: extractedData?.bilti_no || ""
+          }));
+        }
+        
+        // Only show success toast if document type is correct
+        if (!localHasDocumentTypeMismatch) {
+          show({
+            title: "Document Scanned",
+            description: "Data extracted successfully from the bill.",
+            variant: 'success',
+          });
+        }
+      } else {
         show({
           title: "Scan Failed",
-          description: error.data?.error || "Failed to scan document",
+          description: result.message || "Failed to scan document - no data received",
           variant: 'destructive',
         });
-      } finally {
-        setIsScanning(false);
       }
+    } catch (error: any) {
+      show({
+        title: "Scan Failed",
+        description: error.data?.error || "Failed to scan document",
+        variant: 'destructive',
+      });
+    } finally {
+      setIsScanning(false);
     }
   };
 
@@ -631,37 +626,12 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
           </DialogHeader>
 
           <div className="space-y-6">
-            <div>
-              <Label className="text-base font-medium">Upload Bill Document</Label>
-              <div className="mt-2 border-2 border-dashed border-border rounded-lg p-6 text-center">
-                <Upload className="mx-auto h-12 w-12 text-muted-foreground" />
-                <div className="mt-4">
-                  <Input
-                    type="file"
-                    accept=".pdf,.jpg,.jpeg,.png"
-                    onChange={handleFileUpload}
-                    className="hidden"
-                    id="bill-upload"
-                  />
-                  <Label
-                    htmlFor="bill-upload"
-                    className="cursor-pointer inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-primary-foreground bg-primary hover:bg-primary/90"
-                  >
-                    Choose File
-                  </Label>
-                  {uploadedFile && (
-                    <p className="mt-2 text-sm text-muted-foreground">
-                      Uploaded: {uploadedFile.name}
-                    </p>
-                  )}
-                  {isScanning && (
-                    <p className="mt-2 text-sm text-blue-600">
-                      Scanning document...
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
+            <ScannerInput
+              onImageCaptured={handleDocumentCapture}
+              isProcessing={isScanning}
+              label="Scan Bill Document"
+              acceptedFormats=".pdf,.jpg,.jpeg,.png"
+            />
 
             <div className="grid grid-cols-2 gap-4">
               <div>

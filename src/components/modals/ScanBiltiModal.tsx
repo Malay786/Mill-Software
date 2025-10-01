@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Upload } from "lucide-react";
+import { ScannerInput } from "@/components/ScannerInput";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -39,15 +39,9 @@ export function ScanBiltiModal({
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
 
-  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    
+  const handleDocumentCapture = async (file: File) => {
     setUploadedFile(file);
     setIsUploading(true);
-    
-    // Reset the input value to allow re-uploading the same file
-    event.target.value = '';
     
     try {
       // Convert file to base64 for storage (this will be included in PDF)
@@ -156,34 +150,13 @@ export function ScanBiltiModal({
             </p>
           </div>
 
-          {/* Upload Section */}
-          <div>
-            <Label className="text-base font-medium">Upload Bilti Document</Label>
-            <div className="mt-2 border-2 border-dashed border-border rounded-lg p-6 text-center">
-              <Upload className="mx-auto h-8 w-8 text-muted-foreground" />
-              <div className="mt-4">
-                <Input
-                  type="file"
-                  accept=".pdf,.jpg,.jpeg,.png"
-                  onChange={handleFileUpload}
-                  className="hidden"
-                  id="bilti-upload"
-                  disabled={isUploading || isSkipping}
-                />
-                <Label
-                  htmlFor="bilti-upload"
-                  className="cursor-pointer inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-primary-foreground bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {isUploading ? 'Uploading...' : 'Choose File'}
-                </Label>
-                {uploadedFile && (
-                  <p className="mt-2 text-sm text-muted-foreground">
-                    Uploaded: {uploadedFile.name}
-                  </p>
-                )}
-              </div>
-            </div>
-          </div>
+          {/* Scanner Input Section */}
+          <ScannerInput
+            onImageCaptured={handleDocumentCapture}
+            isProcessing={isUploading}
+            label="Scan Bilti Document (Optional)"
+            acceptedFormats=".pdf,.jpg,.jpeg,.png"
+          />
 
           {/* Skip Button */}
           <div className="flex justify-center pt-4">

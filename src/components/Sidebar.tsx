@@ -10,7 +10,9 @@ import {
   Users,
   Building2,
   Scale,
-  Settings
+  Settings,
+  Camera,
+  TestTube
 } from "lucide-react";
 import { useAppSelector } from "@/store/hooks";
 
@@ -90,6 +92,13 @@ const getNavigationSections = (userRole: string) => {
         items: [
           { name: "All Orders", path: "/all-orders", icon: ShoppingCart },
           { name: "PO Comparison", path: "/po-comparison", icon: BarChart3 }
+        ]
+      },
+      {
+        title: "TESTING & DIAGNOSTICS",
+        items: [
+          { name: "Camera Test", path: "/camera-test", icon: Camera },
+          { name: "Weighbridge Test", path: "/weighbridge-test", icon: Scale }
         ]
       },
       {

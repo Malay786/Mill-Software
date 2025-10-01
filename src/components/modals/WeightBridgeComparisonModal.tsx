@@ -139,6 +139,7 @@ export function WeightBridgeComparisonModal({
   const [lastScannedWeight, setLastScannedWeight] = useState<WeightReading | null>(null);
   const [showPortSelection, setShowPortSelection] = useState(false);
   const [connectedDeviceName, setConnectedDeviceName] = useState<string>("");
+  const [liveWeight, setLiveWeight] = useState<WeightReading | null>(null);
 
   // API hooks
   const [createWeightBridgeEntry, { isLoading: isCreatingEntry }] = useCreateWeightBridgeEntryMutation();
@@ -1039,28 +1040,40 @@ export function WeightBridgeComparisonModal({
     setShowPortSelection(false);
     
     try {
-      // Connect to the selected port directly
-      await weighbridgeService.disconnect(); // Ensure clean state
-      
       // Get port info for display
       const portInfo = await weighbridgeService.getPortInfo(port);
       const deviceName = weighbridgeService.identifyDevice(portInfo);
       setConnectedDeviceName(deviceName);
       
-      // Connect using the pre-selected port
-      await weighbridgeService.connect(port);
+      // Try connecting with auto-configuration for Mettler Toledo 8142
+      await weighbridgeService.connectWithAutoConfig(port);
       
       setWeighbridgeConnected(true);
+      
+      // Immediately try to get current weight reading
+      setTimeout(() => {
+        const currentReading = weighbridgeService.getLastReading();
+        if (currentReading) {
+          setLiveWeight(currentReading);
+          console.log('Initial weight reading after connection:', currentReading);
+        }
+      }, 1000); // Wait 1 second for initial data
+      
       show({
         title: "Connected",
-        description: `Successfully connected to ${deviceName}`,
+        description: `Successfully connected to ${deviceName}. The system automatically configured the optimal settings.`,
         variant: 'success',
       });
     } catch (error: any) {
       console.error('Failed to connect to weighbridge:', error);
+      
+      // Show diagnostic information
+      const diagnostics = weighbridgeService.getConnectionDiagnostics();
+      console.log('Connection Diagnostics:', diagnostics);
+      
       show({
         title: "Connection Failed",
-        description: error.message || "Failed to connect to weighbridge. Please check the connection and try again.",
+        description: `${error.message}\n\nPlease check the connection guide for troubleshooting steps.`,
         variant: 'destructive',
       });
       setConnectedDeviceName("");
@@ -1141,6 +1154,36 @@ export function WeightBridgeComparisonModal({
       setIsScanning(false);
     }
   };
+
+  // Real-time weight monitoring
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    
+    if (weighbridgeConnected) {
+      // Poll for weight updates every 200ms for more responsive updates
+      interval = setInterval(() => {
+        const currentReading = weighbridgeService.getLastReading();
+        console.log('Polling for weight updates:', currentReading);
+        
+        if (currentReading) {
+          // Always update if we get a reading, even if it's the same
+          setLiveWeight(currentReading);
+          console.log('Updated live weight:', currentReading.weight, currentReading.unit);
+        } else {
+          console.log('No current reading available');
+        }
+      }, 200);
+    } else {
+      // Clear live weight when disconnected
+      setLiveWeight(null);
+    }
+    
+    return () => {
+      if (interval) {
+        clearInterval(interval);
+      }
+    };
+  }, [weighbridgeConnected]);
 
   // Cleanup weighbridge connection when modal closes
   useEffect(() => {
@@ -1437,6 +1480,60 @@ export function WeightBridgeComparisonModal({
                         <p className="text-muted-foreground text-xs mt-1">
                           Last scanned: {lastScannedWeight.weight} {lastScannedWeight.unit} at {lastScannedWeight.timestamp.toLocaleTimeString()}
                         </p>
+                      )}
+                      {/* Live Weight Display */}
+                      {weighbridgeConnected && liveWeight && (
+                        <div className="mt-2 p-2 bg-green-50 border border-green-200 rounded-md">
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <p className="text-green-800 font-medium text-sm">Live Weight:</p>
+                              <p className="text-green-900 font-bold text-lg">
+                                {liveWeight.weight} {liveWeight.unit}
+                                {liveWeight.stable ? (
+                                  <span className="ml-2 text-green-600 text-xs">✓ Stable</span>
+                                ) : (
+                                  <span className="ml-2 text-yellow-600 text-xs">⚡ Changing</span>
+                                )}
+                              </p>
+                              <p className="text-green-600 text-xs">
+                                Updated: {liveWeight.timestamp.toLocaleTimeString()}
+                              </p>
+                              {/* Debug info */}
+                              <p className="text-gray-500 text-xs">
+                                Raw: {JSON.stringify(liveWeight.raw?.substring(0, 20))}
+                                {(liveWeight as any)?.foxProValue !== undefined && (
+                                  <span className="ml-2">FoxPro: {(liveWeight as any).foxProValue}</span>
+                                )}
+                              </p>
+                            </div>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="default"
+                              onClick={() => {
+                                setComparisonData(prev => ({
+                                  ...prev,
+                                  grossWeight: liveWeight.weight.toString()
+                                }));
+                                show({
+                                  title: "Weight Updated",
+                                  description: `Gross weight set to ${liveWeight.weight} ${liveWeight.unit}`,
+                                  variant: 'success',
+                                });
+                              }}
+                              className="bg-green-600 hover:bg-green-700"
+                            >
+                              Use This Weight
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                      
+                      {/* Debug: Show connection status */}
+                      {weighbridgeConnected && (
+                        <div className="mt-1 text-xs text-gray-500">
+                          Debug: Connected={weighbridgeConnected.toString()}, LiveWeight={liveWeight ? 'exists' : 'null'}
+                        </div>
                       )}
                     </div>
 
