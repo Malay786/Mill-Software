@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CheckCircle, XCircle, AlertTriangle, Scale, Truck } from "lucide-react";
 import { WeightBridgeComprehensiveEntry } from "@/store/api/types";
 import { useUpdateBalSaudaMutation, useCompletePurchaseOrderMutation, useGetAllWeightBridgeEntriesWithDeductionsQuery } from "@/store/api";
@@ -90,7 +91,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
 
       const firstEntry = entries[0];
       const poWeight = firstEntry.purchase_order?.total_quantity || 0;
-      const totalBillWeight = entries.reduce((sum, entry) => sum + (entry.bill_weight || 0), 0);
+      const totalBillWeight = entries.filter(entry => entry.qa_status).reduce((sum, entry) => sum + (entry.bill_weight || 0), 0);
       const difference = Math.abs(poWeight - totalBillWeight);
       const tolerance = 5; // 5 quintals tolerance
       const isValid = difference <= tolerance && totalBillWeight >= poWeight;
@@ -299,349 +300,339 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
 
 
           {!loadingEntries && entries.length > 0 && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Purchase Order Details */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg text-primary">Purchase Order Details</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label className="text-sm font-medium text-muted-foreground">PO Number</Label>
-                    <p className="text-base font-medium">{poNumber}</p>
-                  </div>
-                  <div>
-                    <Label className="text-sm font-medium text-muted-foreground">PO Date</Label>
-                    <p className="text-base font-medium">
-                      {firstEntry?.purchase_order?.po_date ? formatDate(firstEntry.purchase_order.po_date) : "N/A"}
-                    </p>
-                  </div>
-                </div>
+            <div className="space-y-6">
+              {/* Top Section - PO Details and Current Entry Side by Side */}
+              <div className="flex gap-4">
+                {/* Left Side - PO Details */}
+                <Card className="flex-1">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-base text-primary">Purchase Order Details</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <p className="text-xs text-muted-foreground">PO Number</p>
+                        <p className="font-medium text-sm">{poNumber}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">PO Date</p>
+                        <p className="font-medium text-sm">
+                          {firstEntry?.purchase_order?.po_date ? formatDate(firstEntry.purchase_order.po_date) : "N/A"}
+                        </p>
+                      </div>
+                    </div>
 
-                <div className="grid grid-cols-1 gap-4">
-                  <div>
-                    <Label className="text-sm font-medium text-muted-foreground">Status</Label>
-                    <Badge 
-                      variant={firstEntry?.purchase_order?.status === 'CLOSED' ? 'default' : 'outline'}
-                      className={firstEntry?.purchase_order?.status === 'CLOSED' ? 'bg-green-100 text-green-800 border-green-200' : ''}
-                    >
-                      {firstEntry?.purchase_order?.status || "N/A"}
-                      {firstEntry?.purchase_order?.status === 'CLOSED' && " ✓"}
-                    </Badge>
-                  </div>
-                </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <p className="text-xs text-muted-foreground">Supplier</p>
+                        <p className="font-medium text-sm">{firstEntry?.supplier?.name || "N/A"}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Broker</p>
+                        <p className="font-medium text-sm">{firstEntry?.purchase_order?.broker_name || "N/A"}</p>
+                      </div>
+                    </div>
 
-                <div className="grid grid-cols-1 gap-4">
-                  <div>
-                    <Label className="text-sm font-medium text-muted-foreground">Broker</Label>
-                    <p className="text-base font-medium">{firstEntry?.purchase_order?.broker_name || "N/A"}</p>
-                  </div>
-                </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <p className="text-xs text-muted-foreground">PO Rate</p>
+                        <p className="font-medium text-sm text-blue-600">{formatCurrency(firstEntry?.po_rate || 0)}/qtl</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Status</p>
+                        <Badge 
+                          variant={firstEntry?.purchase_order?.status === 'CLOSED' ? 'default' : 'outline'}
+                          className={firstEntry?.purchase_order?.status === 'CLOSED' ? 'bg-green-100 text-green-800 border-green-200' : ''}
+                        >
+                          {firstEntry?.purchase_order?.status || "N/A"}
+                          {firstEntry?.purchase_order?.status === 'CLOSED' && " ✓"}
+                        </Badge>
+                      </div>
+                    </div>
 
-                <div>
-                  <Label className="text-sm font-medium text-muted-foreground">Total Quantity (PO)</Label>
-                  <p className="text-2xl font-bold text-primary">
-                    {formatNumber(firstEntry?.purchase_order?.total_quantity || 0)} qtl
-                  </p>
-                </div>
-
-                <div>
-                  <Label className="text-sm font-medium text-muted-foreground">Total Amount (PO)</Label>
-                  <p className="text-xl font-semibold text-primary">
-                    {formatCurrency(firstEntry?.purchase_order?.total_amount || 0)}
-                  </p>
-                </div>
-
-                {/* Order Items */}
-                {firstEntry?.purchase_order?.order_items && firstEntry.purchase_order.order_items.length > 0 && (
-                  <div>
-                    <Label className="text-sm font-medium text-muted-foreground">Order Items</Label>
-                    <div className="mt-2 space-y-2">
-                      {firstEntry.purchase_order.order_items.map((item, index) => (
-                        <div key={index} className="p-3 border rounded-lg bg-gray-50">
-                          <div className="grid grid-cols-3 gap-2 text-sm">
-                            <div>
-                              <span className="font-medium">Product:</span> {item.product_name || "N/A"}
-                            </div>
-                            <div>
-                              <span className="font-medium">Qty:</span> {formatNumber(item.quantity)} qtl
-                            </div>
-                            <div>
-                              <span className="font-medium">Rate:</span> {formatCurrency(item.rate)}
-                            </div>
-                          </div>
-                          <div className="mt-1 text-sm">
-                            <span className="font-medium">Total:</span> {formatCurrency(item.total_value)}
-                          </div>
+                    <div className="border-t pt-3">
+                      <div className="space-y-2">
+                        <div className="flex justify-between items-center">
+                          <span className="text-xs text-muted-foreground">PO Total Weight</span>
+                          <span className="font-bold text-blue-600">{formatNumber(firstEntry?.purchase_order?.total_quantity || 0)} qtl</span>
                         </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Truck Entry Details */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg text-blue-600">
-                  <div className="flex items-center gap-2">
-                    <Truck className="h-5 w-5" />
-                    {entries.length === 1 ? "Truck Entry Details" : `Truck Entries (${entries.length})`}
-                  </div>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {entries.length === 1 ? (
-                  // Single entry display
-                  <>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <Label className="text-sm font-medium text-muted-foreground">Vehicle Number</Label>
-                        <p className="text-base font-medium">{firstEntry?.vehicle_no}</p>
-                      </div>
-                      <div>
-                        <Label className="text-sm font-medium text-muted-foreground">Entry Time</Label>
-                        <p className="text-base font-medium">{formatDate(firstEntry?.entry_time || "")}</p>
+                        <div className="flex justify-between items-center">
+                          <span className="text-xs text-muted-foreground">Total Bill Weight (QA Passed)</span>
+                          <span className="font-bold text-green-600">{formatNumber(entries.filter(entry => entry.qa_status).reduce((sum, entry) => sum + (entry.bill_weight || 0), 0))} qtl</span>
+                        </div>
+                        <div className="flex justify-between items-center">
+                          <span className="text-xs text-muted-foreground">Total Amount</span>
+                          <span className="font-bold text-primary">{formatCurrency(firstEntry?.purchase_order?.total_amount || 0)}</span>
+                        </div>
                       </div>
                     </div>
+                  </CardContent>
+                </Card>
 
-                    <div className="grid grid-cols-2 gap-4">
+                {/* Right Side - Current Entry Details */}
+                <Card className="flex-1">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-base flex items-center justify-between">
+                      <span>Current Entry Details</span>
+                      <Badge variant="default" className="text-xs">
+                        Order #{firstEntry?.order}
+                      </Badge>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <Label className="text-sm font-medium text-muted-foreground">Supplier</Label>
-                        <p className="text-base font-medium">{firstEntry?.supplier?.name}</p>
+                        <p className="text-xs text-muted-foreground">Vehicle No</p>
+                        <p className="font-medium">{firstEntry?.vehicle_no}</p>
                       </div>
                       <div>
-                        <Label className="text-sm font-medium text-muted-foreground">License No</Label>
-                        <p className="text-base font-medium">{firstEntry?.supplier?.license_no}</p>
+                        <p className="text-xs text-muted-foreground">Entry Time</p>
+                        <p className="font-medium text-sm">{formatDate(firstEntry?.entry_time || "")}</p>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <Label className="text-sm font-medium text-muted-foreground">Bill Number</Label>
-                        <p className="text-base font-medium">{firstEntry?.bill_no || "N/A"}</p>
+                        <p className="text-xs text-muted-foreground">Bill No</p>
+                        <p className="font-medium">{firstEntry?.bill_no || 'N/A'}</p>
                       </div>
                       <div>
-                        <Label className="text-sm font-medium text-muted-foreground">Bag Quantity</Label>
-                        <p className="text-base font-medium">{formatNumber(firstEntry?.bag_quantity || 0)}</p>
-                      </div>
-                    </div>
-
-                    <div>
-                      <Label className="text-sm font-medium text-muted-foreground">Bill Weight</Label>
-                      <p className="text-2xl font-bold text-blue-600">
-                        {formatNumber(firstEntry?.bill_weight || 0)} qtl
-                      </p>
-                    </div>
-
-                    <div>
-                      <Label className="text-sm font-medium text-muted-foreground">Bill Amount</Label>
-                      <p className="text-xl font-semibold text-blue-600">
-                        {formatCurrency(firstEntry?.bill_amount || 0)}
-                      </p>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <Label className="text-sm font-medium text-muted-foreground">Bill Rate per Quintal</Label>
-                        <p className="text-base font-medium">{formatCurrency(firstEntry?.rate || 0)}</p>
-                      </div>
-                      <div>
-                        <Label className="text-sm font-medium text-muted-foreground">PO Rate per Quintal</Label>
-                        <p className="text-base font-medium">{formatCurrency(firstEntry?.po_rate || 0)}</p>
+                        <p className="text-xs text-muted-foreground">Bill Rate</p>
+                        <p className="font-medium text-sm">
+                          {firstEntry?.rate ? (
+                            <span className={parseFloat(firstEntry.rate) > parseFloat(firstEntry?.po_rate || "0") ? "text-red-600 font-bold" : ""}>
+                              {formatCurrency(firstEntry.rate)}/qtl
+                            </span>
+                          ) : 'N/A'}
+                        </p>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <Label className="text-sm font-medium text-muted-foreground">Truck Status</Label>
-                        <Badge variant={firstEntry?.truckout ? "destructive" : "default"}>
-                          {firstEntry?.truckout ? "Truck Out" : "Truck In"}
+                    <div className="border-t pt-3">
+                      <div className="space-y-2">
+                        <div className="flex justify-between items-center">
+                          <span className="text-xs text-muted-foreground">Bill Weight</span>
+                          <span className="font-bold text-blue-600">{formatNumber(firstEntry?.bill_weight || 0)} qtl</span>
+                        </div>
+                        <div className="flex justify-between items-center">
+                          <span className="text-xs text-muted-foreground">Bill Amount</span>
+                          <span className="font-bold text-green-600">{formatCurrency(firstEntry?.bill_amount || 0)}</span>
+                        </div>
+                        
+                        {/* Detailed Deductions */}
+                        {firstEntry?.deduction && (
+                          <>
+                            <div className="border-t pt-2 mt-2">
+                              <div className="text-xs font-semibold text-muted-foreground mb-1">DEDUCTIONS:</div>
+                              
+                              <div className="grid grid-cols-2 gap-1 text-xs">
+                                <div className="flex justify-between">
+                                  <span>Dalali:</span>
+                                  <span>{formatCurrency(firstEntry.deduction.dalali_amount || 0)}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span>Labour:</span>
+                                  <span>{formatCurrency(firstEntry.deduction.labour_amount || 0)}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span>Quality:</span>
+                                  <span>{formatCurrency(firstEntry.deduction.quality_deduction || 0)}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span>TDS:</span>
+                                  <span>{formatCurrency(firstEntry.deduction.tds_amount || 0)}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span>Bardana:</span>
+                                  <span>{formatCurrency(firstEntry.deduction.bardana_deduction || 0)}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span>CD1%:</span>
+                                  <span>{formatCurrency(firstEntry.deduction.cd1_percentage_amount || 0)}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span>Variation:</span>
+                                  <span>{formatCurrency(firstEntry.deduction.variation_deduction_amount || 0)}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span>Bill Extra:</span>
+                                  <span>{formatCurrency(firstEntry.deduction.bill_extra || 0)}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span>Bank Commission:</span>
+                                  <span>{formatCurrency(firstEntry.deduction.bank_commission || 0)}</span>
+                                </div>
+                              </div>
+                              
+                              <div className="flex justify-between items-center pt-1 border-t">
+                                <span className="text-xs font-semibold text-muted-foreground">Total Deduction:</span>
+                                <span className="font-bold text-red-600">
+                                  {formatCurrency(firstEntry.deduction.total_deduction_amount || 0)}
+                                </span>
+                              </div>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-2">
+                      <div className="flex gap-2">
+                        <Badge variant={firstEntry?.truckout ? "default" : "secondary"} className="text-xs">
+                          <Truck className="h-3 w-3 mr-1" />
+                          {firstEntry?.truckout ? "Out" : "In"}
                         </Badge>
-                      </div>
-                      <div>
-                        <Label className="text-sm font-medium text-muted-foreground">QA Status</Label>
-                        <Badge variant={firstEntry?.qa_status ? "default" : "secondary"}>
-                          {firstEntry?.qa_status ? "QA Passed" : "QA Pending"}
-                        </Badge>
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  // Multiple entries display
-                  <>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <Label className="text-sm font-medium text-muted-foreground">Total Entries</Label>
-                        <p className="text-base font-medium">{entries.length} trucks</p>
-                      </div>
-                      <div>
-                        <Label className="text-sm font-medium text-muted-foreground">Supplier</Label>
-                        <p className="text-base font-medium">{firstEntry?.supplier?.name}</p>
+                        {firstEntry?.qa_status && (
+                          <Badge variant="outline" className="text-xs">
+                            QA ✓
+                          </Badge>
+                        )}
                       </div>
                     </div>
+                  </CardContent>
+                </Card>
+              </div>
 
-                    <div>
-                      <Label className="text-sm font-medium text-muted-foreground">Total Bill Weight</Label>
-                      <p className="text-2xl font-bold text-blue-600">
-                        {formatNumber(entries.reduce((sum, entry) => sum + (entry.bill_weight || 0), 0))} qtl
-                      </p>
-                    </div>
-
-                    <div>
-                      <Label className="text-sm font-medium text-muted-foreground">Total Bill Amount</Label>
-                      <p className="text-xl font-semibold text-blue-600">
-                        {formatCurrency(entries.reduce((sum, entry) => sum + (entry.bill_amount || 0), 0))}
-                      </p>
-                    </div>
-
-                    <div>
-                      <Label className="text-sm font-medium text-muted-foreground">Total Bags</Label>
-                      <p className="text-base font-medium">
-                        {formatNumber(entries.reduce((sum, entry) => sum + (entry.bag_quantity || 0), 0))}
-                      </p>
-                    </div>
-
-                    {/* Individual Entries List */}
-                    <div>
-                      <Label className="text-sm font-medium text-muted-foreground">Individual Entries with Details</Label>
-                      <div className="mt-2 space-y-3 max-h-96 overflow-y-auto border rounded-lg p-2">
-                        {entries.map((entry, index) => (
-                          <div 
-                            key={entry.weight_entry_id} 
-                            className={`p-4 border-2 rounded-lg ${
-                              entry.weight_entry_id === firstEntry?.weight_entry_id 
-                                ? 'bg-blue-50 border-blue-300' 
-                                : 'bg-gray-50 border-gray-200'
-                            }`}
-                          >
-                            {/* Header with vehicle and current indicator */}
-                            <div className="flex items-center justify-between mb-3">
-                              <div className="flex items-center gap-2">
-                                <Badge 
-                                  variant={entry.weight_entry_id === firstEntry?.weight_entry_id ? "default" : "outline"}
-                                  className={entry.weight_entry_id === firstEntry?.weight_entry_id ? "bg-blue-600" : ""}
-                                >
+              {/* Bottom Section - All Other Entries Table */}
+              {entries.length > 1 && (
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-base">
+                      Previous Entries - QA Passed ({entries.filter(entry => entry.weight_entry_id !== firstEntry?.weight_entry_id && entry.qa_status).length})
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="p-0">
+                    <div className="max-h-[500px] overflow-y-auto">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead className="w-[60px]">Order</TableHead>
+                            <TableHead>Vehicle No</TableHead>
+                            <TableHead>Entry Time</TableHead>
+                            <TableHead>Bill No</TableHead>
+                            <TableHead>Bill Weight</TableHead>
+                            <TableHead>Bill Rate</TableHead>
+                            <TableHead>Amount</TableHead>
+                            <TableHead>Deductions</TableHead>
+                            <TableHead>Bal Sauda</TableHead>
+                            <TableHead>Total Deduction</TableHead>
+                            <TableHead>Status</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {entries
+                            .filter(entry => entry.weight_entry_id !== firstEntry?.weight_entry_id && entry.qa_status)
+                            .sort((a, b) => b.order - a.order)
+                            .map((entry) => (
+                            <TableRow key={entry.weight_entry_id}>
+                              <TableCell>
+                                <Badge variant="outline" className="text-xs">
                                   #{entry.order}
                                 </Badge>
-                                <span className="font-bold text-lg">{entry.vehicle_no}</span>
-                                {entry.weight_entry_id === firstEntry?.weight_entry_id && (
-                                  <Badge className="bg-green-600 text-white">CURRENT</Badge>
+                              </TableCell>
+                              <TableCell className="font-medium">{entry.vehicle_no}</TableCell>
+                              <TableCell className="text-sm">{formatDate(entry.entry_time)}</TableCell>
+                              <TableCell>{entry.bill_no || '-'}</TableCell>
+                              <TableCell className="font-medium">{formatNumber(entry.bill_weight)} qtl</TableCell>
+                              <TableCell>
+                                {entry.rate ? (
+                                  <span className={parseFloat(entry.rate) > parseFloat(firstEntry?.po_rate || "0") ? "text-red-600 font-medium" : ""}>
+                                    {formatCurrency(entry.rate)}
+                                  </span>
+                                ) : '-'}
+                              </TableCell>
+                              <TableCell className="font-medium text-green-600">
+                                {formatCurrency(entry.bill_amount)}
+                              </TableCell>
+                              <TableCell>
+                                {entry.deduction ? (
+                                  <div className="text-xs space-y-1">
+                                    <div className="flex justify-between">
+                                      <span>Dalali:</span>
+                                      <span>{formatCurrency(entry.deduction.dalali_amount || 0)}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                      <span>Labour:</span>
+                                      <span>{formatCurrency(entry.deduction.labour_amount || 0)}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                      <span>Quality:</span>
+                                      <span>{formatCurrency(entry.deduction.quality_deduction || 0)}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                      <span>TDS:</span>
+                                      <span>{formatCurrency(entry.deduction.tds_amount || 0)}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                      <span>Bardana:</span>
+                                      <span>{formatCurrency(entry.deduction.bardana_deduction || 0)}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                      <span>CD1%:</span>
+                                      <span>{formatCurrency(entry.deduction.cd1_percentage_amount || 0)}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                      <span>Variation:</span>
+                                      <span>{formatCurrency(entry.deduction.variation_deduction_amount || 0)}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                      <span>Bill Extra:</span>
+                                      <span>{formatCurrency(entry.deduction.bill_extra || 0)}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                      <span>Bank Commission:</span>
+                                      <span>{formatCurrency(entry.deduction.bank_commission || 0)}</span>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">No deductions</span>
                                 )}
-                              </div>
-                              <div className="text-right">
-                                <div className="text-sm text-muted-foreground">{formatDate(entry.entry_time)}</div>
-                              </div>
-                            </div>
-                            
-                            {/* Weight and Amount Info */}
-                            <div className="grid grid-cols-3 gap-2 mb-2">
-                              <div>
-                                <p className="text-xs text-muted-foreground">Bill Weight</p>
-                                <p className="text-sm font-semibold">{formatNumber(entry.bill_weight)} qtl</p>
-                              </div>
-                              <div>
-                                <p className="text-xs text-muted-foreground">Bill Amount</p>
-                                <p className="text-sm font-semibold">{formatCurrency(entry.bill_amount)}</p>
-                              </div>
-                              <div>
-                                <p className="text-xs text-muted-foreground">Rate</p>
-                                <p className="text-sm font-semibold">{formatCurrency(entry.rate)}/qtl</p>
-                              </div>
-                            </div>
-
-                            {/* Deduction Details */}
-                            {entry.deduction && (
-                              <div className="border-t pt-2 mt-2">
-                                <p className="text-xs font-semibold text-muted-foreground mb-2">DEDUCTIONS:</p>
-                                <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-                                  {/* Dalali */}
-                                  <div className="flex justify-between">
-                                    <span>Dalali:</span>
-                                    <span className="font-medium">{formatCurrency(entry.deduction.dalali_amount || 0)}</span>
-                                  </div>
-                                  
-                                  {/* Labour */}
-                                  <div className="flex justify-between">
-                                    <span>Labour:</span>
-                                    <span className="font-medium">{formatCurrency(entry.deduction.labour_amount || 0)}</span>
-                                  </div>
-                                  
-                                  {/* Quality Deduction */}
-                                  <div className="flex justify-between">
-                                    <span>Quality:</span>
-                                    <span className="font-medium">{formatCurrency(entry.deduction.quality_deduction || 0)}</span>
-                                  </div>
-                                  
-                                  {/* Bardana Deduction */}
-                                  <div className="flex justify-between">
-                                    <span>Bardana:</span>
-                                    <span className="font-medium">{formatCurrency(entry.deduction.bardana_deduction || 0)}</span>
-                                  </div>
-                                  
-                                  {/* Variation Deduction */}
-                                  <div className="flex justify-between">
-                                    <span>Variation:</span>
-                                    <span className="font-medium">{formatCurrency(entry.deduction.variation_deduction_amount || 0)}</span>
-                                  </div>
-                                  
-                                  {/* CD1 Percentage */}
-                                  <div className="flex justify-between">
-                                    <span>CD1%:</span>
-                                    <span className="font-medium">{formatCurrency(entry.deduction.cd1_percentage_amount || 0)}</span>
-                                  </div>
-                                  
-                                  {/* TDS */}
-                                  <div className="flex justify-between">
-                                    <span>TDS:</span>
-                                    <span className="font-medium">{formatCurrency(entry.deduction.tds_amount || 0)}</span>
-                                  </div>
-                                  
-                                  {/* Bill Extra */}
-                                  <div className="flex justify-between">
-                                    <span>Bill Extra:</span>
-                                    <span className="font-medium">{formatCurrency(entry.deduction.bill_extra || 0)}</span>
-                                  </div>
-                                  
-                                  {/* Bank Commission */}
-                                  <div className="flex justify-between">
-                                    <span>Bank Commission:</span>
-                                    <span className="font-medium">{formatCurrency(entry.deduction.bank_commission || 0)}</span>
-                                  </div>
+                              </TableCell>
+                              <TableCell>
+                                {entry.deduction ? (
+                                  <span className="font-medium text-yellow-600">
+                                    {formatCurrency(entry.deduction.bal_sauda || 0)}
+                                  </span>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">-</span>
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                {entry.deduction ? (
+                                  <span className="font-bold text-red-600">
+                                    {formatCurrency(entry.deduction.total_deduction_amount || 0)}
+                                  </span>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">-</span>
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex gap-1">
+                                  {entry.truckout ? (
+                                    <Badge variant="default" className="text-xs">
+                                      Out
+                                    </Badge>
+                                  ) : (
+                                    <Badge variant="secondary" className="text-xs">
+                                      In
+                                    </Badge>
+                                  )}
+                                  {entry.qa_status && (
+                                    <Badge variant="outline" className="text-xs bg-green-100 text-green-800">
+                                      QA ✓
+                                    </Badge>
+                                  )}
                                 </div>
-                                
-                                {/* Bal Sauda - Always show */}
-                                <div className="mt-2 p-2 bg-yellow-100 rounded">
-                                  <div className="flex justify-between items-center">
-                                    <span className="text-xs font-semibold">BAL SAUDA:</span>
-                                    <span className="text-sm font-bold text-yellow-700">
-                                      {formatCurrency(entry.deduction.bal_sauda || 0)}
-                                    </span>
-                                  </div>
-                                </div>
-                                
-                                {/* Total Deduction */}
-                                <div className="mt-2 pt-2 border-t">
-                                  <div className="flex justify-between items-center">
-                                    <span className="text-xs font-semibold">TOTAL DEDUCTION:</span>
-                                    <span className="text-sm font-bold text-red-600">
-                                      {formatCurrency(entry.deduction.total_deduction_amount || 0)}
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
                     </div>
-                  </>
-                )}
-              </CardContent>
-            </Card>
-          </div>
+                  </CardContent>
+                </Card>
+              )}
+            </div>
           )}
 
           {/* Weight Comparison Summary */}
@@ -768,7 +759,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                               marketRateCalc = 0;
                               action = 'equal';
                             }
-                          } else if (actualWeight > poWeight && actualWeight <= poWeight + variance) {
+                          } else if (actualWeight > poWeight) {
                             // Actual Weight > PO Weight (within variance of +5)
                             if (marketRate < poRate) {
                               // Current Rate < PO Rate
