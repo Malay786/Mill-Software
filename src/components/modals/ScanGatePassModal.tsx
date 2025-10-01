@@ -205,7 +205,10 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
       gatePassData.gatePassNo
     ];
 
-    return requiredFields.every(field => field && field.trim() !== "");
+    return requiredFields.every(field => {
+      const stringValue = String(field || '');
+      return stringValue.trim() !== "";
+    });
   };
 
   const handleValidateAndSave = async () => {
