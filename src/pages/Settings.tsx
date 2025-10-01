@@ -140,9 +140,33 @@ export default function Settings() {
       }
     } catch (error: any) {
       console.error("Error updating config:", error);
+
+      // Extract backend errors into a readable string
+      const data = error?.data;
+      let description = 'Failed to update labour factor. Please try again.';
+      if (data) {
+        if (typeof data.detail === 'string') {
+          description = data.detail;
+        } else if (typeof data.message === 'string') {
+          description = data.message;
+        } else if (typeof data === 'object') {
+          try {
+            // Flatten field errors like { field: ["msg1", "msg2"], ... }
+            const parts: string[] = [];
+            Object.entries(data).forEach(([key, val]) => {
+              const msgs = Array.isArray(val) ? val.join(', ') : String(val);
+              parts.push(`${key}: ${msgs}`);
+            });
+            if (parts.length) description = parts.join(' | ');
+          } catch {}
+        }
+      } else if (error?.message) {
+        description = error.message;
+      }
+
       show({
         title: "Error",
-        description: error?.data?.message || error?.message || "Failed to update labour factor",
+        description,
         variant: "destructive"
       });
     } finally {

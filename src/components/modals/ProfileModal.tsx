@@ -122,9 +122,46 @@ export function ProfileModal({ open, onOpenChange }: ProfileModalProps) {
         variant: 'success',
       });
     } catch (error: any) {
+      console.log('Profile update error:', error); // Debug log
+
+      // Extract backend errors into a readable string
+      const data = error?.data;
+      let description = 'Failed to update profile. Please try again.';
+
+      if (data) {
+        // Check for Django REST framework validation errors (direct field errors)
+        if (typeof data === 'object' && !data.detail && !data.message) {
+          try {
+            // Handle field errors like { "email": ["error msg"], "phone": ["error msg"] }
+            const parts: string[] = [];
+            Object.entries(data).forEach(([key, val]) => {
+              if (Array.isArray(val)) {
+                const msgs = val.join(', ');
+                parts.push(`${key}: ${msgs}`);
+              } else if (typeof val === 'string') {
+                parts.push(`${key}: ${val}`);
+              }
+            });
+            if (parts.length > 0) {
+              description = parts.join(' | ');
+            }
+          } catch (e) {
+            console.error('Error parsing field errors:', e);
+          }
+        } else if (typeof data.detail === 'string') {
+          description = data.detail;
+        } else if (typeof data.message === 'string') {
+          description = data.message;
+        } else if (typeof data.error === 'string') {
+          description = data.error;
+        }
+      } else if (error?.message) {
+        description = error.message;
+      }
+
       show({
         title: "Error",
-        description: error.data?.detail || error.message || "Failed to update profile",
+        description,
         variant: 'destructive',
       });
     }
@@ -151,7 +188,7 @@ export function ProfileModal({ open, onOpenChange }: ProfileModalProps) {
     }
 
     try {
-      const result = await changePassword({
+      await changePassword({
         userId: profile.user_id,
         data: {
           old_password: passwordForm.old_password,
@@ -172,9 +209,46 @@ export function ProfileModal({ open, onOpenChange }: ProfileModalProps) {
         new_password_confirm: ""
       });
     } catch (error: any) {
+      console.log('Change password error:', error); // Debug log
+
+      // Extract backend errors into a readable string
+      const data = error?.data;
+      let description = 'Failed to change password. Please try again.';
+
+      if (data) {
+        // Check for Django REST framework validation errors (direct field errors)
+        if (typeof data === 'object' && !data.detail && !data.message) {
+          try {
+            // Handle field errors like { "old_password": ["error msg"], "new_password": ["error msg"] }
+            const parts: string[] = [];
+            Object.entries(data).forEach(([key, val]) => {
+              if (Array.isArray(val)) {
+                const msgs = val.join(', ');
+                parts.push(`${key}: ${msgs}`);
+              } else if (typeof val === 'string') {
+                parts.push(`${key}: ${val}`);
+              }
+            });
+            if (parts.length > 0) {
+              description = parts.join(' | ');
+            }
+          } catch (e) {
+            console.error('Error parsing field errors:', e);
+          }
+        } else if (typeof data.detail === 'string') {
+          description = data.detail;
+        } else if (typeof data.message === 'string') {
+          description = data.message;
+        } else if (typeof data.error === 'string') {
+          description = data.error;
+        }
+      } else if (error?.message) {
+        description = error.message;
+      }
+
       show({
         title: "Error",
-        description: error.data?.detail || error.message || "Failed to change password",
+        description,
         variant: 'destructive',
       });
     }

@@ -116,10 +116,31 @@ export default function UserManagement() {
       name: '',
       email: '',
       phone: '',
-      role: 'DATA_ENTRY',
+      role: 'WEIGHT_OPERATOR',
       password: '',
       password_confirm: '',
     });
+  };
+
+  // Reset edit form
+  const resetEditForm = () => {
+    setEditFormData({
+      name: '',
+      email: '',
+      phone: '',
+      role: 'WEIGHT_OPERATOR',
+      is_active: true,
+    });
+    setSelectedUser(null);
+  };
+
+  // Reset password form
+  const resetPasswordForm = () => {
+    setPasswordFormData({
+      new_password: '',
+      new_password_confirm: '',
+    });
+    setSelectedUser(null);
   };
 
   // Handle edit user
@@ -164,9 +185,38 @@ export default function UserManagement() {
         });
       }
     } catch (error: any) {
+      // Extract backend errors into a readable string
+      const data = error?.data;
+      let description = 'Failed to update user status. Please try again.';
+
+      if (data) {
+        if (typeof data === 'object' && !data.detail && !data.message && !data.error) {
+          try {
+            const parts: string[] = [];
+            Object.entries(data).forEach(([key, val]) => {
+              if (Array.isArray(val)) {
+                const msgs = val.join(', ');
+                parts.push(`${key}: ${msgs}`);
+              } else if (typeof val === 'string') {
+                parts.push(`${key}: ${val}`);
+              }
+            });
+            if (parts.length > 0) description = parts.join(' | ');
+          } catch {}
+        } else if (typeof data.detail === 'string') {
+          description = data.detail;
+        } else if (typeof data.message === 'string') {
+          description = data.message;
+        } else if (typeof data.error === 'string') {
+          description = data.error;
+        }
+      } else if (error?.message) {
+        description = error.message;
+      }
+
       show({
         title: 'Error',
-        description: error.data?.detail || 'Failed to update user status',
+        description,
         variant: 'destructive',
       });
     }
@@ -191,9 +241,38 @@ export default function UserManagement() {
         variant: 'success',
       });
     } catch (error: any) {
+      // Extract backend errors into a readable string
+      const data = error?.data;
+      let description = 'Failed to delete user. Please try again.';
+
+      if (data) {
+        if (typeof data === 'object' && !data.detail && !data.message && !data.error) {
+          try {
+            const parts: string[] = [];
+            Object.entries(data).forEach(([key, val]) => {
+              if (Array.isArray(val)) {
+                const msgs = val.join(', ');
+                parts.push(`${key}: ${msgs}`);
+              } else if (typeof val === 'string') {
+                parts.push(`${key}: ${val}`);
+              }
+            });
+            if (parts.length > 0) description = parts.join(' | ');
+          } catch {}
+        } else if (typeof data.detail === 'string') {
+          description = data.detail;
+        } else if (typeof data.message === 'string') {
+          description = data.message;
+        } else if (typeof data.error === 'string') {
+          description = data.error;
+        }
+      } else if (error?.message) {
+        description = error.message;
+      }
+
       show({
         title: 'Error',
-        description: error.data?.detail || 'Failed to delete user',
+        description,
         variant: 'destructive',
       });
     }
@@ -305,30 +384,53 @@ export default function UserManagement() {
       }
     } catch (error: any) {
       console.log('Backend error response:', error);
-      
-      let errorMessage = 'Failed to create user';
-      
-      // Handle different error response formats from backend
-      if (error?.data?.error?.message) {
-        errorMessage = error.data.error.message;
-      } else if (error?.data?.message) {
-        errorMessage = error.data.message;
-      } else if (error?.data?.error) {
-        errorMessage = error.data.error;
+
+      // Extract backend errors into a readable string
+      const data = error?.data;
+      let errorMessage = 'Failed to create user. Please try again.';
+
+      if (data) {
+        // Check for Django REST framework validation errors (direct field errors)
+        if (typeof data === 'object' && !data.detail && !data.message && !data.error) {
+          try {
+            // Handle field errors like { "email": ["error msg"], "phone": ["error msg"] }
+            const parts: string[] = [];
+            Object.entries(data).forEach(([key, val]) => {
+              if (Array.isArray(val)) {
+                const msgs = val.join(', ');
+                parts.push(`${key}: ${msgs}`);
+              } else if (typeof val === 'string') {
+                parts.push(`${key}: ${val}`);
+              }
+            });
+            if (parts.length > 0) {
+              errorMessage = parts.join(' | ');
+            }
+          } catch (e) {
+            console.error('Error parsing field errors:', e);
+          }
+        } else if (typeof data.detail === 'string') {
+          errorMessage = data.detail;
+        } else if (typeof data.message === 'string') {
+          errorMessage = data.message;
+        } else if (typeof data.error === 'string') {
+          errorMessage = data.error;
+        } else if (data.error?.message) {
+          errorMessage = data.error.message;
+        }
       } else if (error?.message) {
         errorMessage = error.message;
-      } else if (error?.status === 400) {
-        errorMessage = 'Bad request - please check your input data';
-      } else if (error?.status === 401) {
-        errorMessage = 'Unauthorized - please login again';
-      } else if (error?.status === 403) {
-        errorMessage = 'Forbidden - you do not have permission';
-      } else if (error?.status === 409) {
-        errorMessage = 'User already exists with this email';
-      } else if (error?.status >= 500) {
-        errorMessage = 'Server error - please try again later';
+      } else {
+        // Fallback for HTTP status codes only if no specific error data
+        if (error?.status === 401) {
+          errorMessage = 'Unauthorized - please login again';
+        } else if (error?.status === 403) {
+          errorMessage = 'Forbidden - you do not have permission';
+        } else if (error?.status >= 500) {
+          errorMessage = 'Server error - please try again later';
+        }
       }
-      
+
       show({
         title: 'Error',
         description: errorMessage,
@@ -382,7 +484,7 @@ export default function UserManagement() {
           variant: 'success',
         });
         setIsEditModalOpen(false);
-        setSelectedUser(null);
+        resetEditForm();
       } else {
         show({
           title: 'Error',
@@ -391,9 +493,38 @@ export default function UserManagement() {
         });
       }
     } catch (error: any) {
+      // Extract backend errors into a readable string
+      const data = error?.data;
+      let description = 'Failed to update user. Please try again.';
+
+      if (data) {
+        if (typeof data === 'object' && !data.detail && !data.message && !data.error) {
+          try {
+            const parts: string[] = [];
+            Object.entries(data).forEach(([key, val]) => {
+              if (Array.isArray(val)) {
+                const msgs = val.join(', ');
+                parts.push(`${key}: ${msgs}`);
+              } else if (typeof val === 'string') {
+                parts.push(`${key}: ${val}`);
+              }
+            });
+            if (parts.length > 0) description = parts.join(' | ');
+          } catch {}
+        } else if (typeof data.detail === 'string') {
+          description = data.detail;
+        } else if (typeof data.message === 'string') {
+          description = data.message;
+        } else if (typeof data.error === 'string') {
+          description = data.error;
+        }
+      } else if (error?.message) {
+        description = error.message;
+      }
+
       show({
         title: 'Error',
-        description: error.data?.detail || 'Failed to update user',
+        description,
         variant: 'destructive',
       });
     }
@@ -452,7 +583,7 @@ export default function UserManagement() {
           variant: 'success',
         });
         setIsPasswordModalOpen(false);
-        setSelectedUser(null);
+        resetPasswordForm();
       } else {
         show({
           title: 'Error',
@@ -461,9 +592,38 @@ export default function UserManagement() {
         });
       }
     } catch (error: any) {
+      // Extract backend errors into a readable string
+      const data = error?.data;
+      let description = 'Failed to change password. Please try again.';
+
+      if (data) {
+        if (typeof data === 'object' && !data.detail && !data.message && !data.error) {
+          try {
+            const parts: string[] = [];
+            Object.entries(data).forEach(([key, val]) => {
+              if (Array.isArray(val)) {
+                const msgs = val.join(', ');
+                parts.push(`${key}: ${msgs}`);
+              } else if (typeof val === 'string') {
+                parts.push(`${key}: ${val}`);
+              }
+            });
+            if (parts.length > 0) description = parts.join(' | ');
+          } catch {}
+        } else if (typeof data.detail === 'string') {
+          description = data.detail;
+        } else if (typeof data.message === 'string') {
+          description = data.message;
+        } else if (typeof data.error === 'string') {
+          description = data.error;
+        }
+      } else if (error?.message) {
+        description = error.message;
+      }
+
       show({
         title: 'Error',
-        description: error.data?.detail || 'Failed to change password',
+        description,
         variant: 'destructive',
       });
     }
@@ -604,7 +764,12 @@ export default function UserManagement() {
       </Card>
 
       {/* Create User Modal */}
-      <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
+      <Dialog open={isCreateModalOpen} onOpenChange={(open) => {
+        setIsCreateModalOpen(open);
+        if (!open) {
+          resetForm();
+        }
+      }}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>Create New User</DialogTitle>
@@ -701,7 +866,12 @@ export default function UserManagement() {
       </Dialog>
 
       {/* Edit User Modal */}
-      <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
+      <Dialog open={isEditModalOpen} onOpenChange={(open) => {
+        setIsEditModalOpen(open);
+        if (!open) {
+          resetEditForm();
+        }
+      }}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>Edit User</DialogTitle>
@@ -777,7 +947,7 @@ export default function UserManagement() {
               variant="outline"
               onClick={() => {
                 setIsEditModalOpen(false);
-                setSelectedUser(null);
+                resetEditForm();
               }}
             >
               Cancel
@@ -793,7 +963,12 @@ export default function UserManagement() {
       </Dialog>
 
       {/* Change Password Modal */}
-      <Dialog open={isPasswordModalOpen} onOpenChange={setIsPasswordModalOpen}>
+      <Dialog open={isPasswordModalOpen} onOpenChange={(open) => {
+        setIsPasswordModalOpen(open);
+        if (!open) {
+          resetPasswordForm();
+        }
+      }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Change Password</DialogTitle>
@@ -828,7 +1003,7 @@ export default function UserManagement() {
               variant="outline"
               onClick={() => {
                 setIsPasswordModalOpen(false);
-                setSelectedUser(null);
+                resetPasswordForm();
               }}
             >
               Cancel
