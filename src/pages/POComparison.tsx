@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Filter, Download, Search, RefreshCw, Scale, ChevronLeft, ChevronRight, AlertCircle, Truck, Eye } from "lucide-react";
+import { Filter, Download, Search, Scale, ChevronLeft, ChevronRight, AlertCircle, Truck, Eye } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -325,10 +325,6 @@ export default function POComparison() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button onClick={() => refetch()} variant="outline" className="flex items-center gap-2">
-            <RefreshCw className="h-4 w-4" />
-            Refresh
-          </Button>
           <Button onClick={exportToCSV} className="flex items-center gap-2">
             <Download className="h-4 w-4" />
             Export CSV
