@@ -116,7 +116,12 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
 
       // Check if bal sauda already exists and mark as satisfied
       const existingBalSauda = firstEntry.deduction?.bal_sauda || 0;
-      if (existingBalSauda > 0) {
+      const isPOClosed = firstEntry?.purchase_order?.status === 'CLOSED';
+
+      // Show market weight data if:
+      // 1. Bal sauda exists (even if 0)
+      // 2. OR if PO is closed (to show the verified summary)
+      if (existingBalSauda > 0 || isPOClosed) {
         // Don't override if balSaudaUpdated is already true (user just verified)
         if (!balSaudaUpdated) {
           setBalSaudaUpdated(true);
@@ -691,7 +696,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
           )}
 
                     {/* Market Weight Section */}
-          {!loadingEntries && entries.length > 0 && weightValidation && !balSaudaUpdated && (
+          {!loadingEntries && entries.length > 0 && weightValidation && !balSaudaUpdated && !isPOCompleted() && (
             <Card>
               <CardHeader>
                 <CardTitle className="text-lg">Bal Sauda Calculation Panel</CardTitle>
@@ -932,11 +937,18 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
           )}
 
 
-          {/* Existing Bal Sauda Display */}
-          {!loadingEntries && entries.length > 0 && weightValidation && balSaudaUpdated && marketWeightData && (
+          {/* Existing Bal Sauda Display - Show when verified OR when PO is closed */}
+          {!loadingEntries && entries.length > 0 && weightValidation && (balSaudaUpdated || isPOCompleted()) && marketWeightData && (
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg">Verified Bal Sauda Summary</CardTitle>
+                <CardTitle className="text-lg flex items-center gap-2">
+                  Verified Bal Sauda Summary
+                  {isPOCompleted() && (
+                    <Badge variant="default" className="bg-green-600">
+                      PO Closed ✓
+                    </Badge>
+                  )}
+                </CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
@@ -975,14 +987,29 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                             {formatCurrency(marketWeightData.verifyBalSauda)}
                           </p>
                           <p className="text-sm text-muted-foreground">
-                            Market Rate Based Calculation
+                            {isPOCompleted()
+                              ? "Purchase order completed and verified"
+                              : "Market Rate Based Calculation"
+                            }
                           </p>
                         </div>
                         <Badge variant="outline" className="bg-green-100 text-green-800">
-                          Total ✓
+                          {isPOCompleted() ? "PO Closed ✓" : "Total ✓"}
                         </Badge>
                       </div>
                     </div>
+                  )}
+
+                  {/* Show completion message if PO is closed */}
+                  {isPOCompleted() && (
+                    <Alert className="border-green-200 bg-green-50">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle className="h-4 w-4 text-green-600" />
+                        <AlertDescription className="text-green-800">
+                          This purchase order has been completed and verified. All weight differences have been reconciled with bal sauda adjustments.
+                        </AlertDescription>
+                      </div>
+                    </Alert>
                   )}
                 </div>
               </CardContent>
