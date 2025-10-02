@@ -16,9 +16,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-import { 
-  useGetAllWeightBridgeEntriesWithDeductionsQuery, 
-  useGetSuppliersDropdownQuery 
+import {
+  useGetAllWeightBridgeEntriesWithDeductionsQuery,
+  useGetSuppliersDropdownQuery,
+  useDownloadPanCsvMutation
 } from "@/store/api";
 import { WeightBridgeComprehensiveEntry } from "@/store/api/types";
 import { POMatchModal } from "@/components/modals/POMatchModal";
@@ -155,6 +156,9 @@ export default function POComparison() {
   // Fetch suppliers
   const { data: suppliersResponse, isLoading: suppliersLoading } = useGetSuppliersDropdownQuery();
   const suppliers = suppliersResponse?.data || [];
+
+  // Download PAN mutation
+  const [downloadPanCsv, { isLoading: isDownloadingPan }] = useDownloadPanCsvMutation();
 
   const entries = weightBridgeData?.results || [];
   const totalPages = weightBridgeData?.count ? Math.ceil(weightBridgeData.count / 10) : 0;
@@ -296,6 +300,32 @@ export default function POComparison() {
     a.download = `po_comparison_comprehensive_${new Date().toISOString().split('T')[0]}.csv`;
     a.click();
     window.URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadPan = async () => {
+    try {
+      // Get all entry IDs from current entries
+      const entryIds = entries.map(entry => entry.weight_entry_id);
+
+      if (entryIds.length === 0) {
+        alert('No entries to download');
+        return;
+      }
+
+      // Call the API
+      const blob = await downloadPanCsv({ entry_ids: entryIds }).unwrap();
+
+      // Create download link
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `pan_numbers_${new Date().toISOString().split('T')[0]}.csv`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Error downloading PAN CSV:', error);
+      alert('Error downloading PAN CSV. Please try again.');
+    }
   };
 
   const clearFilters = () => {
@@ -615,7 +645,18 @@ export default function POComparison() {
       {!loading && !error && (
         <Card>
           <CardHeader>
-            <CardTitle>Weight Bridge Entries with Deductions</CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle>Weight Bridge Entries with Deductions</CardTitle>
+              <Button
+                variant="outline"
+                className="flex items-center gap-2"
+                onClick={handleDownloadPan}
+                disabled={isDownloadingPan || entries.length === 0}
+              >
+                <Download className="h-4 w-4" />
+                {isDownloadingPan ? 'Downloading...' : 'Download PAN'}
+              </Button>
+            </div>
           </CardHeader>
           <CardContent>
             <div className="overflow-x-auto">

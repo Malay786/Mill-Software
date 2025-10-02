@@ -265,6 +265,16 @@ export const buildWeightBridgeEndpoints = (builder: EndpointBuilder<any, any, an
     invalidatesTags: ['WeightBridgeEntry'],
   }),
 
+  // Download PAN CSV
+  downloadPanCsv: builder.mutation<Blob, { entry_ids: string[] }>({
+    query: (payload) => ({
+      url: `/weight-bridge/entries/download_pan_csv/`,
+      method: 'POST',
+      body: payload,
+      responseHandler: (response) => response.blob(),
+    }),
+  }),
+
   // Get PO comparison data
   getPOComparison: builder.query<POComparisonData[], POComparisonFilters>({
     query: (filters) => {
