@@ -401,7 +401,7 @@ export function POEntriesModal({
                         </div>
                         <div className="flex justify-between items-center">
                           <span className="text-xs text-muted-foreground">Bill Amount</span>
-                          <span className="font-bold text-green-600">{formatCurrency(currentEntry.total_amt)}</span>
+                          <span className="font-bold text-green-600">{formatCurrency(currentEntry.bill_amount)}</span>
                         </div>
                         
                         {/* Detailed Deductions */}
@@ -537,7 +537,7 @@ export function POEntriesModal({
                                   ) : '-'}
                                 </TableCell>
                                 <TableCell className="font-medium text-green-600">
-                                  {formatCurrency(entry.total_amt)}
+                                  {formatCurrency(entry.bill_amount)}
                                 </TableCell>
                                 <TableCell>
                                   <div className="flex gap-1">
