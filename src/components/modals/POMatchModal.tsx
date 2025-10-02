@@ -226,15 +226,16 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-7xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+      <DialogContent className="max-w-[95vw] w-full max-h-[90vh] overflow-hidden flex flex-col p-0">
+        <DialogHeader className="flex-shrink-0 px-6 pt-6 pb-4">
+          <DialogTitle className="flex items-center gap-2 pr-8">
             <Scale className="h-5 w-5" />
             PO Match Validation - {poNumber}
           </DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-6">
+        <div className="flex-1 overflow-y-auto px-6 pb-6">
+          <div className="space-y-6">
           {/* Loading State */}
           {loadingEntries && (
             <div className="flex justify-center items-center py-8">
@@ -303,7 +304,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
           {!loadingEntries && entries.length > 0 && (
             <div className="space-y-6">
               {/* Top Section - PO Details and Current Entry Side by Side */}
-              <div className="flex gap-4">
+              <div className="flex flex-col lg:flex-row gap-4">
                 {/* Left Side - PO Details */}
                 <Card className="flex-1">
                   <CardHeader className="pb-3">
@@ -503,9 +504,8 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="p-0">
-                    <div className="w-full overflow-x-auto max-w-full">
-                      <div className="min-w-[1200px]">
-                        <Table className="w-full">
+                    <div className="w-full overflow-x-auto">
+                      <Table className="min-w-max">
                           <TableHeader>
                             <TableRow>
                               <TableHead className="w-[60px] sticky left-0 bg-background z-10">Order</TableHead>
@@ -620,8 +620,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                             </TableRow>
                           ))}
                         </TableBody>
-                        </Table>
-                      </div>
+                      </Table>
                     </div>
                   </CardContent>
                 </Card>
@@ -688,7 +687,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
               <CardContent className="space-y-4">
                 <div className="space-y-4">
                   {/* Rate Information Grid */}
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <Label className="text-sm font-medium text-muted-foreground">
                         PO Rate
@@ -993,6 +992,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
               </Button>
             </div>
           )}
+          </div>
         </div>
       </DialogContent>
     </Dialog>
