@@ -587,11 +587,17 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
   };
 
   const handleModalClose = async (openState?: boolean) => {
-    // If openState is false or undefined, show confirmation dialog
+    // Direct cleanup and close without confirmation
     if (openState === false || openState === undefined) {
-      setShowCloseConfirm(true);
-      return;
+      await handleCleanup();
+      resetFormData();
+      onOpenChange(false);
     }
+  };
+
+  const handleOutsideClick = () => {
+    // Show confirmation dialog when clicking outside
+    setShowCloseConfirm(true);
   };
 
   const handleNextModalComplete = () => {
@@ -687,7 +693,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
 
   return (
     <>
-      <Dialog open={open && !showNextModal && !showBiltiModal && !showTruckImageModal} onOpenChange={handleModalClose}>
+      <Dialog open={open && !showNextModal && !showBiltiModal && !showTruckImageModal} onOpenChange={handleOutsideClick}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           {isCleaningUp && (
             <div className="absolute inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center">
