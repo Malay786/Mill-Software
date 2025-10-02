@@ -100,8 +100,6 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
     { remark: "", deduction: "", noOfBags: "" }
   ]);
 
-  // OP/INOP Section - only for admin
-  const [opInopValue, setOpInopValue] = useState<string>("");
 
   // Validation helper functions
   const isValidDecimalNumber = (value: string): boolean => {
@@ -255,19 +253,12 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
         setRemarkRows([{ remark: "", deduction: "", noOfBags: "" }]);
       }
 
-      // Populate OP/INOP value
-      if (existingDeduction.op_inop) {
-        setOpInopValue(existingDeduction.op_inop);
-      } else {
-        setOpInopValue("");
-      }
       } else if (!isLoadingDeduction) {
         // Reset to default values when no existing data
         setProteinRows([{ stackName: "Stack1", proteinContent: "", remark: "", deduction: "", noOfBags: "" }]);
         setMoistureRows([{ stackName: "Stack1", moistureContent: "", remark: "", deduction: "", noOfBags: "" }]);
         setBardanaCountData([{ numberOfBags: "", typeOfBag: "", quality: "", remark: "" }]);
         setRemarkRows([{ remark: "", deduction: "", noOfBags: "" }]);
-        setOpInopValue("");
       }
     }
   }, [existingDeduction, open, isLoadingDeduction]);
@@ -476,7 +467,6 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
                 deduction_percentage: parseFloat(row.deduction) || 0,
                 no_of_bags: Number(row.noOfBags) || 0
               })),
-            op_inop: opInopValue || 'op'
           };
 
           console.log('🔍 Admin create payload:', createPayload);
@@ -552,8 +542,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
         const payload = {
           protein_deductions,
           moisture_deductions,
-          extra_deductions,
-          op_inop: opInopValue || undefined
+          extra_deductions
         };
 
         // Only proceed if there are deductions to update
@@ -635,14 +624,11 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
         </DialogHeader>
 
         <Tabs defaultValue="protein" className="w-full">
-          <TabsList className={`grid w-full ${user?.role === 'ADMIN' ? 'grid-cols-2 md:grid-cols-5' : 'grid-cols-2 md:grid-cols-4'}`}>
+          <TabsList className="grid w-full grid-cols-2 md:grid-cols-4">
             <TabsTrigger value="protein">Protein</TabsTrigger>
             <TabsTrigger value="moisture">Moisture</TabsTrigger>
             <TabsTrigger value="bardana-count">Bardana Count</TabsTrigger>
             <TabsTrigger value="remark">Extra</TabsTrigger>
-            {user?.role === 'ADMIN' && (
-              <TabsTrigger value="op-inop">OP/INOP</TabsTrigger>
-            )}
           </TabsList>
 
           <TabsContent value="protein" className="space-y-4">
@@ -1160,34 +1146,6 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
             </div>
           </TabsContent>
 
-          {user?.role === 'ADMIN' && (
-            <TabsContent value="op-inop" className="space-y-4">
-              <h3 className="text-lg font-semibold">OP/INOP Section</h3>
-              <div className="space-y-4">
-                <div className="grid gap-4">
-                  <div className="grid gap-4 items-center grid-cols-1 md:grid-cols-2">
-                    <div>
-                      <Label htmlFor="opInopSelect" className="text-sm font-medium">Select OP/INOP Status</Label>
-                    </div>
-                    <div>
-                      <Select
-                        value={opInopValue}
-                        onValueChange={(value) => setOpInopValue(value)}
-                      >
-                        <SelectTrigger id="opInopSelect">
-                          <SelectValue placeholder="Select OP/INOP status" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="op">OP</SelectItem>
-                          <SelectItem value="inop">INOP</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </TabsContent>
-          )}
         </Tabs>
 
         <div className="flex flex-col sm:flex-row justify-end gap-2 pt-4 border-t">
