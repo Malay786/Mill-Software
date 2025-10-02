@@ -18,8 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 import {
   useGetAllWeightBridgeEntriesWithDeductionsQuery,
-  useGetSuppliersDropdownQuery,
-  useDownloadPanCsvMutation
+  useGetSuppliersDropdownQuery
 } from "@/store/api";
 import { WeightBridgeComprehensiveEntry } from "@/store/api/types";
 import { POMatchModal } from "@/components/modals/POMatchModal";
@@ -156,9 +155,6 @@ export default function POComparison() {
   // Fetch suppliers
   const { data: suppliersResponse, isLoading: suppliersLoading } = useGetSuppliersDropdownQuery();
   const suppliers = suppliersResponse?.data || [];
-
-  // Download PAN mutation
-  const [downloadPanCsv, { isLoading: isDownloadingPan }] = useDownloadPanCsvMutation();
 
   const entries = weightBridgeData?.results || [];
   const totalPages = weightBridgeData?.count ? Math.ceil(weightBridgeData.count / 10) : 0;
@@ -302,30 +298,41 @@ export default function POComparison() {
     window.URL.revokeObjectURL(url);
   };
 
-  const handleDownloadPan = async () => {
-    try {
-      // Get all entry IDs from current entries
-      const entryIds = entries.map(entry => entry.weight_entry_id);
+  const extractPanFromGst = (gstNo: string): string => {
+    if (!gstNo) return "";
+    const pattern = /[A-Z]{5}[0-9]{4}[A-Z]{1}/;
+    const result = gstNo.match(pattern);
+    return result ? result[0] : "";
+  };
 
-      if (entryIds.length === 0) {
-        alert('No entries to download');
-        return;
-      }
-
-      // Call the API
-      const blob = await downloadPanCsv({ entry_ids: entryIds }).unwrap();
-
-      // Create download link
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `pan_numbers_${new Date().toISOString().split('T')[0]}.csv`;
-      a.click();
-      window.URL.revokeObjectURL(url);
-    } catch (error) {
-      console.error('Error downloading PAN CSV:', error);
-      alert('Error downloading PAN CSV. Please try again.');
+  const handleDownloadPan = () => {
+    if (entries.length === 0) {
+      alert('No entries to download');
+      return;
     }
+
+    // Prepare CSV data with only PAN numbers
+    const headers = ['PAN'];
+
+    const csvData = entries.map((entry) => {
+      const gstNo = entry.supplier?.gst_no || "";
+      const panNo = extractPanFromGst(gstNo);
+      return [panNo];
+    });
+
+    // Create CSV content
+    const csvContent = [headers, ...csvData]
+      .map(row => row.join(','))
+      .join('\n');
+
+    // Create and download file
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `pan_numbers_${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    window.URL.revokeObjectURL(url);
   };
 
   const clearFilters = () => {
@@ -651,10 +658,10 @@ export default function POComparison() {
                 variant="outline"
                 className="flex items-center gap-2"
                 onClick={handleDownloadPan}
-                disabled={isDownloadingPan || entries.length === 0}
+                disabled={entries.length === 0}
               >
                 <Download className="h-4 w-4" />
-                {isDownloadingPan ? 'Downloading...' : 'Download PAN'}
+                Download PAN
               </Button>
             </div>
           </CardHeader>
