@@ -416,6 +416,15 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
               acceptedFormats=".pdf,.jpg,.jpeg,.png"
             />
 
+            {isScanning && (
+              <div className="flex items-center justify-center p-4 bg-blue-50 border border-blue-200 rounded-md">
+                <div className="flex items-center gap-3">
+                  <div className="h-5 w-5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent"></div>
+                  <p className="text-sm text-blue-700 font-medium">Processing 9R document...</p>
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="supplierName">Supplier Name</Label>
