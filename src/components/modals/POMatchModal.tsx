@@ -274,7 +274,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
           )}
 
           {/* Weight Validation Alert */}
-          {!loadingEntries && entries.length > 0 && weightValidation && (
+          {/* {!loadingEntries && entries.length > 0 && weightValidation && (
             <Alert className={weightValidation.isValid ? "border-orange-200 bg-orange-50" : "border-red-200 bg-red-50"}>
               <div className="flex items-center gap-2">
                 {weightValidation.isValid ? (
@@ -287,7 +287,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                 </AlertDescription>
               </div>
             </Alert>
-          )}
+          )} */}
 
           {/* Bal Sauda Update Success Alert */}
           {!loadingEntries && entries.length > 0 && balSaudaUpdated && marketWeightData?.verifyBalSauda > 0 && (
@@ -686,7 +686,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
                     <p className="text-sm text-muted-foreground">
                       {(firstEntry?.deduction?.bal_sauda > 0 || (balSaudaUpdated && marketWeightData?.verifyBalSauda > 0))
                         ? "Difference cleared with bal sauda"
-                        : `Tolerance: ${weightValidation.tolerance} qtl`
+                        : ""
                       }
                     </p>
                   </div>
