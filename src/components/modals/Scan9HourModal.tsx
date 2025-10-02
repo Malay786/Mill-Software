@@ -468,11 +468,6 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
               <div>
                 <Label htmlFor="senderMandiLicense">
                   Sender Mandi License
-                  {initialData?.supplierLicenseNo && (
-                    <span className="text-xs text-muted-foreground ml-2">
-                      (Will be validated against PO supplier license)
-                    </span>
-                  )}
                 </Label>
                 <div className="relative">
                   <Input

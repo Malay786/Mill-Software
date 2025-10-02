@@ -886,11 +886,6 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
               <div>
                 <Label htmlFor="senderGST">
                   Sender GST
-                  {isPOValidated && (
-                    <span className="text-xs text-muted-foreground ml-2">
-                      (Will be validated against PO supplier GST)
-                    </span>
-                  )}
                 </Label>
                 <div className="relative">
                   <Input
