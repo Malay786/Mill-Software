@@ -265,6 +265,16 @@ export const buildWeightBridgeEndpoints = (builder: EndpointBuilder<any, any, an
     invalidatesTags: ['WeightBridgeEntry'],
   }),
 
+  // Bulk update op_inop status
+  bulkUpdateOpInop: builder.mutation<{ message: string; updated_count: number; errors?: string[] }, { updates: Array<{ entry_id: string; op_inop: string }> }>({
+    query: (payload) => ({
+      url: `/weight-bridge/entries/bulk_update_op_inop/`,
+      method: 'POST',
+      body: payload,
+    }),
+    invalidatesTags: ['WeightBridgeEntry'],
+  }),
+
   // Get PO comparison data
   getPOComparison: builder.query<POComparisonData[], POComparisonFilters>({
     query: (filters) => {

@@ -171,6 +171,7 @@ export const {
   useUpdateOperatorDeductionsMutation,
   useAdminUpdateDeductionMutation,
   useUpdateBalSaudaMutation,
+  useBulkUpdateOpInopMutation,
 
   // Weight Bridge Entry Management hooks
   useGetWeightBridgeEntriesQuery,

@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import * as XLSX from 'xlsx';
 import { 
   Table,
   TableBody,
@@ -10,7 +11,7 @@ import {
 } from "@/components/ui/table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Filter, Download, Search, Scale, ChevronLeft, ChevronRight, AlertCircle, Truck, Eye } from "lucide-react";
+import { Filter, Download, Search, Scale, ChevronLeft, ChevronRight, AlertCircle, Truck, Eye, Upload } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,7 +19,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 import {
   useGetAllWeightBridgeEntriesWithDeductionsQuery,
-  useGetSuppliersDropdownQuery
+  useGetSuppliersDropdownQuery,
+  useBulkUpdateOpInopMutation
 } from "@/store/api";
 import { WeightBridgeComprehensiveEntry } from "@/store/api/types";
 import { POMatchModal } from "@/components/modals/POMatchModal";
@@ -155,6 +157,10 @@ export default function POComparison() {
   // Fetch suppliers
   const { data: suppliersResponse, isLoading: suppliersLoading } = useGetSuppliersDropdownQuery();
   const suppliers = suppliersResponse?.data || [];
+
+  // Bulk update mutation
+  const [bulkUpdateOpInop, { isLoading: isUpdating }] = useBulkUpdateOpInopMutation();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const entries = weightBridgeData?.results || [];
   const totalPages = weightBridgeData?.count ? Math.ceil(weightBridgeData.count / 10) : 0;
@@ -333,6 +339,113 @@ export default function POComparison() {
     a.download = `pan_numbers_${new Date().toISOString().split('T')[0]}.csv`;
     a.click();
     window.URL.revokeObjectURL(url);
+  };
+
+  const handlePanStatusUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    try {
+      const data = await file.arrayBuffer();
+      const workbook = XLSX.read(data);
+      const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+
+      // Read without header to see the structure
+      const jsonData = XLSX.utils.sheet_to_json(worksheet) as Array<any>;
+
+      console.log('📊 Excel Data (first 5 rows):', jsonData.slice(0, 5));
+
+      // Create a map of PAN to status
+      const panStatusMap: Record<string, string> = {};
+
+      // Skip the first row if it contains headers
+      const dataRows = jsonData[0]?.__EMPTY === '#' ? jsonData.slice(1) : jsonData;
+
+      dataRows.forEach((row: any) => {
+        // Try different possible column names
+        const pan = row.PAN || row.__EMPTY_1 || row['PAN'] || '';
+        const panStatus = row['PAN Status'] || row.__EMPTY_3 || row['PAN Status'] || '';
+
+        console.log('🔎 Parsing row:', { pan, panStatus, row });
+
+        if (pan && panStatus && typeof pan === 'string' && typeof panStatus === 'string') {
+          const cleanPan = pan.trim().toUpperCase();
+          const cleanStatus = panStatus.trim().toLowerCase() === 'operative' ? 'op' : 'inop';
+          panStatusMap[cleanPan] = cleanStatus;
+          console.log(`✅ Added to map: ${cleanPan} → ${cleanStatus}`);
+        }
+      });
+
+      console.log('🔑 PANs from Excel:', Object.keys(panStatusMap));
+      console.log('📈 Total PANs in Excel:', Object.keys(panStatusMap).length);
+
+      // Match PAN from GST and collect updates
+      const updates: Array<{ entry_id: string; op_inop: string }> = [];
+      const extractedPANs: string[] = [];
+      const matchedPANs: string[] = [];
+      const unmatchedExcelPANs: string[] = [];
+
+      entries.forEach(entry => {
+        const gstNo = entry.supplier?.gst_no || "";
+        const pan = extractPanFromGst(gstNo);
+
+        if (pan) {
+          extractedPANs.push(pan);
+          console.log(`🔍 Entry ${entry.weight_entry_id}: GST=${gstNo} → PAN=${pan}`);
+        }
+
+        if (pan && panStatusMap[pan]) {
+          matchedPANs.push(pan);
+          updates.push({
+            entry_id: entry.weight_entry_id,
+            op_inop: panStatusMap[pan]
+          });
+          console.log(`✅ MATCHED: PAN=${pan} → Status=${panStatusMap[pan]}, Entry ID=${entry.weight_entry_id}`);
+        } else if (pan) {
+          console.log(`❌ NOT MATCHED: PAN=${pan} not found in Excel`);
+        }
+      });
+
+      // Find Excel PANs that weren't matched
+      Object.keys(panStatusMap).forEach(excelPAN => {
+        if (!matchedPANs.includes(excelPAN)) {
+          unmatchedExcelPANs.push(excelPAN);
+        }
+      });
+
+      console.log('📝 Summary:');
+      console.log('- PANs in Excel:', Object.keys(panStatusMap).length);
+      console.log('- PANs extracted from current entries:', extractedPANs.length);
+      console.log('- Matched PANs:', matchedPANs.length);
+      console.log('- Unmatched Excel PANs:', unmatchedExcelPANs);
+      console.log('- Updates to send:', updates);
+
+      if (updates.length === 0) {
+        alert(`No matching PANs found in current entries\n\n` +
+          `Excel PANs: ${Object.keys(panStatusMap).length}\n` +
+          `Current page entries: ${entries.length}\n` +
+          `PANs extracted from entries: ${extractedPANs.length}\n\n` +
+          `Check browser console for details.`);
+        return;
+      }
+
+      // Call bulk update API
+      const result = await bulkUpdateOpInop({ updates }).unwrap();
+
+      alert(`${result.message}${result.errors ? `\n\nWarnings:\n${result.errors.join('\n')}` : ''}`);
+
+      // Refresh the data
+      refetch();
+
+    } catch (error) {
+      console.error('Error processing file:', error);
+      alert('Error processing file. Please check the format and try again.');
+    } finally {
+      // Reset file input
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
   };
 
   const clearFilters = () => {
@@ -654,15 +767,42 @@ export default function POComparison() {
           <CardHeader>
             <div className="flex items-center justify-between">
               <CardTitle>Weight Bridge Entries with Deductions</CardTitle>
-              <Button
-                variant="outline"
-                className="flex items-center gap-2"
-                onClick={handleDownloadPan}
-                disabled={entries.length === 0}
-              >
-                <Download className="h-4 w-4" />
-                Download PAN
-              </Button>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  className="flex items-center gap-2"
+                  onClick={handleDownloadPan}
+                  disabled={entries.length === 0}
+                >
+                  <Download className="h-4 w-4" />
+                  Download PAN
+                </Button>
+                <Button
+                  variant="outline"
+                  className="flex items-center gap-2"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isUpdating || entries.length === 0}
+                >
+                  {isUpdating ? (
+                    <>
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
+                      Updating...
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="h-4 w-4" />
+                      Upload PAN Status
+                    </>
+                  )}
+                </Button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".xlsx,.xls"
+                  className="hidden"
+                  onChange={handlePanStatusUpload}
+                />
+              </div>
             </div>
           </CardHeader>
           <CardContent>
