@@ -5,6 +5,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Check, X } from "lucide-react";
 import { ScannerInput } from "@/components/ScannerInput";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 import { Scan9HourModal } from "./Scan9HourModal";
 import { ScanAnugyaPatraModal } from "./ScanAnugyaPatraModal";
@@ -82,7 +92,7 @@ const checkDocumentTypeMatch = (extractedType: string, expectedType: string): bo
 export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialData }: ScanBillModalProps) {
   const { show } = useToast();
   const { user: currentUser } = useAppSelector((state) => state.auth);
-  
+
   const [showNextModal, setShowNextModal] = useState(false);
   const [modalType, setModalType] = useState<"9hour" | "anugya" | "bilti">("9hour");
   const [showBiltiModal, setShowBiltiModal] = useState(false);
@@ -99,6 +109,7 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
   const [isPOClosed, setIsPOClosed] = useState(false);
   const [hasDocumentTypeMismatch, setHasDocumentTypeMismatch] = useState(false);
   const [gstValidationStatus, setGstValidationStatus] = useState<'valid' | 'invalid' | null>(null);
+  const [showCloseConfirm, setShowCloseConfirm] = useState(false);
 
   const [billData, setBillData] = useState<BillData>({
     supplierName: initialData?.supplierName || "",
@@ -561,17 +572,11 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
     }
   };
 
-  const handleModalClose = async (openState?: boolean) => {
-    // If openState is false or undefined, close the modal
-    if (openState === true) {
-      return; // Don't do anything if trying to open
-    }
-    
-    // Clean up session data when modal is closed
+  // Cleanup function
+  const handleCleanup = async () => {
     if (currentSessionId) {
       setIsCleaningUp(true);
       try {
-        // Call cleanup API endpoint
         await cleanupSession(currentSessionId).unwrap();
       } catch (error) {
         console.error('Failed to cleanup session:', error);
@@ -579,8 +584,14 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
         setIsCleaningUp(false);
       }
     }
-    resetFormData();
-    onOpenChange(false);
+  };
+
+  const handleModalClose = async (openState?: boolean) => {
+    // If openState is false or undefined, show confirmation dialog
+    if (openState === false || openState === undefined) {
+      setShowCloseConfirm(true);
+      return;
+    }
   };
 
   const handleNextModalComplete = () => {
@@ -1108,6 +1119,31 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
           requiredImageCount={3}
         />
       )}
+
+      {/* Close Confirmation Dialog */}
+      <AlertDialog open={showCloseConfirm} onOpenChange={setShowCloseConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Close Bill Scanner?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to close this window? Any unsaved data will be lost.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={async () => {
+                await handleCleanup();
+                resetFormData();
+                onOpenChange(false);
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Close
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
