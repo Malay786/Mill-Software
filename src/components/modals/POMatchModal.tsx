@@ -78,8 +78,8 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
   useEffect(() => {
     if (open && poNumber && !loadingEntries) {
       // Debug logging to check data structure
-      
-      
+
+
       // Only check for no entries if we're not loading and have finished the API call
       if (entries.length === 0) {
         setWeightValidation(null);
@@ -95,7 +95,7 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
       const difference = Math.abs(poWeight - totalBillWeight);
       const tolerance = 5; // 5 quintals tolerance
       const isValid = difference <= tolerance && totalBillWeight >= poWeight;
-      
+
       let message = "";
       if (totalBillWeight < poWeight) {
         message = `1 qtl less weight - Total Bill weight (${totalBillWeight.toFixed(2)} qtl) is less than PO weight (${poWeight.toFixed(2)} qtl)`;
@@ -117,23 +117,35 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
       // Check if bal sauda already exists and mark as satisfied
       const existingBalSauda = firstEntry.deduction?.bal_sauda || 0;
       if (existingBalSauda > 0) {
-        setBalSaudaUpdated(true);
+        // Don't override if balSaudaUpdated is already true (user just verified)
+        if (!balSaudaUpdated) {
+          setBalSaudaUpdated(true);
+        }
         // Set market weight data to show existing bal sauda
-        setMarketWeightData({
-          marketRate: 0, // We don't have the original market rate
-          balSauda: difference, // Show the weight difference
-          marketRateCalc: existingBalSauda, // Show the existing amount
-          verifyBalSauda: existingBalSauda, // Show the existing amount
-          action: totalBillWeight < poWeight ? 'deduct' : 'procure',
-          isVerified: true
+        // Don't override if marketWeightData already exists with isVerified=true
+        setMarketWeightData(prev => {
+          // If previous state has isVerified=true, preserve it
+          if (prev && prev.isVerified) {
+            return prev;
+          }
+          // Otherwise, set new data
+          return {
+            marketRate: 0, // We don't have the original market rate
+            balSauda: difference, // Show the weight difference
+            marketRateCalc: existingBalSauda, // Show the existing amount
+            verifyBalSauda: existingBalSauda, // Show the existing amount
+            action: totalBillWeight < poWeight ? 'deduct' : 'procure',
+            isVerified: true
+          };
         });
       } else {
-        // Reset states if no existing bal sauda
-        setBalSaudaUpdated(false);
-        setMarketWeightData(null);
+        // Only reset states if balSaudaUpdated is false (no recent verification)
+        if (!balSaudaUpdated) {
+          setMarketWeightData(null);
         }
+      }
     }
-  }, [open, poNumber, entries, loadingEntries]);
+  }, [open, poNumber, entries, loadingEntries, balSaudaUpdated]);
 
   const handleValidate = async () => {
     if (!poNumber) return;
