@@ -215,8 +215,15 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
 
   // Validate GST match between scanned GST and PO GST
   const validateGSTMatch = (scannedGST: string, poGST: string) => {
-    if (!scannedGST || !poGST) {
+    // If we don't have PO GST to compare against, set to null
+    if (!poGST) {
       setGstValidationStatus(null);
+      return;
+    }
+
+    // If PO GST exists but scanned GST is empty, it's invalid
+    if (!scannedGST) {
+      setGstValidationStatus('invalid');
       return;
     }
 
@@ -945,6 +952,10 @@ export function ScanBillModal({ open, onOpenChange, onTruckProcessed, initialDat
                     </div>
                   )}
                 </div>
+                {/* GST Mismatch Message */}
+                {isPOValidated && gstValidationStatus === 'invalid' && (
+                  <p className="text-sm text-red-600 mt-1">✗ Mismatch</p>
+                )}
               </div>
 
               <div>

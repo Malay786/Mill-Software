@@ -510,11 +510,15 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
                     </div>
                   )}
                 </div>
+                {/* Mandi License Mismatch Message */}
+                {initialData?.supplierLicenseNo && mandiLicenseValidationStatus === 'invalid' && (
+                  <p className="text-sm text-red-600 mt-1">✗ Mismatch</p>
+                )}
               </div>
 
               <div>
                 <Label htmlFor="receiverMandiLicense">Receiver Mandi License</Label>
-                <div className="flex items-center gap-2">
+                <div className="relative">
                   <Input
                     id="receiverMandiLicense"
                     value={nineHourData.receiverMandiLicense}
@@ -523,15 +527,24 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
                       // Check mismatch when manually edited
                       setReceiverLicenseMismatch(e.target.value !== EXPECTED_RECEIVER_LICENSE);
                     }}
-                    className={receiverLicenseMismatch ? "border-red-500" : "bg-muted"}
+                    className={`${
+                      receiverLicenseMismatch ? 'border-red-500' : 'border-green-500'
+                    } bg-muted`}
                   />
-                  {receiverLicenseMismatch && (
-                    <AlertCircle className="h-5 w-5 text-red-600" />
-                  )}
+
+                  {/* Receiver License Validation Indicator */}
+                  <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                    {receiverLicenseMismatch ? (
+                      <X className="h-5 w-5 text-red-500" />
+                    ) : (
+                      <Check className="h-5 w-5 text-green-500" />
+                    )}
+                  </div>
                 </div>
+                {/* Receiver License Mismatch Message */}
                 {receiverLicenseMismatch && (
                   <p className="text-sm text-red-600 mt-1">
-                    ✗ Mismatch! Expected: {EXPECTED_RECEIVER_LICENSE}
+                    ✗ Mismatch
                   </p>
                 )}
               </div>

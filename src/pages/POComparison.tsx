@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Filter, Download, Search, Scale, ChevronLeft, ChevronRight, AlertCircle, Truck, Eye, Upload } from "lucide-react";
+import { Filter, Download, Search, Scale, ChevronLeft, ChevronRight, AlertCircle, Truck, Eye, Upload, Play } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -101,6 +101,7 @@ export default function POComparison() {
   const [poEntriesModalOpen, setPoEntriesModalOpen] = useState(false);
   const [selectedPONumber, setSelectedPONumber] = useState<string | null>(null);
   const [selectedEntryForPOEntries, setSelectedEntryForPOEntries] = useState<string | null>(null);
+  const [isRunningAutomation, setIsRunningAutomation] = useState(false);
 
   // Debouncing effect for search fields
   useEffect(() => {
@@ -434,6 +435,33 @@ export default function POComparison() {
     setCurrentPage(1);
   };
 
+  const handleRunSeleniumAutomation = async () => {
+    setIsRunningAutomation(true);
+    try {
+      // Show immediate feedback
+      alert('Automation started! This will run in the background. Check console for progress.');
+
+      const response = await fetch('http://localhost:8000/api/run-selenium-automation/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to run automation');
+      }
+
+      const result = await response.json();
+      alert(result.message || 'Selenium automation completed successfully');
+    } catch (error) {
+      console.error('Error running selenium automation:', error);
+      alert('Error running selenium automation. Please ensure the selenium_automation.py server is running on port 8000.');
+    } finally {
+      setIsRunningAutomation(false);
+    }
+  };
+
   return (
     <div className="p-4 md:p-6 min-w-0">
       {/* Header */}
@@ -762,6 +790,24 @@ export default function POComparison() {
                     <>
                       <Upload className="h-4 w-4" />
                       Upload PAN Status
+                    </>
+                  )}
+                </Button>
+                <Button
+                  variant="outline"
+                  className="flex items-center gap-2"
+                  onClick={handleRunSeleniumAutomation}
+                  disabled={isRunningAutomation}
+                >
+                  {isRunningAutomation ? (
+                    <>
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
+                      Running...
+                    </>
+                  ) : (
+                    <>
+                      <Play className="h-4 w-4" />
+                      Run Automation
                     </>
                   )}
                 </Button>
