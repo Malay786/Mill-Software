@@ -367,7 +367,7 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
         // Use update if existing data exists, create if not
         if (existingDeduction) {
           // Use the deduction ID for updating
-          const updatePayload = {
+          const updatePayload: any = {
             protein_deductions: protein_deductions.map(p => ({
               stack_no: p.stack_no,
               protein_percentage: p.protein_percentage,
@@ -380,12 +380,16 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
               remark: m.remark,
               no_of_bags: m.no_of_bags
             })),
-            bardana_deductions: bardana_deductions,
-            extra_deductions: extra_deductions.map(e => ({
+            bardana_deductions: bardana_deductions
+          };
+
+          // Only include extra_deductions if there are actual deductions to send
+          if (extra_deductions.length > 0) {
+            updatePayload.extra_deductions = extra_deductions.map(e => ({
               remark: e.remark,
               no_of_bags: e.no_of_bags
-            }))
-          };
+            }));
+          }
           
           await updateOperatorDeductions({ 
             deductionId: existingDeduction.deduction_id, 
@@ -528,16 +532,20 @@ export function QAModal({ open, onOpenChange, truck }: QAModalProps) {
           .filter(item => item.id);
 
         const extra_deductions = remarkRows
-          .filter((row) => row.deduction?.trim())
+          .filter((row) => row.remark?.trim() && row.deduction?.trim())
           .map((row, index) => {
-            const existingExtra = existingDeduction.extra_deductions[index];
-            return {
-              id: existingExtra?.id || '',
+            const existingExtra = existingDeduction.extra_deductions?.[index];
+            const payload: any = {
+              remark: row.remark,
               deduction_percentage: parseFloat(row.deduction) || 0,
               no_of_bags: Number(row.noOfBags) || 0
             };
-          })
-          .filter(item => item.id);
+            // Only include ID if updating an existing extra deduction
+            if (existingExtra?.id) {
+              payload.id = existingExtra.id;
+            }
+            return payload;
+          });
 
         const payload = {
           protein_deductions,
