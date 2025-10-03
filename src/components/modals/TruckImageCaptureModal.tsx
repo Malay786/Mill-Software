@@ -308,12 +308,18 @@ export function TruckImageCaptureModal({
   const handleConfirmClose = async () => {
     await cleanupCamera();
     setShowConfirmClose(false);
+    // Just close this modal - parent will handle closing all modals
     onOpenChange(false);
+  };
+
+  const handleOutsideClick = () => {
+    // Always show confirmation dialog when clicking outside
+    setShowConfirmClose(true);
   };
 
   return (
     <>
-      <Dialog open={open} onOpenChange={() => handleClose()}>
+      <Dialog open={open} onOpenChange={handleOutsideClick}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">

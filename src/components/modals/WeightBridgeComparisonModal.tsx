@@ -131,6 +131,7 @@ export function WeightBridgeComparisonModal({
     title: "",
     message: ""
   });
+  const [showCloseConfirm, setShowCloseConfirm] = useState(false);
   
   // Weighbridge connection state
   const [weighbridgeConnected, setWeighbridgeConnected] = useState(false);
@@ -1194,14 +1195,14 @@ export function WeightBridgeComparisonModal({
     };
   }, [weighbridgeConnected]);
 
+  const handleOutsideClick = () => {
+    // Show confirmation dialog when clicking outside
+    setShowCloseConfirm(true);
+  };
+
   return (
-    <Dialog open={open} onOpenChange={async (openState) => {
-      if (!openState) {
-        // Call cleanup when dialog is being closed
-        await performCleanup();
-        onOpenChange(false);
-      }
-    }}>
+    <>
+    <Dialog open={open} onOpenChange={handleOutsideClick}>
       <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -1807,5 +1808,31 @@ export function WeightBridgeComparisonModal({
         onPortSelected={handlePortSelected}
       />
     </Dialog>
+
+    {/* Close Confirmation Dialog */}
+    <AlertDialog open={showCloseConfirm} onOpenChange={setShowCloseConfirm}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Close Weight Bridge Comparison?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Are you sure you want to close? Any unsaved changes will be lost.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={async () => {
+              setShowCloseConfirm(false);
+              // Call cleanup when dialog is being closed
+              await performCleanup();
+              onOpenChange(false);
+            }}
+          >
+            Yes, Close
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+    </>
   );
 }

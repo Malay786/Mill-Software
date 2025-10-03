@@ -562,6 +562,8 @@ export function ScanGatePassModal({ open, onOpenChange, onComplete, onTruckProce
           onOpenChange={(open) => {
             if (!open) {
               setShowTruckImageModal(false);
+              // Close all parent modals when truck image modal is closed
+              onOpenChange(false);
             } else {
               setShowTruckImageModal(open);
             }

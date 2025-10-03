@@ -528,18 +528,21 @@ export function Scan9HourModal({ open, onOpenChange, onComplete, onTruckProcesse
                       setReceiverLicenseMismatch(e.target.value !== EXPECTED_RECEIVER_LICENSE);
                     }}
                     className={`${
-                      receiverLicenseMismatch ? 'border-red-500' : 'border-green-500'
+                      nineHourData.receiverMandiLicense && receiverLicenseMismatch ? 'border-red-500' :
+                      nineHourData.receiverMandiLicense && !receiverLicenseMismatch ? 'border-green-500' : ''
                     } bg-muted`}
                   />
 
-                  {/* Receiver License Validation Indicator */}
-                  <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
-                    {receiverLicenseMismatch ? (
-                      <X className="h-5 w-5 text-red-500" />
-                    ) : (
-                      <Check className="h-5 w-5 text-green-500" />
-                    )}
-                  </div>
+                  {/* Receiver License Validation Indicator - Only show when field has value */}
+                  {nineHourData.receiverMandiLicense && (
+                    <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                      {receiverLicenseMismatch ? (
+                        <X className="h-5 w-5 text-red-500" />
+                      ) : (
+                        <Check className="h-5 w-5 text-green-500" />
+                      )}
+                    </div>
+                  )}
                 </div>
                 {/* Receiver License Mismatch Message */}
                 {receiverLicenseMismatch && (
