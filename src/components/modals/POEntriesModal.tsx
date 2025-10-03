@@ -85,19 +85,32 @@ export function POEntriesModal({
         }, entries[0]) 
       : null;
 
-  // Get other entries (excluding current) - sorted by order descending
+  // Get other entries (excluding current) - only those that came before current entry based on entry_time
   const otherEntries = entries
-    .filter(entry => entry !== currentEntry)
+    .filter(entry => {
+      if (!currentEntry || entry === currentEntry) return false;
+      return new Date(entry.entry_time) < new Date(currentEntry.entry_time);
+    })
     .sort((a, b) => b.order - a.order);
 
   // Calculate weights (all in quintals)
-  const totalBillWeight = entries.reduce((sum, entry) => {
+  const poTotalWeight = poDetails?.po_total_weight_quintals || 0;
+  const currentBillWeight = currentEntry ? parseFloat(currentEntry.bill_weight) || 0 : 0;
+
+  // Sum of all previous entries' bill weights
+  const previousEntriesWeight = otherEntries.reduce((sum, entry) => {
     const billWeight = parseFloat(entry.bill_weight) || 0;
     return sum + billWeight;
   }, 0);
-  const poTotalWeight = poDetails?.po_total_weight_quintals || 0;
-  const currentBillWeight = currentEntry ? parseFloat(currentEntry.bill_weight) || 0 : 0;
-  const remainingWeight = poTotalWeight - currentBillWeight;
+
+  // PO Remaining = PO total - all previous entries
+  const poRemainingWeight = poTotalWeight - previousEntriesWeight;
+
+  // Received Weight = current bill weight only
+  const receivedWeight = currentBillWeight;
+
+  // Remaining Weight = PO Remaining - current bill weight
+  const remainingWeight = poRemainingWeight - currentBillWeight;
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-IN', {
@@ -333,12 +346,12 @@ export function POEntriesModal({
                       {/* Weight Summary */}
                       <div className="space-y-2">
                         <div className="flex justify-between items-center">
-                          <span className="text-xs text-muted-foreground">PO Total Weight</span>
-                          <span className="font-bold text-blue-600">{formatNumber(poTotalWeight)} qtl</span>
+                          <span className="text-xs text-muted-foreground">PO Remaining</span>
+                          <span className="font-bold text-blue-600">{formatNumber(poRemainingWeight)} qtl</span>
                         </div>
                         <div className="flex justify-between items-center">
                           <span className="text-xs text-muted-foreground">Received Weight</span>
-                          <span className="font-bold text-green-600">{formatNumber(currentBillWeight)} qtl</span>
+                          <span className="font-bold text-green-600">{formatNumber(receivedWeight)} qtl</span>
                         </div>
                         <div className="flex justify-between items-center">
                           <span className="text-xs text-muted-foreground">Remaining Weight</span>
@@ -488,7 +501,7 @@ export function POEntriesModal({
                   <Card>
                     <CardHeader className="pb-3">
                       <CardTitle className="text-base">
-                        {otherEntries.length > 0 ? `Previous Entries (${otherEntries.length})` : 'All Entries'}
+                        Previous Entries ({otherEntries.length})
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="p-0">
@@ -507,15 +520,14 @@ export function POEntriesModal({
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {(otherEntries.length > 0 ? otherEntries : entries).length === 0 ? (
+                          {otherEntries.length === 0 ? (
                             <TableRow>
                               <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
-                                No entries found
+                                No previous entries found
                               </TableCell>
                             </TableRow>
                           ) : (
-                            (otherEntries.length > 0 ? otherEntries : entries)
-                              .map((entry: any) => (
+                            otherEntries.map((entry: any) => (
                               <TableRow key={entry.weight_entry_id}>
                                 <TableCell>
                                   <Badge variant="outline" className="text-xs">

@@ -371,18 +371,32 @@ export function POMatchModal({ open, onOpenChange, poNumber }: POMatchModalProps
 
                     <div className="border-t pt-3">
                       <div className="space-y-2">
-                        <div className="flex justify-between items-center">
-                          <span className="text-xs text-muted-foreground">PO Total Weight</span>
-                          <span className="font-bold text-blue-600">{formatNumber(firstEntry?.purchase_order?.total_quantity || 0)} qtl</span>
-                        </div>
-                        <div className="flex justify-between items-center">
-                          <span className="text-xs text-muted-foreground">Total Bill Weight (QA Passed)</span>
-                          <span className="font-bold text-green-600">{formatNumber(entries.filter(entry => entry.qa_status).reduce((sum, entry) => sum + (entry.bill_weight || 0), 0))} qtl</span>
-                        </div>
-                        <div className="flex justify-between items-center">
-                          <span className="text-xs text-muted-foreground">Total Amount</span>
-                          <span className="font-bold text-primary">{formatCurrency(firstEntry?.purchase_order?.total_amount || 0)}</span>
-                        </div>
+                        {(() => {
+                          const poTotalWeight = firstEntry?.purchase_order?.total_quantity || 0;
+                          const qaPassedEntries = entries.filter(entry => entry.qa_status && entry.weight_entry_id !== firstEntry?.weight_entry_id);
+                          const previousEntriesWeight = qaPassedEntries.reduce((sum, entry) => sum + (entry.bill_weight || 0), 0);
+                          const currentBillWeight = firstEntry?.bill_weight || 0;
+                          const poRemainingWeight = poTotalWeight - previousEntriesWeight;
+                          const receivedWeight = currentBillWeight;
+                          const remainingWeight = poRemainingWeight - currentBillWeight;
+
+                          return (
+                            <>
+                              <div className="flex justify-between items-center">
+                                <span className="text-xs text-muted-foreground">PO Remaining</span>
+                                <span className="font-bold text-blue-600">{formatNumber(poRemainingWeight)} qtl</span>
+                              </div>
+                              <div className="flex justify-between items-center">
+                                <span className="text-xs text-muted-foreground">Received Weight</span>
+                                <span className="font-bold text-green-600">{formatNumber(receivedWeight)} qtl</span>
+                              </div>
+                              <div className="flex justify-between items-center">
+                                <span className="text-xs text-muted-foreground">Remaining Weight</span>
+                                <span className="font-bold text-orange-600">{formatNumber(remainingWeight)} qtl</span>
+                              </div>
+                            </>
+                          );
+                        })()}
                       </div>
                     </div>
                   </CardContent>

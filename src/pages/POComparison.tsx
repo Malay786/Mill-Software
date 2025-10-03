@@ -834,7 +834,7 @@ export default function POComparison() {
                   ) : (
                     <>
                       <Search className="h-4 w-4" />
-                      Bulk Search
+                      Pan status Download
                     </>
                   )}
                 </Button>
@@ -852,7 +852,7 @@ export default function POComparison() {
                   ) : (
                     <>
                       <Play className="h-4 w-4" />
-                      Full Automation
+                      Pan CSV Upload
                     </>
                   )}
                 </Button>
