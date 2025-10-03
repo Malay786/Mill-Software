@@ -435,13 +435,13 @@ export default function POComparison() {
     setCurrentPage(1);
   };
 
-  const handleRunSeleniumAutomation = async () => {
+  const handlePanCsvUpload = async () => {
     setIsRunningAutomation(true);
     try {
       // Show immediate feedback
-      alert('Automation started! This will run in the background. Check console for progress.');
+      alert('PAN CSV upload automation started! This will run in the background. Check console for progress.');
 
-      const response = await fetch('http://localhost:8000/api/run-selenium-automation/', {
+      const response = await fetch('http://localhost:8000/api/pan-csv-upload/', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -449,26 +449,26 @@ export default function POComparison() {
       });
 
       if (!response.ok) {
-        throw new Error('Failed to run automation');
+        throw new Error('Failed to run PAN CSV upload automation');
       }
 
       const result = await response.json();
-      alert(result.message || 'Selenium automation completed successfully');
+      alert(result.message || 'PAN CSV upload completed successfully');
     } catch (error) {
-      console.error('Error running selenium automation:', error);
-      alert('Error running selenium automation. Please ensure the selenium_automation.py server is running on port 8000.');
+      console.error('Error running PAN CSV upload automation:', error);
+      alert('Error running PAN CSV upload automation. Please ensure the selenium_automation.py server is running on port 8000.');
     } finally {
       setIsRunningAutomation(false);
     }
   };
 
-  const handleRunBulkSearchAutomation = async () => {
+  const handlePanStatusDownload = async () => {
     setIsRunningAutomation(true);
     try {
       // Show immediate feedback
-      alert('Bulk Search automation started! This will run in the background. Check console for progress.');
+      alert('PAN status download automation started! This will run in the background. Check console for progress.');
 
-      const response = await fetch('http://localhost:8000/api/run-selenium-to-bulk-search/', {
+      const response = await fetch('http://localhost:8000/api/pan-status-download/', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -476,14 +476,14 @@ export default function POComparison() {
       });
 
       if (!response.ok) {
-        throw new Error('Failed to run bulk search automation');
+        throw new Error('Failed to run PAN status download automation');
       }
 
       const result = await response.json();
-      alert(result.message || 'Bulk search automation completed successfully');
+      alert(result.message || 'PAN status download completed successfully');
     } catch (error) {
-      console.error('Error running bulk search automation:', error);
-      alert('Error running bulk search automation. Please ensure the selenium_automation.py server is running on port 8000.');
+      console.error('Error running PAN status download automation:', error);
+      alert('Error running PAN status download automation. Please ensure the selenium_automation.py server is running on port 8000.');
     } finally {
       setIsRunningAutomation(false);
     }
@@ -823,7 +823,7 @@ export default function POComparison() {
                 <Button
                   variant="outline"
                   className="flex items-center gap-2"
-                  onClick={handleRunBulkSearchAutomation}
+                  onClick={handlePanStatusDownload}
                   disabled={isRunningAutomation}
                 >
                   {isRunningAutomation ? (
@@ -833,15 +833,15 @@ export default function POComparison() {
                     </>
                   ) : (
                     <>
-                      <Search className="h-4 w-4" />
-                      Pan status Download
+                      <Download className="h-4 w-4" />
+                      PAN Status Download
                     </>
                   )}
                 </Button>
                 <Button
                   variant="outline"
                   className="flex items-center gap-2"
-                  onClick={handleRunSeleniumAutomation}
+                  onClick={handlePanCsvUpload}
                   disabled={isRunningAutomation}
                 >
                   {isRunningAutomation ? (
@@ -851,8 +851,8 @@ export default function POComparison() {
                     </>
                   ) : (
                     <>
-                      <Play className="h-4 w-4" />
-                      Pan CSV Upload
+                      <Upload className="h-4 w-4" />
+                      PAN CSV Upload
                     </>
                   )}
                 </Button>

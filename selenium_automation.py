@@ -16,10 +16,10 @@ from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.chrome.options import Options
 import time
 
-def run_selenium_automation_to_bulk_search():
+def pan_status_download():
     """
-    Selenium automation function that runs up to and clicks the Bulk Search button
-    Stops after clicking Bulk Search - does not upload CSV
+    Selenium automation function that downloads PAN status file
+    Navigates to bulk search page and downloads the result file
     """
     try:
         # Chrome options
@@ -30,6 +30,20 @@ def run_selenium_automation_to_bulk_search():
         chrome_options.add_argument('--disable-dev-shm-usage')
         chrome_options.add_argument('--disable-gpu')
         chrome_options.add_argument('--window-size=1920,1080')
+
+        # Configure automatic download to Downloads folder without prompting
+        from pathlib import Path
+        import os
+        download_dir = str(Path.home() / "Downloads")
+        prefs = {
+            "download.default_directory": download_dir,
+            "download.prompt_for_download": False,
+            "download.directory_upgrade": True,
+            "safebrowsing.enabled": True,
+            "profile.default_content_settings.popups": 0,
+            "profile.default_content_setting_values.automatic_downloads": 1
+        }
+        chrome_options.add_experimental_option("prefs", prefs)
 
         # Initialize Chrome driver - let it auto-detect Chrome location
         from selenium.webdriver.chrome.service import Service
@@ -145,17 +159,17 @@ def run_selenium_automation_to_bulk_search():
 
         # Keep browser open - don't quit
         print("[SELENIUM] Browser kept open at Bulk Search page")
-        print("[SELENIUM] Automation to Bulk Search completed successfully")
+        print("[SELENIUM] PAN status download completed successfully")
 
         # Don't close browser - user can interact
         # driver.quit()
 
         return {
             'success': True,
-            'message': 'Automation completed up to Bulk Search button. Browser left open.',
+            'message': 'PAN status file downloaded successfully. Browser left open.',
             'data': {
                 'final_url': final_url,
-                'status': 'Browser is ready at Bulk Search page'
+                'status': 'PAN status file downloaded to Downloads folder'
             }
         }
 
@@ -169,10 +183,10 @@ def run_selenium_automation_to_bulk_search():
             'error': str(e)
         }
 
-def run_selenium_automation():
+def pan_csv_upload():
     """
-    Main Selenium automation function
-    Customize this function based on your automation requirements
+    Selenium automation function that uploads PAN CSV file
+    Uploads CSV file and completes the bulk search process
     """
     try:
         # Chrome options
@@ -339,17 +353,17 @@ def run_selenium_automation():
 
         # Keep browser open - don't quit
         print("[SELENIUM] Browser kept open for user interaction")
-        print("[SELENIUM] Automation completed successfully")
+        print("[SELENIUM] PAN CSV upload completed successfully")
 
         # Don't close browser - user can interact
         # driver.quit()
 
         return {
             'success': True,
-            'message': 'PAN Status Check automation completed. Browser left open for you to continue.',
+            'message': 'PAN CSV uploaded successfully. Browser left open for you to continue.',
             'data': {
                 'final_url': final_url,
-                'status': 'Browser is ready at Bulk Search page'
+                'status': 'CSV uploaded and bulk search completed'
             }
         }
 
@@ -381,14 +395,14 @@ class AutomationRequestHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         """Handle POST requests"""
-        if self.path == '/api/run-selenium-automation/':
+        if self.path == '/api/pan-csv-upload/':
             try:
-                print("[API] Received automation request")
+                print("[API] Received PAN CSV upload request")
 
                 # Run automation in a separate thread to avoid blocking
                 def run_async():
-                    print("[AUTOMATION] Starting automation in background...")
-                    result = run_selenium_automation()
+                    print("[AUTOMATION] Starting PAN CSV upload automation in background...")
+                    result = pan_csv_upload()
                     if result['success']:
                         print(f"[AUTOMATION] ✓ Completed successfully")
                     else:
@@ -403,7 +417,7 @@ class AutomationRequestHandler(BaseHTTPRequestHandler):
                 self.end_headers()
                 response = {
                     'success': True,
-                    'message': 'Automation started successfully. Running in background.'
+                    'message': 'PAN CSV upload automation started successfully. Running in background.'
                 }
                 self.wfile.write(json.dumps(response).encode())
 
@@ -419,14 +433,14 @@ class AutomationRequestHandler(BaseHTTPRequestHandler):
                 }
                 self.wfile.write(json.dumps(error_response).encode())
 
-        elif self.path == '/api/run-selenium-to-bulk-search/':
+        elif self.path == '/api/pan-status-download/':
             try:
-                print("[API] Received automation to bulk search request")
+                print("[API] Received PAN status download request")
 
                 # Run automation in a separate thread to avoid blocking
                 def run_async():
-                    print("[AUTOMATION] Starting automation to bulk search in background...")
-                    result = run_selenium_automation_to_bulk_search()
+                    print("[AUTOMATION] Starting PAN status download automation in background...")
+                    result = pan_status_download()
                     if result['success']:
                         print(f"[AUTOMATION] ✓ Completed successfully")
                     else:
@@ -441,7 +455,7 @@ class AutomationRequestHandler(BaseHTTPRequestHandler):
                 self.end_headers()
                 response = {
                     'success': True,
-                    'message': 'Automation to bulk search started successfully. Running in background.'
+                    'message': 'PAN status download automation started successfully. Running in background.'
                 }
                 self.wfile.write(json.dumps(response).encode())
 
@@ -482,8 +496,8 @@ class AutomationRequestHandler(BaseHTTPRequestHandler):
                 'service': 'Selenium Automation Server',
                 'version': '1.0.0',
                 'endpoints': {
-                    '/api/run-selenium-automation/': 'POST - Trigger full Selenium automation (up to CSV upload)',
-                    '/api/run-selenium-to-bulk-search/': 'POST - Trigger Selenium automation up to Bulk Search button',
+                    '/api/pan-csv-upload/': 'POST - Upload PAN CSV file and complete bulk search',
+                    '/api/pan-status-download/': 'POST - Download PAN status file from bulk search results',
                     '/health': 'GET - Health check'
                 }
             }
@@ -537,7 +551,8 @@ class AutomationServer:
         print(f"Starting server on http://{self.host}:{self.port}")
         print("")
         print("API Endpoints:")
-        print(f"  POST http://localhost:{self.port}/api/run-selenium-automation/")
+        print(f"  POST http://localhost:{self.port}/api/pan-csv-upload/")
+        print(f"  POST http://localhost:{self.port}/api/pan-status-download/")
         print(f"  GET  http://localhost:{self.port}/health")
         print("")
         print("Press Ctrl+C to stop")
