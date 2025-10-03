@@ -462,6 +462,33 @@ export default function POComparison() {
     }
   };
 
+  const handleRunBulkSearchAutomation = async () => {
+    setIsRunningAutomation(true);
+    try {
+      // Show immediate feedback
+      alert('Bulk Search automation started! This will run in the background. Check console for progress.');
+
+      const response = await fetch('http://localhost:8000/api/run-selenium-to-bulk-search/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to run bulk search automation');
+      }
+
+      const result = await response.json();
+      alert(result.message || 'Bulk search automation completed successfully');
+    } catch (error) {
+      console.error('Error running bulk search automation:', error);
+      alert('Error running bulk search automation. Please ensure the selenium_automation.py server is running on port 8000.');
+    } finally {
+      setIsRunningAutomation(false);
+    }
+  };
+
   return (
     <div className="p-4 md:p-6 min-w-0">
       {/* Header */}
@@ -796,6 +823,24 @@ export default function POComparison() {
                 <Button
                   variant="outline"
                   className="flex items-center gap-2"
+                  onClick={handleRunBulkSearchAutomation}
+                  disabled={isRunningAutomation}
+                >
+                  {isRunningAutomation ? (
+                    <>
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
+                      Running...
+                    </>
+                  ) : (
+                    <>
+                      <Search className="h-4 w-4" />
+                      Bulk Search
+                    </>
+                  )}
+                </Button>
+                <Button
+                  variant="outline"
+                  className="flex items-center gap-2"
                   onClick={handleRunSeleniumAutomation}
                   disabled={isRunningAutomation}
                 >
@@ -807,7 +852,7 @@ export default function POComparison() {
                   ) : (
                     <>
                       <Play className="h-4 w-4" />
-                      Run Automation
+                      Full Automation
                     </>
                   )}
                 </Button>
