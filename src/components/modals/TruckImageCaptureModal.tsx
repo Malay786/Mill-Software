@@ -2,20 +2,23 @@ import { useState, useEffect, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import {
   Camera,
-  CameraOff,
   RotateCcw,
   Check,
   X,
   Upload,
   AlertCircle,
-  Truck
+  Truck,
+  Wifi,
+  WifiOff,
+  RefreshCw,
+  Play,
+  Pause
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast-redux";
-import { cameraService, type CameraDevice } from "@/services/cameraService";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,6 +29,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import Hls from 'hls.js';
 
 export interface CapturedImage {
   file: File;
@@ -44,6 +48,7 @@ interface TruckImageCaptureModalProps {
   onImageCaptured?: (imageFile: File) => void;
   onMultipleImagesCaptured?: (images: CapturedImage[]) => void;
   requiredImageCount?: number; // Number of images required (default 3)
+  hlsServerUrl?: string; // HLS stream URL from camera server
 }
 
 export function TruckImageCaptureModal({
@@ -55,119 +60,201 @@ export function TruckImageCaptureModal({
   onImageCaptured,
   onMultipleImagesCaptured,
   requiredImageCount = 3,
+  hlsServerUrl = 'http://localhost:8888/stream.m3u8',
 }: TruckImageCaptureModalProps) {
   const { show } = useToast();
   const videoRef = useRef<HTMLVideoElement>(null);
-  const capturedImageRef = useRef<HTMLImageElement>(null);
+  const hlsRef = useRef<Hls | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   // Camera state
-  const [isCameraActive, setIsCameraActive] = useState(false);
-  const [availableCameras, setAvailableCameras] = useState<CameraDevice[]>([]);
-  const [selectedCameraId, setSelectedCameraId] = useState<string>("");
-  const [isStartingCamera, setIsStartingCamera] = useState(false);
+  const [isConnected, setIsConnected] = useState(false);
+  const [isConnecting, setIsConnecting] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [serverStatus, setServerStatus] = useState<'unknown' | 'running' | 'stopped'>('unknown');
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
-  const [capturedImageBlob, setCapturedImageBlob] = useState<Blob | null>(null);
   const [capturedImages, setCapturedImages] = useState<CapturedImage[]>([]);
   const [isCapturing, setIsCapturing] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [showConfirmClose, setShowConfirmClose] = useState(false);
-  const [currentCameraIndex, setCurrentCameraIndex] = useState(0);
+  const [error, setError] = useState<string | null>(null);
 
-  // Initialize camera when modal opens
+  // Check if HLS server is running
+  const checkServerStatus = async () => {
+    try {
+      const response = await fetch(hlsServerUrl, {
+        method: 'HEAD',
+        cache: 'no-cache'
+      });
+      if (response.ok) {
+        setServerStatus('running');
+        return true;
+      }
+      setServerStatus('stopped');
+      return false;
+    } catch (error) {
+      setServerStatus('stopped');
+      return false;
+    }
+  };
+
+  // Initialize HLS stream when modal opens
   useEffect(() => {
     if (open) {
-      initializeCamera();
+      initializeHLS();
     } else {
-      cleanupCamera();
+      cleanupHLS();
     }
 
     return () => {
-      cleanupCamera();
+      cleanupHLS();
     };
   }, [open]);
 
-  const initializeCamera = async () => {
-    try {
-      if (!cameraService.isSupported()) {
-        show({
-          title: "Camera Not Supported",
-          description: "Camera access is not supported in this browser. Please use a modern browser.",
-          variant: 'destructive',
-        });
-        return;
-      }
-
-      // Get available cameras
-      const cameras = await cameraService.getAvailableCameras();
-      setAvailableCameras(cameras);
-
-      // Auto-select rear camera if available, otherwise first camera
-      const rearCamera = cameras.find(camera =>
-        camera.label.toLowerCase().includes('back') ||
-        camera.label.toLowerCase().includes('rear') ||
-        camera.label.toLowerCase().includes('environment')
-      );
-      const defaultCamera = rearCamera || cameras[0];
-
-      if (defaultCamera) {
-        setSelectedCameraId(defaultCamera.deviceId);
-        await startCamera(defaultCamera.deviceId);
-      }
-    } catch (error: any) {
-      console.error('Failed to initialize camera:', error);
-      show({
-        title: "Camera Access Failed",
-        description: error.message || "Failed to access camera. Please check permissions.",
-        variant: 'destructive',
-      });
+  // Check server status periodically
+  useEffect(() => {
+    if (open) {
+      checkServerStatus();
+      const interval = setInterval(checkServerStatus, 5000);
+      return () => clearInterval(interval);
     }
-  };
+  }, [open, hlsServerUrl]);
 
-  const startCamera = async (deviceId?: string) => {
+  const initializeHLS = async () => {
     if (!videoRef.current) return;
 
-    setIsStartingCamera(true);
+    setIsConnecting(true);
+    setError(null);
+
     try {
-      await cameraService.startCamera(videoRef.current, deviceId);
-      setIsCameraActive(true);
-    } catch (error: any) {
-      console.error('Failed to start camera:', error);
+      // Check if server is running
+      const serverRunning = await checkServerStatus();
+      if (!serverRunning) {
+        throw new Error('HLS server is not running. Please start the Python camera server first.');
+      }
+
+      // Clean up existing HLS instance
+      if (hlsRef.current) {
+        hlsRef.current.destroy();
+      }
+
+      if (Hls.isSupported()) {
+        const hls = new Hls({
+          debug: false,
+          enableWorker: true,
+          lowLatencyMode: true,
+          backBufferLength: 90,
+          maxBufferLength: 30,
+          maxMaxBufferLength: 600,
+          maxBufferSize: 60 * 1000 * 1000,
+          maxBufferHole: 0.5,
+          liveSyncDurationCount: 3,
+          liveMaxLatencyDurationCount: 10,
+          liveDurationInfinity: true,
+          highBufferWatchdogPeriod: 2
+        });
+
+        hlsRef.current = hls;
+
+        hls.loadSource(hlsServerUrl);
+        hls.attachMedia(videoRef.current);
+
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          console.log('HLS manifest parsed');
+          setIsConnected(true);
+          videoRef.current?.play().then(() => {
+            setIsPlaying(true);
+            show({
+              title: 'Camera Connected',
+              description: `Successfully connected to truck camera`,
+              variant: 'success'
+            });
+          });
+        });
+
+        hls.on(Hls.Events.ERROR, (event, data) => {
+          console.error('HLS Error:', data);
+          if (data.fatal) {
+            setIsConnected(false);
+            setIsPlaying(false);
+            switch (data.type) {
+              case Hls.ErrorTypes.NETWORK_ERROR:
+                setError('Network error - trying to recover');
+                hls.startLoad();
+                break;
+              case Hls.ErrorTypes.MEDIA_ERROR:
+                setError('Media error - trying to recover');
+                hls.recoverMediaError();
+                break;
+              default:
+                setError(`Fatal error: ${data.details}`);
+                hls.destroy();
+                break;
+            }
+          }
+        });
+
+      } else if (videoRef.current.canPlayType('application/vnd.apple.mpegurl')) {
+        // Native HLS support (Safari)
+        videoRef.current.src = hlsServerUrl;
+        videoRef.current.addEventListener('loadedmetadata', () => {
+          setIsConnected(true);
+          videoRef.current?.play().then(() => {
+            setIsPlaying(true);
+            show({
+              title: 'Camera Connected',
+              description: `Successfully connected to truck camera`,
+              variant: 'success'
+            });
+          });
+        });
+      } else {
+        throw new Error('HLS is not supported in this browser');
+      }
+
+    } catch (err: any) {
+      console.error('Failed to initialize HLS:', err);
+      setError(err.message);
       show({
-        title: "Camera Start Failed",
-        description: error.message || "Failed to start camera",
-        variant: 'destructive',
+        title: 'Connection Failed',
+        description: err.message,
+        variant: 'destructive'
       });
     } finally {
-      setIsStartingCamera(false);
+      setIsConnecting(false);
     }
   };
 
-  const stopCamera = async () => {
-    await cameraService.stopCamera();
-    setIsCameraActive(false);
-  };
-
-  const cleanupCamera = async () => {
-    await cameraService.stopCamera();
-    setIsCameraActive(false);
+  const cleanupHLS = () => {
+    if (hlsRef.current) {
+      hlsRef.current.destroy();
+      hlsRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.src = '';
+    }
+    setIsConnected(false);
+    setIsPlaying(false);
     setCapturedImage(null);
-    setCapturedImageBlob(null);
     setCapturedImages([]);
-    setCurrentCameraIndex(0);
   };
 
-  const handleCameraChange = async (deviceId: string) => {
-    setSelectedCameraId(deviceId);
-    if (isCameraActive) {
-      await startCamera(deviceId);
+  const togglePlayPause = () => {
+    if (videoRef.current) {
+      if (isPlaying) {
+        videoRef.current.pause();
+        setIsPlaying(false);
+      } else {
+        videoRef.current.play().then(() => setIsPlaying(true));
+      }
     }
   };
 
-  const captureImage = async () => {
-    if (!isCameraActive) {
+  const captureImage = () => {
+    if (!videoRef.current || !canvasRef.current || !isConnected) {
       show({
-        title: "Camera Not Active",
-        description: "Please start the camera first",
+        title: "Camera Not Connected",
+        description: "Please wait for camera to connect",
         variant: 'destructive',
       });
       return;
@@ -175,43 +262,52 @@ export function TruckImageCaptureModal({
 
     setIsCapturing(true);
     try {
-      const imageBlob = await cameraService.captureImage('blob') as Blob;
-      const imageUrl = URL.createObjectURL(imageBlob);
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
 
-      // Get current camera info
-      const currentCamera = availableCameras.find(cam => cam.deviceId === selectedCameraId);
-      const cameraLabel = currentCamera?.label || `Camera ${currentCameraIndex + 1}`;
+      // Set canvas dimensions to video dimensions
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
 
-      // Create filename with camera info
-      const fileName = `truck_image_${sessionId}_camera${currentCameraIndex + 1}_${Date.now()}.jpg`;
-      const imageFile = cameraService.blobToFile(imageBlob, fileName);
+      // Draw video frame to canvas
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        throw new Error('Failed to get canvas context');
+      }
 
-      // Add to captured images list
-      const newCapturedImage: CapturedImage = {
-        file: imageFile,
-        cameraId: selectedCameraId,
-        cameraLabel: cameraLabel,
-        imageUrl: imageUrl,
-        timestamp: Date.now(),
-      };
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-      setCapturedImage(imageUrl);
-      setCapturedImageBlob(imageBlob);
+      // Convert to blob
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          throw new Error('Failed to create image blob');
+        }
 
-      // Simply add the new image without checking for duplicates from same camera
-      // This allows multiple images from the same camera
-      setCapturedImages([...capturedImages, newCapturedImage]);
+        const imageUrl = URL.createObjectURL(blob);
+        const timestamp = Date.now();
+        const fileName = `truck_image_${sessionId}_${timestamp}.jpg`;
+        const imageFile = new File([blob], fileName, { type: 'image/jpeg' });
 
-      const newTotalImages = capturedImages.length + 1;
+        const newCapturedImage: CapturedImage = {
+          file: imageFile,
+          cameraId: 'hls-camera',
+          cameraLabel: vehicleNumber || 'Truck Camera',
+          imageUrl: imageUrl,
+          timestamp: timestamp,
+        };
 
-      show({
-        title: "Image Captured",
-        description: `Image ${newTotalImages} captured from ${cameraLabel}`,
-        variant: 'success',
-      });
+        setCapturedImage(imageUrl);
+        setCapturedImages([...capturedImages, newCapturedImage]);
 
-      // No auto-switching - let user manually choose which camera to use
-      // Complete freedom in camera selection and image count
+        show({
+          title: "Image Captured",
+          description: `Image ${capturedImages.length + 1} captured successfully`,
+          variant: 'success',
+        });
+
+        setIsCapturing(false);
+      }, 'image/jpeg', 0.9);
+
     } catch (error: any) {
       console.error('Failed to capture image:', error);
       show({
@@ -219,7 +315,6 @@ export function TruckImageCaptureModal({
         description: error.message || "Failed to capture image",
         variant: 'destructive',
       });
-    } finally {
       setIsCapturing(false);
     }
   };
@@ -229,7 +324,6 @@ export function TruckImageCaptureModal({
       URL.revokeObjectURL(capturedImage);
     }
     setCapturedImage(null);
-    setCapturedImageBlob(null);
   };
 
   const removeImage = (index: number) => {
@@ -280,7 +374,7 @@ export function TruckImageCaptureModal({
       });
 
       // Clean up and close
-      await cleanupCamera();
+      cleanupHLS();
       onComplete();
       onOpenChange(false);
     } catch (error: any) {
@@ -298,33 +392,27 @@ export function TruckImageCaptureModal({
   const handleConfirmImage = handleConfirmImages; // Keep for backward compatibility
 
   const handleClose = () => {
-    if (capturedImages.length > 0 || capturedImage || isCameraActive) {
+    if (capturedImages.length > 0 || capturedImage || isConnected) {
       setShowConfirmClose(true);
     } else {
       onOpenChange(false);
     }
   };
 
-  const handleConfirmClose = async () => {
-    await cleanupCamera();
+  const handleConfirmClose = () => {
+    cleanupHLS();
     setShowConfirmClose(false);
-    // Just close this modal - parent will handle closing all modals
     onOpenChange(false);
-  };
-
-  const handleOutsideClick = () => {
-    // Always show confirmation dialog when clicking outside
-    setShowConfirmClose(true);
   };
 
   return (
     <>
-      <Dialog open={open} onOpenChange={handleOutsideClick}>
+      <Dialog open={open} onOpenChange={() => handleClose()}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Truck className="h-5 w-5" />
-              Capture Truck Images ({capturedImages.length})
+              Capture Truck Images - LAN Camera ({capturedImages.length})
               {vehicleNumber && (
                 <span className="text-sm text-muted-foreground">- {vehicleNumber}</span>
               )}
@@ -332,6 +420,43 @@ export function TruckImageCaptureModal({
           </DialogHeader>
 
           <div className="space-y-4">
+            {/* Server Status */}
+            <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+              <div className="flex items-center gap-2">
+                {serverStatus === 'running' ? (
+                  <Wifi className="h-4 w-4 text-green-600" />
+                ) : (
+                  <WifiOff className="h-4 w-4 text-red-600" />
+                )}
+                <span className="text-sm font-medium">Camera Server Status:</span>
+                <Badge variant={serverStatus === 'running' ? 'default' : 'destructive'}>
+                  {serverStatus === 'running' ? 'Running' : 'Stopped'}
+                </Badge>
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge variant={isConnected ? 'default' : 'secondary'}>
+                  {isConnected ? 'Connected' : 'Disconnected'}
+                </Badge>
+                <Button
+                  onClick={checkServerStatus}
+                  variant="outline"
+                  size="icon"
+                  className="h-8 w-8"
+                  title="Refresh server status"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+
+            {/* Error Display */}
+            {error && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800">
+                <AlertCircle className="h-4 w-4 inline mr-2" />
+                {error}
+              </div>
+            )}
+
             {/* Progress Indicator */}
             <div className="bg-blue-50 p-3 rounded-lg">
               <div className="flex items-center justify-between mb-2">
@@ -340,25 +465,6 @@ export function TruckImageCaptureModal({
               </div>
             </div>
 
-            {/* Camera Selection */}
-            {availableCameras.length > 0 && (
-              <div className="flex items-center gap-4">
-                <Label>Select Camera:</Label>
-                <Select value={selectedCameraId} onValueChange={handleCameraChange}>
-                  <SelectTrigger className="w-64">
-                    <SelectValue placeholder="Choose camera" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {availableCameras.map((camera, index) => (
-                      <SelectItem key={camera.deviceId} value={camera.deviceId}>
-                        {camera.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-
             {/* Main Content Area */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {/* Camera Preview */}
@@ -366,68 +472,80 @@ export function TruckImageCaptureModal({
                 <CardContent className="p-4">
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-lg font-medium">Camera Preview</h3>
-                      <div className="flex gap-2">
-                        {!isCameraActive ? (
-                          <Button
-                            size="sm"
-                            onClick={() => startCamera(selectedCameraId)}
-                            disabled={isStartingCamera}
-                          >
-                            {isStartingCamera ? (
-                              <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent mr-2" />
-                            ) : (
-                              <Camera className="h-4 w-4 mr-2" />
-                            )}
-                            {isStartingCamera ? 'Starting...' : 'Start Camera'}
-                          </Button>
-                        ) : (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={stopCamera}
-                          >
-                            <CameraOff className="h-4 w-4 mr-2" />
-                            Stop Camera
-                          </Button>
-                        )}
-                      </div>
+                      <h3 className="text-lg font-medium">Live Camera Feed</h3>
+                      {isConnecting && (
+                        <div className="text-sm text-gray-500">Connecting...</div>
+                      )}
                     </div>
 
                     {/* Video Preview */}
-                    <div className="relative aspect-video bg-gray-100 rounded-lg overflow-hidden">
+                    <div className="relative aspect-video bg-gray-900 rounded-lg overflow-hidden">
                       <video
                         ref={videoRef}
                         autoPlay
                         playsInline
                         muted
-                        className="w-full h-full object-cover"
-                        style={{ transform: 'scaleX(-1)' }} // Mirror for better UX
+                        className="w-full h-full object-contain"
                       />
-                      {!isCameraActive && (
-                        <div className="absolute inset-0 flex items-center justify-center">
+                      {!isConnected && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-gray-100">
                           <div className="text-center text-muted-foreground">
                             <Camera className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                            <p>Camera not active</p>
+                            <p className="text-sm">
+                              {isConnecting ? 'Connecting to camera...' : 'Camera not connected'}
+                            </p>
+                            {serverStatus === 'stopped' && (
+                              <p className="text-xs mt-2 text-red-600">
+                                Please start the camera server first
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                      {isConnecting && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/50">
+                          <div className="text-center text-white">
+                            <div className="h-12 w-12 animate-spin rounded-full border-4 border-white border-t-transparent mx-auto mb-4" />
+                            <p className="text-lg font-medium">Connecting to camera...</p>
                           </div>
                         </div>
                       )}
                     </div>
 
-                    {/* Capture Button */}
-                    <Button
-                      onClick={captureImage}
-                      disabled={!isCameraActive || isCapturing}
-                      className="w-full"
-                      size="lg"
-                    >
-                      {isCapturing ? (
-                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent mr-2" />
-                      ) : (
-                        <Camera className="h-4 w-4 mr-2" />
-                      )}
-                      {isCapturing ? 'Capturing...' : 'Capture Truck Image'}
-                    </Button>
+                    {/* Video Controls */}
+                    <div className="flex gap-2">
+                      <Button
+                        onClick={togglePlayPause}
+                        disabled={!isConnected}
+                        variant="outline"
+                        size="sm"
+                      >
+                        {isPlaying ? (
+                          <>
+                            <Pause className="h-4 w-4 mr-2" />
+                            Pause
+                          </>
+                        ) : (
+                          <>
+                            <Play className="h-4 w-4 mr-2" />
+                            Play
+                          </>
+                        )}
+                      </Button>
+                      <Button
+                        onClick={captureImage}
+                        disabled={!isConnected || !isPlaying || isCapturing}
+                        className="flex-1"
+                        size="lg"
+                      >
+                        {isCapturing ? (
+                          <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent mr-2" />
+                        ) : (
+                          <Camera className="h-4 w-4 mr-2" />
+                        )}
+                        {isCapturing ? 'Capturing...' : 'Capture Truck Image'}
+                      </Button>
+                    </div>
                   </div>
                 </CardContent>
               </Card>
@@ -442,7 +560,6 @@ export function TruckImageCaptureModal({
                     <div className="relative aspect-video bg-gray-100 rounded-lg overflow-hidden">
                       {capturedImage ? (
                         <img
-                          ref={capturedImageRef}
                           src={capturedImage}
                           alt="Captured truck"
                           className="w-full h-full object-cover"
@@ -462,35 +579,26 @@ export function TruckImageCaptureModal({
                       <div className="space-y-2">
                         <Label>All Captured Images ({capturedImages.length}):</Label>
                         <div className="grid grid-cols-3 gap-2">
-                          {capturedImages.map((img, index) => {
-                            // Count images from the same camera for numbering
-                            const cameraImages = capturedImages.filter((i, idx) => idx <= index && i.cameraId === img.cameraId);
-                            const cameraImageNumber = cameraImages.length;
-
-                            return (
-                              <div key={index} className="relative group">
-                                <img
-                                  src={img.imageUrl}
-                                  alt={`Truck from ${img.cameraLabel} #${cameraImageNumber}`}
-                                  className="w-full aspect-video object-cover rounded border"
-                                />
-                                <div className="absolute top-1 left-1 bg-black/70 text-white text-xs px-1 rounded">
-                                  {img.cameraLabel} #{cameraImageNumber}
-                                </div>
-                                <div className="absolute bottom-1 left-1 bg-blue-600 text-white text-xs px-1 rounded">
-                                  #{index + 1}
-                                </div>
-                                <Button
-                                  size="sm"
-                                  variant="destructive"
-                                  className="absolute top-1 right-1 h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
-                                  onClick={() => removeImage(index)}
-                                >
-                                  <X className="h-3 w-3" />
-                                </Button>
+                          {capturedImages.map((img, index) => (
+                            <div key={index} className="relative group">
+                              <img
+                                src={img.imageUrl}
+                                alt={`Truck image ${index + 1}`}
+                                className="w-full aspect-video object-cover rounded border"
+                              />
+                              <div className="absolute bottom-1 left-1 bg-blue-600 text-white text-xs px-1 rounded">
+                                #{index + 1}
                               </div>
-                            );
-                          })}
+                              <Button
+                                size="sm"
+                                variant="destructive"
+                                className="absolute top-1 right-1 h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                                onClick={() => removeImage(index)}
+                              >
+                                <X className="h-3 w-3" />
+                              </Button>
+                            </div>
+                          ))}
                         </div>
                       </div>
                     )}
@@ -536,12 +644,12 @@ export function TruckImageCaptureModal({
                 <div className="text-sm text-blue-800">
                   <p className="font-medium mb-1">Instructions:</p>
                   <ul className="space-y-1 list-disc list-inside">
-                    <li>Capture any number of images using any combination of cameras</li>
-                    <li>Complete freedom - take as many images as needed from any camera</li>
-                    <li>Position the truck clearly in each camera frame</li>
+                    <li>Ensure Python camera server is running (python cameraServer.py)</li>
+                    <li>Wait for camera feed to connect and display</li>
+                    <li>Capture clear images of the truck from different angles</li>
                     <li>Ensure good lighting and the vehicle number plate is visible</li>
-                    <li>Switch cameras to capture different angles of the truck</li>
                     <li>Review all captured images before confirming</li>
+                    <li>Images are captured from your LAN camera via HLS stream</li>
                   </ul>
                 </div>
               </div>
@@ -552,11 +660,9 @@ export function TruckImageCaptureModal({
               <Button variant="outline" onClick={handleClose}>
                 Cancel
               </Button>
-              {!capturedImage && (
-                <Button variant="outline" onClick={onComplete}>
-                  Skip Image Capture
-                </Button>
-              )}
+              <Button variant="outline" onClick={onComplete}>
+                Skip Image Capture
+              </Button>
             </div>
           </div>
         </DialogContent>
@@ -579,6 +685,9 @@ export function TruckImageCaptureModal({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Hidden canvas for image capture */}
+      <canvas ref={canvasRef} style={{ display: 'none' }} />
     </>
   );
 }

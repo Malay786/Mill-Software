@@ -752,63 +752,25 @@ class WeighbridgeService {
     
     if (cleanWeight.length === 0) return 0;
     
-    // For your Mettler Toledo format, the weight appears to be in the format where
-    // the raw value needs to be divided by a scale factor to get the actual weight
-    // Based on your FoxPro value of 406 vs raw value of 004060000000, 
-    // it seems like we need to extract the significant digits differently
-    
-    // Your format: "004060000000" should become 406 kg
-    // This suggests the weight is in the first few significant digits
+    // For your Mettler Toledo 8142 format with 12-digit weight field:
+    // The FoxPro code extracts 6 characters and that gives the correct weight directly
+    // Examples from your system:
+    // - Raw: "000070000000" -> First 6 digits: "000070" -> Weight: 7 kg
+    // - Raw: "004060000000" -> First 6 digits: "004060" -> Weight: 406 kg  
+    // - Raw: "000280000000" -> First 6 digits: "002800" -> Weight: 2800 kg
+    // - Raw: "028000000000" -> First 6 digits: "028000" -> Weight: 28000 kg
     
     let actualWeight = 0;
     
-    // Try to match the FoxPro logic - extract meaningful digits
-    // Remove leading zeros and get the significant part
+    // The weight is already in the correct format in the first 6 significant digits
+    // We just need to remove leading zeros and convert to number
     const significantDigits = cleanWeight.replace(/^0+/, '') || '0';
     console.log('Significant digits:', significantDigits);
     
-    // Based on your working FoxPro system and the actual data pattern:
-    // Raw: "000070000000" -> FoxPro value: 7 -> Should be 7 kg
-    // The FoxPro logic seems to be the correct interpretation
+    // Parse directly - no scaling needed as FoxPro logic already extracts correctly
+    actualWeight = parseFloat(significantDigits);
     
-    // Let's use a simpler approach that matches the FoxPro extraction
-    // The FoxPro value is extracted correctly, so let's use that logic
-    
-    if (significantDigits.length > 0) {
-      // For your scale format, the FoxPro logic appears to extract the weight correctly
-      // Let's replicate that logic here
-      
-      // From your FoxPro code: V=VAL(SUBSTR(XX,YY+4,6))
-      // This suggests taking 6 characters and converting directly
-      // But we need to apply the right scaling
-      
-      // Based on your data:
-      // "000070000000" -> should be 7 kg (FoxPro gets 7)
-      // "004060000000" -> should be 406 kg (FoxPro gets 406)
-      
-      // It seems like we should look for the first significant digit group
-      // and interpret it as the weight value
-      
-      // Try to match FoxPro behavior: find the meaningful part
-      let weightValue = parseFloat(significantDigits);
-      
-      // Scale down based on the pattern we see
-      if (weightValue >= 1000000) {
-        // Very large number, likely needs heavy scaling
-        actualWeight = Math.round(weightValue / 1000000);
-      } else if (weightValue >= 10000) {
-        // Large number, scale down moderately  
-        actualWeight = Math.round(weightValue / 1000);
-      } else if (weightValue >= 100) {
-        // Medium number, light scaling
-        actualWeight = Math.round(weightValue / 10);
-      } else {
-        // Small number, use as-is
-        actualWeight = weightValue;
-      }
-      
-      console.log('Weight scaling applied:', weightValue, '->', actualWeight);
-    }
+    console.log('Weight parsed (no scaling):', actualWeight);
 
     const finalWeight = actualWeight;
     console.log('Final parsed weight:', finalWeight);
