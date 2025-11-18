@@ -113,6 +113,7 @@ const getNavigationSections = (userRole: string) => {
         items: [
           { name: "Users", path: "/user-management", icon: Users },
           { name: "Brokers", path: "/broker-management", icon: Building2 },
+          { name: "Parties", path: "/party-management", icon: FileText },
           { name: "Suppliers", path: "/supplier-management", icon: Building2 },
           { name: "Products", path: "/product-management", icon: Package },
           { name: "Settings", path: "/settings", icon: Settings }

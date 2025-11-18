@@ -5,9 +5,11 @@ import { buildUserEndpoints } from './userApi';
 import { buildBrokerEndpoints } from './brokerApi';
 import { buildSupplierEndpoints } from './supplierApi';
 import { buildProductEndpoints } from './productApi';
+import { buildPartyEndpoints } from './partyApi';
 import { buildOrderItemEndpoints, buildPurchaseOrderEndpoints } from './orderApi';
 import { buildOCREndpoints } from './ocrApi';
 import { buildWeightBridgeEndpoints } from './weightBridgeApi';
+import { buildFinishedGoodsEndpoints } from './finishedGoodsApi';
 import {
   LoginRequest,
   LoginResponse,
@@ -38,7 +40,7 @@ import {
 export const apiSlice = createApi({
   reducerPath: 'api',
   baseQuery: baseQueryWithReauth,
-  tagTypes: ['User', 'Broker', 'Supplier', 'Product', 'OrderItem', 'PurchaseOrder', 'OCRSession', 'WeightBridgeEntry', 'DeductionConfig'],
+  tagTypes: ['User', 'Broker', 'Supplier', 'Product', 'Party', 'OrderItem', 'PurchaseOrder', 'OCRSession', 'WeightBridgeEntry', 'DeductionConfig', 'FinishedGoodsEntry'],
   endpoints: (builder) => ({
     // Authentication endpoints
     ...buildAuthEndpoints(builder),
@@ -55,6 +57,9 @@ export const apiSlice = createApi({
     // Product management endpoints
     ...buildProductEndpoints(builder),
 
+    // Party management endpoints
+    ...buildPartyEndpoints(builder),
+
     // Order Items management endpoints
     ...buildOrderItemEndpoints(builder),
 
@@ -66,6 +71,9 @@ export const apiSlice = createApi({
 
     // Weight Bridge Integration endpoints
     ...buildWeightBridgeEndpoints(builder),
+
+    // Finished Goods endpoints
+    ...buildFinishedGoodsEndpoints(builder),
   }),
 });
 
@@ -196,6 +204,25 @@ export const {
   useGetDeductionConfigQuery,
   useUpdateDeductionConfigMutation,
   useGetBrokerDeductionsQuery,
+
+  // Party management hooks
+  useGetPartiesQuery,
+  useGetPartyQuery,
+  useCreatePartyMutation,
+  useUpdatePartyMutation,
+  useDeletePartyMutation,
+  useSearchPartiesQuery,
+  useGetPartiesDropdownQuery,
+
+  // Finished Goods Entry Management hooks
+  useGetFinishedGoodsEntriesQuery,
+  useGetFinishedGoodsEntryQuery,
+  useCreateFinishedGoodsEntryMutation,
+  useUpdateFinishedGoodsEntryMutation,
+  useDeleteFinishedGoodsEntryMutation,
+  useMarkFinishedGoodsLoadedMutation,
+  useCompleteTruckOutMutation,
+  useDownloadFinishedGoodsPDFMutation,
 
   // Utility hooks
   useGetProcessingStatusQuery,

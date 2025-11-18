@@ -16,6 +16,7 @@ import POComparison from "./pages/POComparison";
 import AllOrders from "./pages/AllOrders";
 import UserManagement from "./pages/UserManagement";
 import BrokerManagement from "./pages/BrokerManagement";
+import PartyManagement from "./pages/PartyManagement";
 import BrokerDeduction from "./pages/BrokerDeduction";
 import SupplierManagement from './pages/SupplierManagement';
 import ProductManagement from './pages/ProductManagement';
@@ -90,6 +91,11 @@ const App = () => (
                 <Route path="broker-management" element={
                   <ProtectedRoute allowedRoles={['ADMIN']}>
                     <BrokerManagement />
+                  </ProtectedRoute>
+                } />
+                <Route path="party-management" element={
+                  <ProtectedRoute allowedRoles={['ADMIN']}>
+                    <PartyManagement />
                   </ProtectedRoute>
                 } />
                 <Route path="supplier-management" element={

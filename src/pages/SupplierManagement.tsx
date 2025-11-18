@@ -25,6 +25,7 @@ import {
   CreateSupplierRequest
 } from '@/store/api';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
+import { Download, RefreshCw } from 'lucide-react';
 
 export default function SupplierManagement() {
   const dispatch = useAppDispatch();
@@ -62,6 +63,7 @@ export default function SupplierManagement() {
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [isFetchingGST, setIsFetchingGST] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [formData, setFormData] = useState<CreateSupplierRequest>({
     name: '',
     license_no: '',
@@ -430,6 +432,91 @@ export default function SupplierManagement() {
     dispatch(setDeleteModalOpen(true));
   };
 
+  // Handle Excel export
+  const handleExportExcel = async () => {
+    setIsExporting(true);
+    try {
+      const apiUrl = import.meta.env.VITE_API_URL;
+      const token = localStorage.getItem('access_token');
+      
+      if (!token) {
+        show({
+          title: 'Error',
+          description: 'Authentication required. Please login again.',
+          variant: 'destructive',
+        });
+        return;
+      }
+
+      const response = await fetch(`${apiUrl}/suppliers/export-excel/`, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+
+      if (!response.ok) {
+        if (response.status === 401) {
+          show({
+            title: 'Error',
+            description: 'Authentication failed. Please login again.',
+            variant: 'destructive',
+          });
+          return;
+        }
+        const errorData = await response.json().catch(() => ({}));
+        const errorMessage = errorData?.message || errorData?.detail || 'Failed to export suppliers data';
+        show({
+          title: 'Error',
+          description: errorMessage,
+          variant: 'destructive',
+        });
+        return;
+      }
+
+      // Get the blob from the response
+      const blob = await response.blob();
+      
+      // Create a download link
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      
+      // Get filename from Content-Disposition header or use default
+      const contentDisposition = response.headers.get('Content-Disposition');
+      let filename = 'suppliers_master_list.xlsx';
+      if (contentDisposition) {
+        const filenameMatch = contentDisposition.match(/filename="?(.+)"?/);
+        if (filenameMatch) {
+          filename = filenameMatch[1];
+        }
+      }
+      
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      
+      // Cleanup
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      
+      show({
+        title: 'Success',
+        description: 'Suppliers data exported successfully',
+        variant: 'success',
+      });
+    } catch (error: any) {
+      console.error('Export error:', error);
+      show({
+        title: 'Error',
+        description: 'Failed to export suppliers data. Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   if (isLoading) {
     return <LoadingSpinner />;
   }
@@ -463,9 +550,28 @@ export default function SupplierManagement() {
     <div className="p-4 space-y-6">
       <div className="flex justify-between items-center">
         <h1 className="text-3xl font-bold">Supplier Management</h1>
-        <Button onClick={() => dispatch(setCreateModalOpen(true))}>
-          Add New Supplier
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            onClick={handleExportExcel}
+            disabled={isExporting}
+          >
+            {isExporting ? (
+              <>
+                <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                Exporting...
+              </>
+            ) : (
+              <>
+                <Download className="h-4 w-4 mr-2" />
+                Export to Excel
+              </>
+            )}
+          </Button>
+          <Button onClick={() => dispatch(setCreateModalOpen(true))}>
+            Add New Supplier
+          </Button>
+        </div>
       </div>
 
       {/* Search Bar */}

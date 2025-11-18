@@ -17,6 +17,8 @@ import { Search, Filter, ChevronLeft, ChevronRight } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScanBillModal } from "@/components/modals/ScanBillModal";
 import { ViewTruckModal } from "@/components/modals/ViewTruckModal";
+import { ProcuredGoodsModal } from "@/components/modals/ProcuredGoodsModal";
+import { FinishedGoodsTruckOutModal } from "@/components/modals/FinishedGoodsTruckOutModal";
 import { useToast } from "@/hooks/use-toast-redux";
 import { useAppSelector } from "@/store/hooks";
 import { RECEIVER_NAME, RECEIVER_GST } from "@/constants";
@@ -25,6 +27,9 @@ import {
   useGetTodaySummaryQuery,
   WeightBridgeEntry,
   useLazyDownloadEntryPDFQuery,
+  useGetFinishedGoodsEntriesQuery,
+  useMarkFinishedGoodsLoadedMutation,
+  FinishedGoodsEntry,
 } from "@/store/api";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 
@@ -34,9 +39,13 @@ export default function TruckIn() {
   
   const [showScanModal, setShowScanModal] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
+  const [showProcuredGoodsModal, setShowProcuredGoodsModal] = useState(false);
+  const [showTruckOutModal, setShowTruckOutModal] = useState(false);
   const [selectedEntry, setSelectedEntry] = useState<WeightBridgeEntry | null>(null);
+  const [selectedFinishedGoodsEntry, setSelectedFinishedGoodsEntry] = useState<FinishedGoodsEntry | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [currentPage, setCurrentPage] = useState(1);
+  const [procuredGoodsPage, setProcuredGoodsPage] = useState(1);
   const [filters, setFilters] = useState({
     vehicle_no: "",
     supplier_id: "",
@@ -105,10 +114,26 @@ export default function TruckIn() {
     isLoading: todaySummaryLoading 
   } = useGetTodaySummaryQuery(undefined);
 
+  // Finished Goods hooks - only show entries that are not yet loaded
+  const { 
+    data: finishedGoodsData, 
+    isLoading: finishedGoodsLoading 
+  } = useGetFinishedGoodsEntriesQuery({
+    page: procuredGoodsPage,
+    ordering: '-entry_time',
+    is_loaded: false, // Only show entries that haven't been loaded yet
+  });
+
+  const [markLoaded] = useMarkFinishedGoodsLoadedMutation();
+
   // Derived data
   const weightBridgeEntries = weightBridgeData?.results || [];
   const todaySummary = todaySummaryData;
   const totalPages = weightBridgeData?.count ? Math.ceil(weightBridgeData.count / 10) : 0;
+  
+  // Finished Goods derived data
+  const finishedGoodsEntries = finishedGoodsData?.data?.results || [];
+  const finishedGoodsTotalPages = finishedGoodsData?.data?.count ? Math.ceil(finishedGoodsData.data.count / 10) : 0;
 
   // Filter entries based on status (client-side filtering for status)
   const filteredEntries = weightBridgeEntries.filter((entry) => {
@@ -178,7 +203,32 @@ export default function TruckIn() {
     setShowScanModal(true);
   };
 
-  if (weightBridgeLoading || todaySummaryLoading) {
+  const handleProcuredGoods = () => {
+    setShowProcuredGoodsModal(true);
+  };
+
+  const handleTruckInComplete = () => {
+    // Reset to page 1 to show the new entry (new entries appear first due to ordering: '-entry_time')
+    setProcuredGoodsPage(1);
+    // The mutation already invalidates the cache, so the table will auto-refresh
+  };
+
+  const handleTruckOut = (entry: FinishedGoodsEntry) => {
+    setSelectedFinishedGoodsEntry(entry);
+    setShowTruckOutModal(true);
+  };
+
+  const handleTruckOutComplete = () => {
+    // Reset to page 1 to show updated entries
+    setProcuredGoodsPage(1);
+    show({
+      title: "Success",
+      description: "Truck marked as out successfully",
+      variant: 'success',
+    });
+  };
+
+  if (weightBridgeLoading || todaySummaryLoading || finishedGoodsLoading) {
     return <LoadingSpinner />;
   }
 
@@ -212,12 +262,20 @@ export default function TruckIn() {
             </p>
           )}
         </div>
-        <Button 
-          onClick={handleStartScanning} 
-          className="bg-primary hover:bg-primary/90 flex-shrink-0"
-        >
-          Scan Bill
-        </Button>
+        <div className="flex gap-2 flex-shrink-0">
+          <Button 
+            onClick={handleStartScanning} 
+            className="bg-primary hover:bg-primary/90"
+          >
+            Scan Bill
+          </Button>
+          <Button 
+            onClick={handleProcuredGoods} 
+            className="bg-primary hover:bg-primary/90"
+          >
+            Finished Goods
+          </Button>
+        </div>
       </div>
 
       {/* Weight Bridge Entries Table */}
@@ -468,11 +526,133 @@ export default function TruckIn() {
         </CardContent>
       </Card>
 
+      {/* Procurred Goods Table */}
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Filter className="h-5 w-5" />
+            Finished Goods Table
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="whitespace-nowrap">Vehicle Number</TableHead>
+                  <TableHead className="whitespace-nowrap">Tare Weight</TableHead>
+                  <TableHead className="whitespace-nowrap">Entry Time</TableHead>
+                  <TableHead className="whitespace-nowrap">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {finishedGoodsLoading ? (
+                  // Show skeleton rows while loading
+                  Array.from({ length: 5 }).map((_, index) => (
+                    <TableRow key={`skeleton-${index}`}>
+                      {Array.from({ length: 4 }).map((_, cellIndex) => (
+                        <TableCell key={cellIndex} className="whitespace-nowrap">
+                          <Skeleton className="h-4 w-20" />
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))
+                ) : finishedGoodsEntries.length > 0 ? (
+                  finishedGoodsEntries.map((entry) => (
+                    <TableRow key={entry.entry_id}>
+                      <TableCell className="font-medium whitespace-nowrap">
+                        {entry.vehicle_no}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {Number(entry.empty_truck_weight).toFixed(2)} kg
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {new Date(entry.entry_time).toLocaleString()}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {!entry.is_loaded && (
+                          <Button 
+                            size="sm" 
+                            onClick={() => handleTruckOut(entry)}
+                          >
+                            Truck Out
+                          </Button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
+                      No procured goods entries found
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+
+          {/* Pagination */}
+          {finishedGoodsTotalPages > 1 && (
+            <div className="flex items-center justify-between mt-4">
+              <div className="text-sm text-muted-foreground">
+                Page {procuredGoodsPage} of {finishedGoodsTotalPages} ({finishedGoodsData?.data?.count || 0} total entries)
+              </div>
+              <div className="flex items-center space-x-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setProcuredGoodsPage(prev => Math.max(1, prev - 1))}
+                  disabled={procuredGoodsPage === 1}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  Previous
+                </Button>
+                
+                {/* Page Selection */}
+                <Select value={procuredGoodsPage.toString()} onValueChange={(value) => setProcuredGoodsPage(parseInt(value))}>
+                  <SelectTrigger className="w-20">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Array.from({ length: finishedGoodsTotalPages }, (_, i) => i + 1).map((page) => (
+                      <SelectItem key={page} value={page.toString()}>
+                        {page}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setProcuredGoodsPage(prev => Math.min(finishedGoodsTotalPages, prev + 1))}
+                  disabled={procuredGoodsPage === finishedGoodsTotalPages}
+                >
+                  Next
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <ScanBillModal
         open={showScanModal}
         onOpenChange={setShowScanModal}
         onTruckProcessed={handleTruckProcessed}
+      />
+      <ProcuredGoodsModal
+        open={showProcuredGoodsModal}
+        onOpenChange={setShowProcuredGoodsModal}
+        onTruckIn={handleTruckInComplete}
+      />
+      <FinishedGoodsTruckOutModal
+        open={showTruckOutModal}
+        onOpenChange={setShowTruckOutModal}
+        entry={selectedFinishedGoodsEntry}
+        onTruckOutComplete={handleTruckOutComplete}
       />
       {selectedEntry && (
         <ViewTruckModal
